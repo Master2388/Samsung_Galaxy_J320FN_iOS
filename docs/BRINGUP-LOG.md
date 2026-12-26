@@ -5922,7 +5922,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Play and pause in Control Center:** they do not control Voice Memos. Nothing in its code signs up for these controls, so a real iPhone with 9.3.5 should do the same (not checked on one).
   Pressing play opened Music by itself (user; log: Music starts 64 s after Voice Memos). So the button works and iOS passes it on, to Music when no app has signed up. Still to test: an app that does sign up, for example audio in Safari.
 
-## Run 254 (built 27 Dec, all tests passed, not flashed yet): measurements for 3D cities in Maps
+## Run 254 (flashed 27 Dec, KERNEL and SYSTEM, started 00:04:46, result pending): measurements for 3D cities in Maps
 
 - Only the graphics driver changed, and the new parts work only in Maps. Lines start with `[TS]` in Maps' `j3gl.log` (limit now 256 KB a start instead of 64).
 - For each kind of picture that Maps hands over: the way, size, format, and two numbers: mean step between neighbouring points (high for a sharp photo, near 0 for a smear) and mean brightness.
