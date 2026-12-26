@@ -5721,9 +5721,30 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 
 **Not known yet:** whether SpringBoard asks for the two sounds at all, or whether the sound service refuses them.
 
-## Run 241 (flashed 25 Dec, KERNEL and SYSTEM, started 21:52:26, result pending): who drops the lock click?
+## Run 241 (flashed 25 Dec, KERNEL and SYSTEM, started 21:52:26; the sound service ended after a second, no sound): who drops the lock click?
 
 - **Microphone gain:** our device says up to +32 dB, so routes with a microphone are accepted. There is still no real microphone behind it, only silence.
 - **Louder:** the speaker's own step 10 (+6 dB) in place of 9 (+3 dB). That is the default in Samsung's own settings for this phone.
 - **Recorded:** every short sound that SpringBoard asks for, its "Lock Sounds" setting, what iOS's rules say about the lock, key and charger sounds (twice, 30 s and 90 s after the service starts), and volume and mute at each start of the device.
 - **Not proven yet:** that the microphone error has anything to do with the missing sounds.
+
+**Result (user):** when the sound should have come, the whole screen went black except for the clock on the Lock Screen. When that was over there was no sound at all.
+
+**Proven by the logs (var242):**
+
+- The sound service ended about a second after its start, with a memory error (signal 11). `j3mediad` takes it away for good after that, on purpose.
+- The place: `FigPreloadShaders` in Celestial. The service prepares the graphics for the camera's effects (HDR) when it starts, with our graphics driver. The end came in our driver, while it closed the graphics context (`gldDestroyContext`, in Mesa).
+- **The microphone gain was not the reason,** and the error "maximum decibel volume (32)" is gone.
+- **SpringBoard does ask for both sounds:** 1106 (charger) twice and 1100 (lock) four times, "Lock Sounds" is on. So the sound service is what drops them.
+
+**Likely, not proven:** the black screen came from the same graphics work. iOS prepares HDR only for models that have it; since Run 240 it knows the model. In Run 240 the same step may have run without harm.
+
+**Open:** the error in our driver itself. A program that closes a graphics context in the same way could end too.
+
+**On the Mac:** a restart emptied the temporary folder with the helper scripts and the old kernel images (the sources of all are in git). The scripts were restored from the session's history into `out/keep`, which is not in git.
+
+## Run 242 (built 26 Dec, KERNEL and SYSTEM, not flashed): sound without the camera's graphics
+
+- The sound service no longer prepares the camera's graphics: the block with that work is replaced by an empty one, only if it is exactly where it was read on the Mac. The camera does not work on this port yet, so nothing is lost.
+- Everything of Run 241 is still in it: microphone gain, speaker step 10, and the records about the lock and charger sounds, which never came to be written.
+- **Not proven yet:** that the service stays up now, and why it drops the two sounds.

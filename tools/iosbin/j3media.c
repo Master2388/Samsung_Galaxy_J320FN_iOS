@@ -96,6 +96,24 @@ static void rules(void)
         if (d && show && drop) { show(d); drop(d); }
     }
 }
+/* Run 242: at its start this service prepares pictures for the camera's effects (FigPreloadShaders in Celestial), with our graphics driver.  The
+ * screen went black, and closing the graphics context ended the service (Run 241).  Sound does not need it: the block that does
+ * the work is replaced by one that does nothing, if it is where it was read on the Mac. */
+#define LIBSYSTEM  0x20028000u          /* without slide */
+#define PRELOAD    0x34a0e29cu          /* the block */
+#define PRELOAD_DO 0x25fd439du          /* its code */
+static void nothing(void *block) { (void)block; }
+static void no_preload(void)
+{
+    int (*put)(unsigned, unsigned, unsigned, unsigned) = (int (*)(unsigned, unsigned, unsigned, unsigned))dlsym((void *)-2, "vm_write");
+    unsigned i, n = p_images(), slide = 1, now = 0, got = 0, mine = (unsigned)(unsigned long)nothing, kr = 1;
+    struct line l = { 0, { 0 } };
+    for (i = 1; i < n; i++)
+        if (p_image(i) && has(p_image(i), "libSystem.B")) slide = p_head(i) - LIBSYSTEM;
+    if (put && !(slide & 0xfff) && !p_read(mach_task_self_, PRELOAD + 12 + slide, 4, (unsigned)(unsigned long)&now, &got) && got == 4 && now == PRELOAD_DO + slide)
+        kr = (unsigned)put(mach_task_self_, PRELOAD + 12 + slide, (unsigned)(unsigned long)&mine, 4);
+    add(&l, kr ? "J3 camera preparation stays" : "J3 camera preparation skipped"); hex(&l, slide); hex(&l, now); hex(&l, kr); end(&l);
+}
 static void *watch(void *arg)
 {
     unsigned t, i, self = p_self();
@@ -146,6 +164,7 @@ __attribute__((constructor)) static void start(void)
     for (i = 0; i < sizeof(sigs) / sizeof(sigs[0]); i++)
         p_sigaction(sigs[i], &mine, 0);
     p_atexit(on_exit);
+    no_preload();
     images();
     (void)make(&th, 0, watch, 0);
 }

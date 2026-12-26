@@ -51,8 +51,8 @@ b365bcfc9c8428ad7c01bac5b4478ee82e21d691
 0f7322f07ce03694021a19cc9ff41626c574b639
 # /Applications/Maps.app/Maps (Run211: Apple's, loads libj3wifid.dylib)
 af1b6c89c418ff78014991ac4cf3e02a132e78c1
-# /usr/lib/libj3media.dylib (Run241: why the sound service ends, and its rules for short sounds)
-1053b660539506b57c58ba975cc4ffad76983236
+# /usr/lib/libj3media.dylib (Run242: why the sound service ends, its rules for short sounds, no camera preparation)
+1cffac4be10d74c4fdac17ea9da32773fdaad47d
 # /usr/libexec/j3mediad (Run239: starts the sound service once, without end)
 a3e70211eb882d44e8dedd2925f8738377eb10dd
 # /usr/sbin/mediaserverd (Run232: Apple's, loads libj3media.dylib)
