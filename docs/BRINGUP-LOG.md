@@ -5939,3 +5939,14 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - Way to fix it (step 6, App fixes): unpack HEIC in software when a tile arrives and hand it to Maps as JPEG or as a finished picture. This needs a small HEVC decoder for still pictures.
 - Safari played a three-minute AAC track (served by the Mac) without gaps. Pause and play work from Control Center and from the Lock Screen (confirmed by the user). No sound errors in the log. The user found the quality a little poor; it was a synthetic melody, and the speaker path adds gain and a limiter, so the cause is open. Headphones will help to tell.
 - The storage check of the pull was clean, and no app crashed.
+
+## Run 255 (built 27 Dec, all tests passed, not flashed yet): photos on the 3D cities in Maps
+
+- Checked in Apple's code: the table of each 3D tile names the format of its photos. VectorKit knows the numbers 0 to 8 (0 is JPEG); today's tiles say 13, which ends at "C3M3 Unknown material type." So the guess of Run 254 is confirmed by the code.
+- All 90 photos in 45 tiles of the phone's cache have the same settings: HEVC still picture, 512x512, 8 bits, 4:2:0, full range, one slice, a separate piece for each row of blocks.
+- New `tools/iosbin/heicpic.h`: an own small HEVC decoder for exactly such pictures, written from the standard, without library calls or divisions. Anything else is refused.
+- `libj3wifid.dylib`, in Maps only: when VectorKit takes a tile's bytes (`GeoServicesLoadJob::getData`, through its table), a tile with HEIC photos is replaced by a changed copy. The photo's format number becomes that of a JPEG, and its first 24 bytes become the start of a JPEG with the right size. VectorKit then hands the photo to our JPEG code (Run 215), which recognises it and unpacks the HEIC.
+- Maps now also gets its hooks as soon as VectorKit is there instead of after 3 s, so the first tiles are not missed. The library is compiled with `-O2`.
+- Proven on the Mac: all 90 photos are the same, byte for byte, as from Apple's own decoder. 2,880 damaged photos and 13,500 damaged tables: no read or write outside the memory. `tests/heicpic_test.c`; the photos themselves stay out of the repository.
+- Open: how long a photo takes on the phone, and whether Maps shows them. `j3app.log` counts tiles, photos, failures and time.
+- The measurements of Run 254 stay in for this run.

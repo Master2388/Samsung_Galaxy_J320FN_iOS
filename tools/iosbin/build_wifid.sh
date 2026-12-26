@@ -5,7 +5,7 @@ set -euo pipefail
 DIR=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$DIR/../.." && pwd)
 OUT="$ROOT/out/iosbin"
-clang --target=armv7-apple-ios9.0 -mthumb -Os -Wall -Werror -Wno-incompatible-sysroot -fno-stack-protector -fno-builtin \
+clang --target=armv7-apple-ios9.0 -mthumb -O2 -Wall -Werror -Wno-incompatible-sysroot -fno-stack-protector -fno-builtin \
     -c "$DIR/j3wifid.c" -o "$OUT/j3wifid.o"
 /usr/bin/ld -arch armv7 -ios_version_min 9.0 -dylib -install_name /usr/lib/libj3wifid.dylib -o "$OUT/libj3wifid.dylib" \
     "$OUT/j3wifid.o" "$OUT/libobjc_stub.dylib" "$OUT/libSystem.B.dylib"

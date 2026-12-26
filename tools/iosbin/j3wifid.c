@@ -49,6 +49,7 @@ static void hex(unsigned v)
 
 static int same(const char *a, const char *b);
 #include "softpic.h"
+#include "heicpic.h"
 unsigned __udivsi3(unsigned n, unsigned d);
 unsigned __udivsi3(unsigned n, unsigned d) { return sp_div(n, d); }        /* the compiler calls this for every division */
 static unsigned skipped[4];
@@ -127,7 +128,7 @@ static void tile_line(const char *what, unsigned a, unsigned b, unsigned c)
     (void)write(out, l, n);
 }
 /* us of work so far, all threads together: reading tiles, unpacking pictures, scaling them */
-static unsigned work_us[3];
+static unsigned work_us[4];                             /* 3: unpacking the photos of 3D cities */
 static unsigned now_us(void) { int t[2] = { 0, 0 }; gettimeofday(t, 0); return (unsigned)t[0] * 1000000u + (unsigned)t[1]; }
 static void worked(unsigned what, unsigned since) { __sync_fetch_and_add(&work_us[what], now_us() - since); }
 static id big_tile(id self, SEL cmd, id data, id names, const void *key)
@@ -254,10 +255,77 @@ static unsigned fig_fmt(sp_ref options)
         sp_numget(n, 3, &f);
     return f;
 }
+/* 3D cities: photos that vk_data marked; see heicpic.h.  0, or what failed; *out belongs to the caller. */
+static unsigned tiles_3d, photos_3d, heics, heics_bad;
+static int heic_decode(const unsigned char *f, unsigned n, unsigned fmt, sp_ref *out)
+{
+    sp_ref attr = 0, none = 0, pb = 0;
+    const unsigned char *pic;
+    unsigned char *mem = 0, *bits = 0;
+    unsigned len, x, y;
+    hp_dec *d;
+    int e = 90;
+    *out = 0;
+    if (fmt != SP_420F)
+        return 91;
+    if (!(d = sp_malloc(sizeof(*d))))
+        return e;
+    for (x = 0; x < sizeof(*d); x++)
+        ((unsigned char *)d)[x] = 0;
+    if ((e = hp_open(d, f + HP_BOX, n - HP_BOX, &pic, &len)))
+        goto end;
+    e = 90;
+    if (!(mem = sp_malloc(hp_need(d))) || !(bits = sp_malloc(len)))
+        goto end;
+    if ((e = hp_decode(d, pic, len, mem, bits)))
+        goto end;
+    e = 92;
+    if (!(attr = sp_dict(0, 0, sp_kcb, sp_vcb)) || !(none = sp_dict(0, 0, sp_kcb, sp_vcb)))
+        goto end;
+    sp_set(attr, *sp_surfkey, none);
+    if (sp_pbmake(0, (unsigned long)d->w, (unsigned long)d->h, fmt, attr, &pb) || !pb || sp_pblock(pb, 0))
+        goto end;
+    {
+        unsigned char *q = sp_pbase(pb, 0), *c = sp_pbase(pb, 1);
+        unsigned long qs = sp_pbpr(pb, 0), cs = sp_pbpr(pb, 1);
+        for (y = 0; y < (unsigned)d->h; y++)
+            for (x = 0; x < (unsigned)d->w; x++) {
+                int v = d->out[0][y * (unsigned)d->st[0] + x];
+                q[y * qs + x] = d->full ? (unsigned char)v : sp_clip(((v - 16) * 76309 + 32768) >> 16);
+            }
+        for (y = 0; y < (unsigned)d->ch; y++)
+            for (x = 0; x < (unsigned)d->cw * 2u; x++) {
+                int v = d->out[1 + (x & 1u)][y * (unsigned)d->st[1] + (x >> 1)];
+                c[y * cs + x] = d->full ? (unsigned char)v : sp_clip((((v - 128) * 74606 + 32768) >> 16) + 128);
+            }
+    }
+    sp_pbunlock(pb, 0);
+    *out = pb;
+    pb = 0;
+    e = 0;
+end:
+    if (pb) sp_free(pb);
+    if (none) sp_free(none);
+    if (attr) sp_free(attr);
+    if (bits) sp_mfree(bits);
+    if (mem) sp_mfree(mem);
+    sp_mfree(d);
+    return e;
+}
 static int fig_decode(sp_ref data, unsigned fmt, sp_ref *out)
 {
-    unsigned t = now_us();
-    int e = sp_decode(data, fmt, out);
+    unsigned t = now_us(), len = data ? (unsigned)ask((id)data, "length") : 0;
+    const unsigned char *f = len ? (const unsigned char *)ask((id)data, "bytes") : 0;
+    int e;
+    if (f && hp_ours(f, len)) {
+        e = heic_decode(f, len, fmt, out);
+        worked(3, t);
+        t = now_us() - t;
+        if (__sync_add_and_fetch(e ? &heics_bad : &heics, 1) <= 12)
+            tile_line(e ? "3D photo failed, step, format" : "3D photo made, us, size", e ? (unsigned)e : t, e ? fmt : len, 0);
+        return e ? -1 : 0;
+    }
+    e = sp_decode(data, fmt, out);
     worked(1, t);
     unsigned n = __sync_add_and_fetch(e ? &pics_bad : &pics, 1);
     if (n <= 5)
@@ -375,6 +443,40 @@ static void *vk_dlsym(void *h, const char *name)
         fig_format = a;
     return a;
 }
+/* Where VectorKit takes a tile's bytes from what GeoServices gave it (GeoServicesLoadJob::getData, through its table).  A 3D tile with HEIC
+ * photos is replaced by a changed copy of itself, which the job then keeps and lets go instead. */
+#define VK_GETDATA 0xbb61d84u           /* the place in the table, and what must be there */
+#define VK_GETDATA_IS 0x29aa21u
+#define VK_JOB_DATA 0x80u
+#define VK_JOB_SIZE 0x84u
+static const unsigned char *(*real_data)(void *);
+static const unsigned char *vk_data(void *job)
+{
+    static int lock;
+    id volatile *place = (id volatile *)((char *)job + VK_JOB_DATA);
+    const unsigned char *b;
+    unsigned n, k;
+    while (__sync_lock_test_and_set(&lock, 1))
+        usleep(100);
+    b = real_data(job);
+    n = *(unsigned *)((char *)job + VK_JOB_SIZE);
+    if (b && n >= 64u && b[0] == 'C' && b[1] == '3' && b[2] == 'M' && b[3] == 3 && (unsigned)ask(*place, "length") == n && hp_tile(b, n, 0)) {
+        id old = *place, new = (id)ask(old, "mutableCopy");
+        unsigned char *m = new ? (unsigned char *)ask(new, "mutableBytes") : 0;
+        if (m && (unsigned)ask(new, "length") == n) {
+            k = hp_tile(b, n, m);
+            *place = new;
+            ask(old, "release");
+            b = m;
+            tiles_3d++;
+            photos_3d += k;
+        } else if (new)
+            ask(new, "release");
+    }
+    __sync_lock_release(&lock);
+    return b;
+}
+
 static void soft_hook(char *vk)
 {
     static const struct { const char *name; void *mine; } t[4] = {
@@ -398,6 +500,14 @@ static void soft_hook(char *vk)
             sc[i] = t[i].mine;
         *slot = (void *)vk_dlsym;
         soft = 1;
+        slot = (void **)(vk + VK_GETDATA);
+        if (*slot == (void *)(vk + VK_GETDATA_IS)) {
+            *(void **)&real_data = *slot;
+            __sync_synchronize();
+            *slot = (void *)vk_data;
+            put("hook 3D tiles\n");
+        } else
+            put("no hook for 3D tiles\n");
     }
     put(bad ? "no hook for pictures, reason" : "hook pictures"); hex((unsigned)bad); put("\n");
 }
@@ -908,6 +1018,10 @@ static void *watch(void *arg)
     (void)arg;
     for (t = 0; t < (is_geo ? 180u : is_memo ? 60u : 30u); t++) {
         unsigned *list = 0, count = 0;
+        for (i = 0; is_maps && !t && !soft && i < 60; i++) {    /* before Maps unpacks its first 3D tile */
+            usleep(50000);
+            tile_hook();
+        }
         usleep(is_geo ? 1000000 : is_memo && !t ? 300000 : t && !is_memo ? 10000000 : 3000000);
         hooks();
         if (is_memo && t < 10)
@@ -922,6 +1036,7 @@ static void *watch(void *arg)
             put("tiles read, refused, big"); hex(tiles_read); hex(tiles_bad); hex(big_tiles); put("\n");
             put("reading, unpacking, scaling us"); hex(work_us[0]); hex(work_us[1]); hex(work_us[2]); put(" most on the way"); hex(most_on_way); put("\n");
             if (soft) {
+                put("3D tiles, photos, made, failed, us"); hex(tiles_3d); hex(photos_3d); hex(heics); hex(heics_bad); hex(work_us[3]); put("\n");
                 put("pictures made, failed, scaled, not"); hex(pics); hex(pics_bad); hex(scaled); hex(scaled_bad); put("\n");
             }
         }
