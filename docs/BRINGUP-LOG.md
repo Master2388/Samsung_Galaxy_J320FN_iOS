@@ -5922,10 +5922,20 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Play and pause in Control Center:** they do not control Voice Memos. Nothing in its code signs up for these controls, so a real iPhone with 9.3.5 should do the same (not checked on one).
   Pressing play opened Music by itself (user; log: Music starts 64 s after Voice Memos). So the button works and iOS passes it on, to Music when no app has signed up. Still to test: an app that does sign up, for example audio in Safari.
 
-## Run 254 (flashed 27 Dec, KERNEL and SYSTEM, started 00:04:46, result pending): measurements for 3D cities in Maps
+## Run 254 (flashed 27 Dec, KERNEL and SYSTEM, started 00:04:46): measurements for 3D cities in Maps
 
 - Only the graphics driver changed, and the new parts work only in Maps. Lines start with `[TS]` in Maps' `j3gl.log` (limit now 256 KB a start instead of 64).
 - For each kind of picture that Maps hands over: the way, size, format, and two numbers: mean step between neighbouring points (high for a sharp photo, near 0 for a smear) and mean brightness.
 - For each kind of drawing: the layout of the vertex data, smallest and largest photo coordinate, their scale and offset, and size, format, filter and levels of the pictures in use.
 - Numbers only: no positions, no places, no pictures. `gpu/ios-gl/texstat.h`, test `tests/texstat_test.c`.
 - This should tell apart: a small preview that never becomes sharp; wrong photo coordinates; a wrong format or level.
+
+**Result of Run 254.** The cause of the grey 3D cities is found, and it is not the graphics driver.
+
+- Proven: the 3D surfaces are drawn with one shared picture of 8x8 points (brightness) and 4x4 (colour), loaded only once. The photo coordinates are sensible (0.002 to 0.998, scale 1, offset 0), so the shapes and the placing are right; only the photos are missing.
+- Proven: Maps made 4 JPEG pictures in this run and none failed, so our JPEG path works. It is hardly ever asked.
+- Proven: all 52 3D tiles (`C3M`, version 3) in the phone's tile cache hold their photos as **HEIC**, 512x512, and none was found with a JPEG of its own. HEIC (pictures packed with HEVC) came with iOS 11.
+- Still a guess: iOS 9.3.5 skips a photo in a format that it does not know (VectorKit has the message "C3M3 Unknown material type."; the message itself was not seen in a log). A real iPhone 4s would then show the same today; that was not tested.
+- Way to fix it (step 6, App fixes): unpack HEIC in software when a tile arrives and hand it to Maps as JPEG or as a finished picture. This needs a small HEVC decoder for still pictures.
+- Safari played a three-minute AAC track (served by the Mac) without gaps. Pause and play work from Control Center and from the Lock Screen (confirmed by the user). No sound errors in the log. The user found the quality a little poor; it was a synthetic melody, and the speaker path adds gain and a limiter, so the cause is open. Headphones will help to tell.
+- The storage check of the pull was clean, and no app crashed.
