@@ -5805,7 +5805,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 
 **"Headphones", found:** our sound device answered 1 to the question `jack` ("is something plugged in?") since Run 233. Apple's sound driver makes a "Wired Headphones" output from that.
 
-## Run 245 (built 26 Dec, not flashed yet): speaker instead of "Headphones"
+## Run 245 (flashed 26 Dec, KERNEL and SYSTEM, started 21:22:20, result pending): speaker instead of "Headphones"
 
 - `jack` is now 0. iOS should play to its speaker output, with Apple's speaker rules for this iPhone.
 - **Not proven yet:** that sound still plays on that route, how loud it is, and that the volume display says "Volume" or "Ringer".
