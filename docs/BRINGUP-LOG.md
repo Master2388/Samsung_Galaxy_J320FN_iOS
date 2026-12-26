@@ -5762,7 +5762,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 
 **Read in Apple's code, fits everything seen, not proven yet:** a program hands a built-in sound to the sound service once, at its first use. For SpringBoard that was before the service existed. When the service asks for it later, AudioToolbox ignores the question for built-in sounds. Notes starts after the service, so its key clicks work.
 
-## Run 243 (built 26 Dec, all tests passed, not flashed yet): lock click, charging sound, louder, Notes
+## Run 243 (flashed 26 Dec, KERNEL and SYSTEM, started 20:39:59, result pending): lock click, charging sound, louder, Notes
 
 - **Lock click and charging sound:** once the service is up, SpringBoard calls what iOS itself calls after the service has ended (`_SystemSoundServerDied`). After that every sound is handed over again. Only if the code there is the one read on the Mac.
 - **Louder:** up to +6 dB in our sound device, with a limit: what would go over full scale is turned down. The speaker's own step stays at Samsung's default.
