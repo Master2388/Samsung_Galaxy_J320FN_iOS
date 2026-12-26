@@ -5867,7 +5867,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Proven (log):** iOS took the list, says that it has a sound input, switched its microphone stream on and set its level. It never started our sound device while Voice Memos wanted to record, not even for the short sound at the beginning. No error in the log, no crash, storage without errors. A ringtone afterwards played.
 - **Not known:** which step waits or refuses.
 
-## Run 249 (built 26 Dec, all tests passed, not flashed yet): find the step that stops the recording
+## Run 249 (flashed 26 Dec, KERNEL and SYSTEM, started 22:42:20, result pending): find the step that stops the recording
 
 - Diagnosis only, no repair expected. The sound service logs ten steps of iOS's recording code and the start of its sound unit, each with what it returned, and looks at all its threads while a recording starts.
 - Voice Memos loads `libj3wifid` as Maps does, which logs where its threads wait. Numbers only, no sound and no file names.
