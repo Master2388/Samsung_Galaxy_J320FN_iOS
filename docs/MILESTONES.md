@@ -170,9 +170,10 @@ Things that share hardware or iOS services are done together. Risky parts still 
 | 4. Sensors and GPS | turning the screen with the phone, screen off at the ear, own position in Maps |
 | 5. Speed | faster storage, cores 3 and 4, smoother scrolling, quicker opening of apps |
 | 6. App fixes | choosing a wallpaper in Settings, Notes at the iCloud sign-in, apps with black bars, Wi-Fi networks without a password, saving time changes to the clock, separate graphics memory tables for each app |
+| 7. Apple Account and USB | signing in with an Apple Account (iCloud, App Store); **USB in iOS**, so that a Mac or PC sees the phone (music, photos, backups, logs without TWRP) |
 | Later | the rest of M6 |
 
-Batches 2 to 6 are what is left of M5 (GPS and the four cores are described under M6).
+Batches 2 to 6 are what is left of M5 (GPS and the four cores are described under M6). Batch 7 comes after them and belongs to M6.
 
 ## M6 — Camera, mobile network and the remaining hardware (**future plans, not started**)
 
@@ -187,6 +188,8 @@ assumes that every goal here can be reached; nothing has been tried on the phone
 | GPS (batch 4) | a driver for the separate Broadcom BCM47520, and a way to hand positions to iOS's `locationd` | how the chip is started and what it sends; nothing has been tried |
 | Bluetooth | firmware and drivers for the Marlin chip shared with Wi-Fi | the chip and its firmware start since Run 189; Wi-Fi is finished first |
 | NFC | a driver for the PN547 chip, and something in iOS that uses it | iOS 9 on the iPhone 4s has no NFC, so reading tags needs our own service and app |
+| USB in iOS (batch 7) | a driver for the phone's USB controller as a device, and Apple's connection, file and sync services, which are switched off on this port | iOS only charges over USB today; the computer sees the phone only in TWRP |
+| Apple Account sign-in (batch 7) | the services for accounts, iCloud and the App Store, most of which are switched off; the keychain, which fails today | not tried. Apple's servers check the device when it signs in and may refuse this one; the app Notes crashes at the iCloud sign-in |
 | Cores 3 and 4 (batch 5) | work outside the iOS scheduler, which is built for two cores | finding work that gains from it |
 | Sleep, more battery life (batch 2) | cold display start (M1b), power states | waking the screen again |
 
