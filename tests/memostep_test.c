@@ -39,8 +39,8 @@ int main(void)
 {
     unsigned long e = 0; unsigned i;
     memo_hook(); assert(!nm);                   /* nothing without objc_msgSend */
-    ms_send = send; memo_hook(); assert(ms_ok == 0x07ffffff && nm == 27);
-    memo_hook(); assert(nm == 27);              /* once only */
+    ms_send = send; memo_hook(); assert(ms_ok == 0x87ffffff && nm == 28);
+    memo_hook(); assert(nm == 28);              /* once only */
     text[0] = 0;
     assert(hooked("initWithDevice:error:")((void *)1, (void *)2, 3, (unsigned long)&e, 5, 6) == 0x1200 && e == 100 && seen[0] == 1 && seen[2] == 3 && seen[5] == 6 && !strstr(text, "error 0x"));
     ms_was[16] = 0; i = 0; (void)i;

@@ -43,8 +43,8 @@ e06787160a6d808194f3ebba59c194135ec15282
 1da923a12ee41556c4ea4109da840b8e6265de0b
 # /Applications/MobileNotes.app/MobileNotes (Run205: Apple's, loads libj3wifid.dylib)
 b365bcfc9c8428ad7c01bac5b4478ee82e21d691
-# /usr/lib/libj3wifid.dylib (Run250: also logs the steps of Voice Memos)
-c899e11a30ffae48b3a622746257f54892aba6be
+# /usr/lib/libj3wifid.dylib (Run251: also logs the steps of Voice Memos)
+eddfbf43cd75182b35fdfa973a6ecb729baaa258
 # /System/Library/Frameworks/Accounts.framework/accountsd (Run206: Apple's, loads libj3wifid.dylib)
 26bf7185724612989a4b65363736a1638602fef0
 # /System/Library/PrivateFrameworks/GeoServices.framework/geod (Run211: Apple's, loads libj3wifid.dylib)
@@ -53,8 +53,8 @@ c899e11a30ffae48b3a622746257f54892aba6be
 af1b6c89c418ff78014991ac4cf3e02a132e78c1
 # /usr/lib/libj3media.dylib (Run249: also logs each step on the way to the microphone)
 152514390a10b8a9754d69965be56df63a591dcf
-# /usr/libexec/j3mediad (Run239: starts the sound service once, without end)
-a3e70211eb882d44e8dedd2925f8738377eb10dd
+# /usr/libexec/j3mediad (Run251: starts the sound service 25 s after iOS)
+cc9b9003f0f011ef9f886562b2469ad911d5abc1
 # /usr/sbin/mediaserverd (Run232: Apple's, loads libj3media.dylib)
 b28956e779ba8c3a085193b8fe219874cdf3b4fe
 # /Library/Audio/Plug-Ins/HAL/J3Codec.pdev/J3Codec (Run247: our sound device, gives iOS the microphone)

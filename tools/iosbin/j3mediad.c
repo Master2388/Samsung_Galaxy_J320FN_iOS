@@ -1,4 +1,4 @@
-/* /usr/libexec/j3mediad (Run 232): starts iOS's sound service once, two minutes after iOS itself, watches it (Run 232: three minutes,
+/* /usr/libexec/j3mediad (Run 232): starts iOS's sound service once, 25 s after iOS itself (until Run 250 two minutes), watches it (Run 232: three minutes,
  * Run 233: 15, since Run 239 without end) and takes it away for good if it ends by itself.  The service and its names are not known to launchd before that, so nothing waits for them during
  * the start, and afterwards everybody gets a quick no again.  The job is Apple's own (com.apple.mediaserverd.plist), without KeepAlive.
  * tools/iosbin/build_media.sh makes media_names.h from that file. */
@@ -10,7 +10,7 @@ extern int close(int);
 extern int chmod(const char *, unsigned short);
 extern void *dlsym(void *, const char *);
 #include "media_names.h"
-#define WAIT_S  120
+#define WAIT_S  25                       /* Run 251; 120 before: the helper starts with SpringBoard, whose Lock Screen is there after about 12 s */
 #define WATCH_S 0x7ffffff0              /* looks, not seconds: no end */
 #define UP_S    10
 #define UP_FILE "/var/log/j3media.up"          /* there while the service runs: j3probe.c lets SpringBoard use it then (Run 238) */

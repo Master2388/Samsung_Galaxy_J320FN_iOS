@@ -55,6 +55,11 @@ KEEP = {
     "com.apple.geod.plist",                 # map data
     "com.apple.accountsd.plist",            # Safari and Notes ask for accounts
     "com.apple.WebBookmarks.webbookmarksd.plist",
+    "com.apple.voicememod.plist",           # Run 251: Voice Memos asks it for the file before it records
+    "com.apple.diagnosticd.plist",
+    "com.j3.mediad.plist",                  # our own jobs
+    "com.j3.gltest.plist",
+    "com.j3.touchd.plist",
 }
 
 # Data files that live in LaunchDaemons but are not launchd jobs.

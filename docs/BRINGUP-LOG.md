@@ -5876,6 +5876,15 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Read in Apple's code:** the app gives up quietly when it gets no microphone device, when the device is "not connected", when the permission check says no, or when the session cannot be made. The permission service (`tccd`) runs.
 - **Not known:** which of these it is, or whether the app stops even earlier.
 
-## Run 250 (flashed 26 Dec, KERNEL and SYSTEM, started 23:03:30, result pending): log the steps inside Voice Memos
+## Run 250 (flashed 26 Dec, KERNEL and SYSTEM, started 23:03:30, cause found: a helper is switched off): log the steps inside Voice Memos
 
 - Diagnosis only, no repair expected. `memostep.h` logs 31 steps of the app and of AVFoundation: when each was called, what came back, and error numbers with Apple's name for them. No sound, no names of recordings. Test: `tests/memostep_test.c`.
+- **Proven (log):** the app set its sound category without an error and sees the microphone as connected (`isConnected` = 1), but its first recording step (`prepareToCaptureWithPreparedHandler:`) was never called. No crash, storage without errors.
+- **Read in Apple's code:** before that step the app asks the service `com.apple.voicememod.xpc` for access to the recording's file and goes on only when the answer comes.
+  `com.apple.voicememod` was one of the services switched off since the first graphical starts (Run 79), so nobody answered.
+
+## Run 251 (built 26 Dec, all tests passed, not flashed yet): Voice Memos' helper on, sound earlier
+
+- `com.apple.voicememod` is switched on (Apple's own program, unchanged, on Apple's own trust list in the kernel). launchd starts it only when Voice Memos asks.
+- The sound service starts 25 s after iOS instead of 120 s (asked for by the user); expected about 80 s after the kernel instead of 175 s. The long wait was a precaution from Run 232.
+- **A guess until tested:** whether the app then gets through the remaining steps, and whether the microphone driver of Run 247 works with iOS. The step logs of Runs 249 and 250 stay in.
