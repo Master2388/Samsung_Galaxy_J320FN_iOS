@@ -5979,7 +5979,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Storage:** clean again (0 wrong blocks), so the 39 of the last pull were repaired at the start.
 - **Found by the user:** the torch stays on when it was on while going into TWRP.
 
-## Run 257 (built 27 Dec, not flashed yet): cancelled map photos, torch off before TWRP
+## Run 257 (flashed 27 Dec, KERNEL and SYSTEM, started 01:35:43, result pending): cancelled map photos, torch off before TWRP
 
 - `tools/iosbin/figjobs.h`: every photo being unpacked is on a list. A cancel at any moment before the hand-over turns the answer into "cancelled"; a cancel during the hand-over waits for it (10 ms at most). `j3app.log` counts both ("cancelled, late").
 - Proven on the Mac: `tests/figjobs_test.c`, 9,000 jobs cancelled at random moments with the owner's memory freed at once, clean with the address and the thread checker.
