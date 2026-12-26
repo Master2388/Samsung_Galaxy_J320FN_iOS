@@ -5820,7 +5820,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 
 **Not known:** what holds iOS up at that moment (guess: waking the screen); whether the black screen with only the time came back, how loud ringtones are compared with before, and whether a whole song plays (none of this was reported).
 
-## Run 246 (built 26 Dec, not flashed yet): charger while locked
+## Run 246 (flashed 26 Dec, KERNEL and SYSTEM, started 21:40:34, result pending): charger while locked
 
 - **Charger:** the battery code looked only every 5 s with the screen off. Now every second, as with the screen on.
 - **Reserve:** 6144 samples of silence before the first sound instead of 2048, only while the screen is off or came on less than 3 s ago. That sound comes 0.09 s later; key clicks stay as they are.
