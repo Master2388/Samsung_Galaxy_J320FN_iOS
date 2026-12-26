@@ -214,7 +214,6 @@ extern uintptr_t gpt0;
 extern void *volatile j3_display_service;       /* disp.c: the parent */
 static struct bat_level level;
 static struct bat_guard guard;
-extern volatile uint32_t j3_dark;
 extern void j3_power_off(void);                 /* touch.c */
 static void *ps;
 static uint32_t ps_state, last_tick;
@@ -478,7 +477,7 @@ static void bat_poll(void)
         j3_power_off();
 }
 
-/* While the screen is on, the charger is asked every second, so that the symbol comes at once (Run 240; it took up to 5 s).  1 = nothing new, and
+/* The charger is asked every second, so that symbol and sound come at once (Run 240 with the screen on, since Run 246 always).  1 = nothing new, and
  * the last full look is less than 5 s ago. */
 static int charger_same(void)
 {
@@ -514,7 +513,7 @@ static void bat_step(void *p0, void *p1)
     if (bt && !charger_same())
         bat_poll();
     __atomic_store_n(&busy, 0u, __ATOMIC_RELEASE);
-    bat_deadline(torch_want != ts.want && bt && !(bt->err & 12u) ? 20u : j3_dark ? 5000u : 1000u, 1000000u, &dl);
+    bat_deadline(torch_want != ts.want && bt && !(bt->err & 12u) ? 20u : 1000u, 1000000u, &dl);
     bat_tc_enter(bat_tc, 0u, 0u, 0u, (uint32_t)dl, (uint32_t)(dl >> 32), 0u, 0u, 1u);
 }
 

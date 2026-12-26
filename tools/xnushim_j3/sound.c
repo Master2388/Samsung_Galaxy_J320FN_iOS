@@ -202,6 +202,7 @@ uint32_t j3_sound_beep(void)
 #define MAX_FAILS     3u
 _Static_assert(RING_LEN * 2u <= 0xa000u && RING_LEN % 320u == 0, "ring");
 
+extern int j3_just_lit(void);                   /* disp.c */
 enum { OFF, STARTING, ON, STOPPING };
 static struct snd_ring ring;
 static void *lock;
@@ -249,7 +250,7 @@ static void speaker(void *arg, int x)
         while (!want)
             mtx_sleep(lock, 0, (void *)&want, 0);
         want = quiet = 0;
-        ring_reset(&ring, (volatile uint32_t *)BUF_PA);
+        ring_reset(&ring, (volatile uint32_t *)BUF_PA, j3_just_lit() ? RING_GAP2 : RING_GAP);
         state = STARTING;
         starts++;
         mtx_unlock(lock);

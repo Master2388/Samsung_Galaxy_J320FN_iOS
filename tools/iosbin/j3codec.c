@@ -55,7 +55,7 @@ static void not_known(uint32_t id, const struct cc_addr *a, const char *how)
 }
 
 /* A call to our kernel: selector 53 of the graphics service (tools/xnushim_j3/mali.c).  op: 0 stop, 1 start, 2 samples. */
-static uint32_t speaker, told[4];
+static uint32_t speaker, told[4], late;       /* late: longest time between two pieces, in ticks */
 static int (*k_call)(uint32_t, uint32_t, const uint64_t *, uint32_t, const void *, uint32_t, uint64_t *, uint32_t *, void *, uint32_t *);
 static void speaker_open(void)
 {
@@ -86,6 +86,16 @@ static void speaker_call(uint32_t op, const void *pcm, uint32_t bytes)
     uint32_t n = 4, i, e;
     if (!speaker)
         return;
+    {
+        static uint32_t before, any;
+        uint32_t now = (uint32_t)p_now();
+        if (op == 1) late = any = 0;
+        if (op == 2) {
+            if (any && now - before > late) late = now - before;
+            before = now;
+            any = 1;
+        }
+    }
     e = (uint32_t)k_call(speaker, 53, &in, 1, pcm, bytes, out, &n, 0, 0);
     if (e) {
         if (errors++ < 8) say("J3C speaker error", (const uint32_t[2]) { op, e }, 2, 0);
@@ -164,6 +174,7 @@ int PhysicalDevicePlugIn_ObjectSetPropertyData(uint32_t id, const struct cc_addr
             speaker_call(w[4] != 0, 0, 0);
         }
         if (runs < 200) say("J3C run", r, 10, 0);
+        if (runs < 200 && !w[4]) say("J3C ended", (const uint32_t[5]) { told[0], told[1], told[2], told[3], late }, 5, 0);       /* told[2]: gaps << 16, lost */
         if (w[4]) loudest = 0;          /* each stretch by itself */        /* on or off, how often, ticks, then calls and samples so far: played, recorded */
     } else if (said < 40) { said++; say("J3C set", w, 5, 2); }
     return (int)cc_set(id, a, n, v);

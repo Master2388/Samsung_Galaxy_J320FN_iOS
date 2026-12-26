@@ -5805,7 +5805,25 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 
 **"Headphones", found:** our sound device answered 1 to the question `jack` ("is something plugged in?") since Run 233. Apple's sound driver makes a "Wired Headphones" output from that.
 
-## Run 245 (flashed 26 Dec, KERNEL and SYSTEM, started 21:22:20, result pending): speaker instead of "Headphones"
+## Run 245 (flashed 26 Dec, KERNEL and SYSTEM, started 21:22:20; it works): speaker instead of "Headphones"
 
 - `jack` is now 0. iOS should play to its speaker output, with Apple's speaker rules for this iPhone.
 - **Not proven yet:** that sound still plays on that route, how loud it is, and that the volume display says "Volume" or "Ringer".
+
+**Result (user):** the display now says "Ringer" and sound works. The phone vibrated when the timer ended. While locked, plugging the charger in or out is noticed late, and the charging sound has small glitches; not with the screen on.
+
+**Proven by the logs (var246):**
+
+- **Storage:** no errors in the list of free blocks any more, after 24 wrong ones in var245.
+- **Glitch:** the kernel counted 2 gaps in three of the four charging sounds (at 234, 386 and 416 s), 0 in the fourth (355 s). Our ring ran empty: iOS was later with its samples than the reserve of about 0.09 s.
+- One repeating vibration pattern came through and was stopped.
+
+**Not known:** what holds iOS up at that moment (guess: waking the screen); whether the black screen with only the time came back, how loud ringtones are compared with before, and whether a whole song plays (none of this was reported).
+
+## Run 246 (built 26 Dec, not flashed yet): charger while locked
+
+- **Charger:** the battery code looked only every 5 s with the screen off. Now every second, as with the screen on.
+- **Reserve:** 6144 samples of silence before the first sound instead of 2048, only while the screen is off or came on less than 3 s ago. That sound comes 0.09 s later; key clicks stay as they are.
+- **Recorded:** gaps and the longest time between two pieces of sound, at each stop.
+- **Tests on the Mac:** one late moment of 0.09 s makes a gap with the small reserve; one of 0.13 s makes none with the big one.
+- **Not proven yet:** that the big reserve is enough on the phone.

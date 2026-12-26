@@ -128,19 +128,20 @@ static void snd_tone(volatile uint32_t *out)
 #define IOS_PEAK   32767
 #define RING_LEN   20480u               /* 0.46 s, 128 blocks of 160 */
 #define RING_GAP   2048u                /* silence before the first sound, and after a hole */
+#define RING_GAP2  6144u                /* the same while the screen is off or has just come on: iOS is late by up to 0.1 s then (Run 246) */
 #define RING_LOW   1536u                /* the two clocks differ a little: below LOW a pair is played twice, above HIGH one is left out */
-#define RING_HIGH  8192u
+#define RING_HIGH(r) ((r)->gap + 6144u)
 #define RING_ROOM  4096u                /* stays free: played, but maybe not wiped yet */
-struct snd_ring { volatile uint32_t *buf; uint32_t play, put, lead, dirty, holes, lost, nudged; };
+struct snd_ring { volatile uint32_t *buf; uint32_t play, put, lead, dirty, holes, lost, nudged, gap; };
 
-static void ring_reset(struct snd_ring *r, volatile uint32_t *buf)
+static void ring_reset(struct snd_ring *r, volatile uint32_t *buf, uint32_t gap)
 {
     uint32_t i;
     for (i = 0; i < RING_LEN / 2u; i++)
         buf[i] = 0;
     r->buf = buf;
     r->play = r->dirty = r->holes = r->lost = r->nudged = 0;
-    r->put = r->lead = RING_GAP;
+    r->put = r->lead = r->gap = gap;
 }
 
 /* at = where the DMA reads now */
@@ -178,14 +179,14 @@ static int ring_put(struct snd_ring *r, const int16_t *s, uint32_t n)
     uint32_t i;
     if (!r->lead) {
         r->holes++;
-        r->lead = RING_GAP;
-        r->put = (r->play + RING_GAP) % RING_LEN;
+        r->lead = r->gap;
+        r->put = (r->play + r->gap) % RING_LEN;
     }
     if (n & 1u || r->lead + n + 2u > RING_LEN - RING_ROOM) {
         r->lost++;
         return -1;
     }
-    if (n > 2u && r->lead > RING_HIGH) {
+    if (n > 2u && r->lead > RING_HIGH(r)) {
         n -= 2u;
         r->nudged++;
     }

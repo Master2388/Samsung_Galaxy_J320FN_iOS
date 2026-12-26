@@ -61,7 +61,7 @@ int main(void)
             uint32_t t, at = 0, sent = 0, jumps = 0, heard = 0;
             double due = 0;
             int last = 0;
-            ring_reset(&r, mem);
+            ring_reset(&r, mem, RING_GAP);
             for (t = 0; t < 4000; t++) {
                 uint32_t k;
                 if (t < 3900) {
@@ -83,7 +83,20 @@ int main(void)
             assert(!r.holes && !r.lost && heard > 3890u * 1024u && jumps <= r.nudged);
             assert(ppm > -2000 && ppm < 500 ? 1 : r.nudged > 0);     /* small differences stay inside the band */
         }
-        ring_reset(&r, mem);                    /* nobody plays: full, not overwritten */
+        for (pass = 0; pass < 4; pass++) {      /* iOS is late once: 0.09 s make a hole with the small reserve, 0.13 s none with the big one, also with pieces of 4096 */
+            static int16_t in[4096];
+            uint32_t big = pass > 1, piece = pass == 3 ? 4096u : 1024u, late = !pass ? 1764u : pass == 1 ? 3969u : 5733u, at = 0, t, k;
+            for (k = 0; k < 4096; k++) in[k] = 5000;
+            ring_reset(&r, mem, big ? RING_GAP2 : RING_GAP);
+            for (t = 0; t < 400; t++) {
+                for (k = 0; k < piece; k += 1024) assert(!ring_put(&r, in + k, 1024));
+                assert(r.lead <= RING_LEN - RING_ROOM);
+                at = (at + piece + (t == 50 ? late : 0)) % RING_LEN;
+                ring_track(&r, at);
+            }
+            assert(!r.lost && r.holes == (pass == 1));
+        }
+        ring_reset(&r, mem, RING_GAP);          /* nobody plays: full, not overwritten */
         { int16_t in[1024]; for (pass = 0; pass < 1024; pass++) in[pass] = -32768; for (pass = 0; pass < 20; pass++) (void)ring_put(&r, in, 1024); }
         assert(r.lost && (int16_t)mem[RING_GAP / 2] == -IOS_PEAK && !mem[0]);
         ring_track(&r, RING_LEN + 5); assert(!r.play);          /* nonsense from the chip changes nothing */

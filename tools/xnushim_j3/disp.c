@@ -233,6 +233,8 @@ static uint32_t shown = DISP_FB_PA, next_pa, next_seq, next_wait, latch_wait, la
 static void *latch_tc;
 extern uintptr_t gpt0;
 static uint32_t pace_now(void) { return ~*(volatile uint32_t *)(gpt0 + 0x30u); }
+static volatile uint32_t lit_at;
+int j3_just_lit(void) { return j3_dark || (ds.ons && pace_now() - lit_at < 3u * 32768u); }      /* off, or on for less than 3 s (sound.c) */
 /* how much later than asked these looks come, by the core they run on: ticks, count for core 0, then core 1 */
 static volatile uint32_t late_look[4];
 static uint32_t latch_armed;
@@ -610,6 +612,7 @@ void exy_clcd_swap_begin(uint8_t *self)
         ds.empty++;
         go_dark();
     } else if (nz && ds.dark) {
+        lit_at = pace_now();
         ds.dark = j3_dark = 0;
         ds.ons++;
         disp_publish();
