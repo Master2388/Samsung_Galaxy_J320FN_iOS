@@ -61,6 +61,32 @@ static const struct snd_step snd_off[] = {
     { A(0x1c), 1u << 11 | 1u << 8, 0, 0 },
     { A(0x00), 1u << 11, 0, 0 },
 };
+/* Earpiece (Run 252): values read in TWRP while Samsung's driver played through it (docs/SOUND.md).  Same converter, another output; the
+ * speaker's amplifier stays off.  Its gain comes last.  8 = -12 dB: full scale is then as loud as the beep that was heard in the test. */
+#define EAR_GAIN    8u                  /* 1 to 15, 3 dB each; Samsung's own setting for calls is 10 */
+static const struct snd_step ear_path[] = {
+    { A(0x00), 1u << 15 | 1u << 13 | 1u << 11, 0, 0 },
+    { A(0x5c), 0xff06, 0xee06, 0 },
+    { A(0x04), 0x0c01, 0x0c01, 0 },
+    { A(0x24), 1u << 12, 1u << 12, 0 },
+    { A(0x00), 1u << 4, 1u << 4, 0 },
+    { A(0x1c), 1u << 11, 1u << 11, 0 },
+    { A(0x1c), 1u << 8, 1u << 8, 0 },
+    { A(0x8c), 1u << 9, 1u << 9, 0 },
+    { A(0x44), 7u << 13, 1u << 13, 0 }, /* -3 dB, as in the test */
+    { A(0x24), 1u << 15, 1u << 15, 0 }, /* left converter */
+    { A(0x4c), 0xf000, 0, 0 },
+    { A(0x34), 0xff00, 0, 0 },
+    { A(0x48), 0xf000, 0, 0 },
+    { A(0x38), 0xfffc, 1u << 13, 0 },   /* fed by the left converter only */
+    { A(0x24), 0x01b8, 1u << 5, 20 },   /* output for the earpiece, all others off; let it settle */
+    { A(0x4c), 0xf000, EAR_GAIN << 12, 0 },
+};
+static const struct snd_step ear_off[] = {      /* before snd_off */
+    { A(0x4c), 0xf000, 0, 2 },
+    { A(0x24), 1u << 5, 0, 0 },
+    { A(0x38), 0xfffc, 0, 0 },
+};
 /* Main microphone (Run 247): values read in TWRP while Samsung's driver recorded a beep (docs/SOUND.md).  The other input heard nothing. */
 static const struct snd_step mic_path[] = {
     { A(0x5c), 0xff06, 0xee06, 0 },

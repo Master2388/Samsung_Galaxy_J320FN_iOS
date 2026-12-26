@@ -61,6 +61,22 @@ int main(void)
             if (with) for (i = 0; i < sizeof(twrp) / sizeof(twrp[0]); i++) assert(((reg[(0x600 + twrp[i][0]) / 4] ^ was[(0x600 + twrp[i][0]) / 4]) & twrp[i][2]) == 0);
         }
     }
+    {   /* earpiece: the values read in TWRP, from nothing and straight after the speaker; amplifier off; the way back to the speaker and to nothing */
+        static const uint16_t ear[][3] = { { 0x00, 0x0310, 0xa810 }, { 0x04, 0xfc81, 0xfc01 }, { 0x1c, 0x0900, 0x0900 }, { 0x24, 0x9060, 0x91b8 }, { 0x34, 0, 0xff00 },
+            { 0x38, 0x2000, 0xfffc }, { 0x44, 0x2800, 0xe000 }, { 0x48, 0, 0xf000 }, { 0x4c, EAR_GAIN << 12, 0xf000 }, { 0x5c, 0xee1e, 0xff06 }, { 0x8c, 0x2200, 0x0200 } };
+        uint32_t with;
+        assert(EAR_GAIN <= 10);                 /* not louder than Samsung */
+        for (with = 0; with < 2; with++) {
+            memset(reg, 0, sizeof(reg));
+            assert(!snd_run(snd_supply, SND_N(snd_supply), 1));
+            if (with) assert(!snd_run(snd_path, SND_N(snd_path), 1) && !snd_run(snd_amp_on, SND_N(snd_amp_on), 1) && !snd_run(snd_off, SND_N(snd_off), 0));
+            assert(!snd_run(ear_path, SND_N(ear_path), 1));
+            for (i = 0; i < sizeof(ear) / sizeof(ear[0]); i++) assert((reg[(0x600 + ear[i][0]) / 4] & ear[i][2]) == (ear[i][1] & ear[i][2]));
+            assert(!snd_run(ear_off, SND_N(ear_off), 0) && !snd_run(snd_off, SND_N(snd_off), 0) && !(reg[0x624 / 4] & 0x81b8) && !reg[0x64c / 4] && !reg[0x638 / 4]);
+            assert(!snd_run(snd_path, SND_N(snd_path), 1) && !snd_run(snd_amp_on, SND_N(snd_amp_on), 1) && !amp_early);
+            for (i = 0; i < sizeof(twrp) / sizeof(twrp[0]); i++) assert((reg[(0x600 + twrp[i][0]) / 4] & twrp[i][2]) == (twrp[i][1] & twrp[i][2]));
+        }
+    }
     {   /* its ring: a reader with pieces of 1024 or 4096 and a clock that differs by up to 0.02 % gets every sample in order */
         static uint32_t mem[REC_LEN / 2];
         int ppm; uint32_t piece, k, t;

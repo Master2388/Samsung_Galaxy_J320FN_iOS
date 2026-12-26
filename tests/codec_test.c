@@ -58,7 +58,21 @@ int main(void)
         assert(!cc_set(40, &s, 4, &zero) && !get(40, s.what, CC_GLOBAL, &v, 4, &n) && v == 0);
         assert(cc_set(40, &s, 2, &one) == CC_SIZE && cc_set(40, &u, 4, &one) == CC_UNKNOWN);
         s.what = CC('v','o','l','d'); s.scope = CC_OUT; assert(!cc_set(40, &s, 4, &db) && !get(40, s.what, CC_OUT, &v, 4, &n) && v == db);
-        s.what = CC('m','u','t','e'); assert(!cc_set(40, &s, 4, &one) && !get(40, s.what, CC_OUT, &v, 4, &n) && v == 1 && !get(40, s.what, CC_IN, &v, 4, &n) && v == 0);
+        s.what = CC('m','u','t','e'); assert(cc_out() == CC_SPK && !cc_muted()); assert(!cc_set(40, &s, 4, &one) && !get(40, s.what, CC_OUT, &v, 4, &n) && v == 1 && !get(40, s.what, CC_IN, &v, 4, &n) && v == 0);
+        {   /* the output that iOS takes the mute off: 4 speaker, 3 earpiece; anything unclear is the speaker, and all muted is silence */
+            uint32_t loud = 0, soft = 0xc1200000u;
+            #define PUT(w, e, v) do { struct cc_addr p = { w, CC_OUT, e }; assert(!cc_set(40, &p, 4, v)); } while (0)
+            #define MUTE CC('m','u','t','e')
+            PUT(MUTE, 0, &zero);
+            assert(cc_out() == CC_SPK && !cc_muted());
+            PUT(MUTE, 4, &one); assert(cc_out() == CC_SPK && cc_muted());
+            PUT(MUTE, 3, &zero); assert(cc_out() == CC_EAR && !cc_muted());
+            PUT(CC('v','o','l','d'), 4, &loud); PUT(CC('v','o','l','d'), 3, &soft); assert(cc_volume(cc_out()) == soft && cc_volume(CC_SPK) == loud);
+            { struct cc_addr p = { MUTE, CC_OUT, 4 }; assert(!cc_answer(40, &p, 4, &v, &n) && v == 1); p.element = 3; assert(!cc_answer(40, &p, 4, &v, &n) && v == 0); }
+            PUT(MUTE, 4, &zero); assert(cc_out() == CC_SPK && !cc_muted() && cc_volume(cc_out()) == loud);
+            PUT(MUTE, 3, &one); assert(cc_out() == CC_SPK && !cc_muted());
+            PUT(MUTE, 9, &one); assert(cc_muted()); PUT(MUTE, 9, &zero); assert(!cc_muted());     /* a number that we do not know counts for all, as before */
+        }
     }
     assert(!get(40, CC('j','a','c','k'), CC_OUT, &v, 4, &n) && v == 0 && get(40, CC('j','a','c','k'), CC_IN, &v, 4, &n) == CC_UNKNOWN);   /* no headphones */
     {   /* microphone: offset gone, tone stays, both sides the same, no overflow */

@@ -17,7 +17,14 @@
 #define CC_FRAMES  4096u                /* most that iOS may hand over at once */
 struct cc_addr { uint32_t what, scope, element; };
 struct cc_names { const void *in; uint32_t in_size; const void **out; uint32_t out_size; };
-static struct { uint32_t running, volume, mute; } cc_now;
+/* iOS chooses the output by number (the element of an address): 1 headphones, 2 line, 3 earpiece, 4 speaker, 5 hearing aid.  It takes the mute
+ * off the one that it wants and puts it on the others (read in Apple's VirtualAudio, Run 252).  volume and mute: for all, as before. */
+#define CC_EAR 3u
+#define CC_SPK 4u
+static struct { uint32_t running, volume, mute, vol[6], vol_set, mutes[6]; } cc_now = { .mutes = { 0, 1, 1, 1, 0, 1 } };
+static uint32_t cc_out(void) { return cc_now.mutes[CC_SPK] && !cc_now.mutes[CC_EAR] ? CC_EAR : CC_SPK; }
+static uint32_t cc_muted(void) { return cc_now.mute | cc_now.mutes[cc_out()]; }
+static uint32_t cc_volume(uint32_t e) { return e && e < 6 && cc_now.vol_set >> e & 1 ? cc_now.vol[e] : cc_now.volume; }
 static struct { uint32_t device, stream, output, in_stream, input; } cc_id;     /* streams to and from us; output, input: the sources */
 
 static uint32_t cc_words(void *to, uint32_t room, uint32_t *size, const uint32_t *w, uint32_t n)
@@ -78,8 +85,8 @@ static uint32_t cc_answer(uint32_t id, const struct cc_addr *a, uint32_t room, v
     /* 1 = something is plugged in.  It was 1 up to Run 244, so iOS played to "Headphones" and its volume display said so. */
     case CC('j', 'a', 'c', 'k'): return a->scope == CC_OUT ? cc_one(to, room, size, 0) : CC_UNKNOWN;
     case CC('g', 'o', 'i', 'n'): case CC('g', 'o', 'n', 'e'): return cc_one(to, room, size, cc_now.running);
-    case CC('v', 'o', 'l', 'd'): return cc_one(to, room, size, in ? 0 : cc_now.volume);
-    case CC('m', 'u', 't', 'e'): return cc_one(to, room, size, in ? 0 : cc_now.mute);
+    case CC('v', 'o', 'l', 'd'): return cc_one(to, room, size, in ? 0 : cc_volume(a->element));
+    case CC('m', 'u', 't', 'e'): return cc_one(to, room, size, in ? 0 : a->element && a->element < 6 ? cc_now.mutes[a->element] : cc_now.mute);
     /* no, or none */
     case CC('h', 'i', 'd', 'n'): case CC('v', '2', 'd', 'b'): case CC('s', 'a', 'f', 't'):
     case CC('v', 'o', 'l', 'm'): case CC('s', 'f', 'l', 't'): case CC('c', 'l', 'k', 'd'):
@@ -148,8 +155,14 @@ static uint32_t cc_set(uint32_t id, const struct cc_addr *a, uint32_t n, const v
     if (id == cc_id.device && a->scope != CC_IN)
         switch (a->what) {
         case CC('g', 'o', 'i', 'n'): cc_now.running = *(const uint32_t *)v != 0; break;
-        case CC('v', 'o', 'l', 'd'): cc_now.volume = *(const uint32_t *)v; break;
-        case CC('m', 'u', 't', 'e'): cc_now.mute = *(const uint32_t *)v != 0; break;
+        case CC('v', 'o', 'l', 'd'):
+            cc_now.volume = *(const uint32_t *)v;
+            if (a->element && a->element < 6) { cc_now.vol[a->element] = cc_now.volume; cc_now.vol_set |= 1u << a->element; }
+            break;
+        case CC('m', 'u', 't', 'e'):
+            if (a->element && a->element < 6) cc_now.mutes[a->element] = *(const uint32_t *)v != 0;
+            else cc_now.mute = *(const uint32_t *)v != 0;
+            break;
         }
     return 0;
 }

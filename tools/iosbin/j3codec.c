@@ -82,7 +82,7 @@ static void speaker_open(void)
 static void speaker_call(uint32_t op, const void *pcm, uint32_t bytes)
 {
     static uint32_t errors;
-    uint64_t in = op, out[4] = { 0, 0, 0, 0 };
+    uint64_t in = op && cc_out() == CC_EAR ? op | 0x100 : op, out[4] = { 0, 0, 0, 0 };
     uint32_t n = 4, i, e;
     if (!speaker)
         return;
@@ -164,11 +164,11 @@ int PhysicalDevicePlugIn_ObjectGetPropertyData(uint32_t id, const struct cc_addr
 int PhysicalDevicePlugIn_ObjectSetPropertyData(uint32_t id, const struct cc_addr *a, uint32_t qn, const void *q, uint32_t n, const void *v)
 {
     static uint32_t said;
-    uint32_t w[5] = { a->what, a->scope, id, n, n >= 4 && v ? *(const uint32_t *)v : 0 };
+    uint32_t w[6] = { a->what, a->scope, id, n, n >= 4 && v ? *(const uint32_t *)v : 0, a->element }, was = cc_out(), e;
     (void)qn; (void)q;
-    static uint32_t runs;
+    static uint32_t runs, moves;
     if (a->what == CC('g', 'o', 'i', 'n')) {
-        uint32_t r[10] = { w[4], runs++, (uint32_t)p_now(), calls[0], taken[0], calls[1], taken[1], loudest, cc_now.volume, cc_now.mute };
+        uint32_t r[10] = { w[4], runs++, (uint32_t)p_now(), calls[0], taken[0], calls[1], taken[1], loudest, cc_volume(cc_out()), cc_muted() | cc_out() << 8 };
         if (n >= 4 && v) {
             if (w[4]) speaker_open();
             speaker_call(w[4] != 0, 0, 0);
@@ -176,8 +176,10 @@ int PhysicalDevicePlugIn_ObjectSetPropertyData(uint32_t id, const struct cc_addr
         if (runs < 200) say("J3C run", r, 10, 0);
         if (runs < 200 && !w[4]) say("J3C ended", (const uint32_t[5]) { told[0], told[1], told[2], told[3], late }, 5, 0);       /* told[2]: gaps << 16, lost */
         if (w[4]) loudest = 0;          /* each stretch by itself */        /* on or off, how often, ticks, then calls and samples so far: played, recorded */
-    } else if (said < 40) { said++; say("J3C set", w, 5, 2); }
-    return (int)cc_set(id, a, n, v);
+    } else if (said < 200) { said++; say("J3C set", w, 6, 2); }
+    e = cc_set(id, a, n, v);
+    if (was != cc_out() && moves++ < 100) say("J3C output", (const uint32_t[4]) { cc_out(), cc_volume(cc_out()), cc_muted(), (uint32_t)p_now() }, 4, 0);     /* 3 earpiece, 4 speaker */
+    return (int)e;
 }
 int PhysicalDevicePlugIn_GetZeroTimeStamp(uint32_t id, double *samples, uint64_t *time, uint64_t *seed)
 {
@@ -263,7 +265,7 @@ static int transfer(uint32_t in, uint32_t id, uint32_t stream, uint32_t frames, 
         static uint32_t gain, room = CC_ROOM;
         int16_t one[1024];
         uint32_t k = frames - i > 1024 ? 1024 : (frames - i) & ~1u;
-        gain = cc_mono(one, buf + i, k, gain, cc_limit(&room, buf + i, k, cc_gain(cc_now.volume, cc_now.mute)));
+        gain = cc_mono(one, buf + i, k, gain, cc_limit(&room, buf + i, k, cc_gain(cc_volume(cc_out()), cc_muted()) >> (cc_out() == CC_EAR)));
         speaker_call(2, one, k * 2);
     }
     i = cc_loudest(buf, frames);

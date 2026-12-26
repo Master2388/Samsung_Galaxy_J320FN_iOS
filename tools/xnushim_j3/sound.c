@@ -125,16 +125,31 @@ static uint32_t base_off(uint32_t who)
     return bad;
 }
 
-/* 0 = on, amplifier too; else the part that failed: 1 no registers, 2 supplies, 3 main chip, 4 way to the speaker, 5 amplifier */
+/* Speaker or earpiece (Run 252): what iOS wants, and what is on. */
+static volatile uint32_t ear_want, ear_now;
+static uint32_t output_on(void)
+{
+    ear_now = ear_want;
+    if (ear_now)
+        return snd_run(ear_path, SND_N(ear_path), 1) ? 6u : 0;
+    if (snd_run(snd_path, SND_N(snd_path), 1))
+        return 4u;
+    return snd_run(snd_amp_on, SND_N(snd_amp_on), 1) ? 5u : 0;
+}
+static uint32_t output_off(void)
+{
+    uint32_t bad = ear_now ? snd_run(ear_off, SND_N(ear_off), 0) : 0;
+    return bad + snd_run(snd_off, SND_N(snd_off), 0);   /* the amplifier in any case */
+}
+
+/* 0 = on, amplifier too; else the part that failed: 1 no registers, 2 supplies, 3 main chip, 4 way to the speaker, 5 amplifier, 6 earpiece */
 static uint32_t power_on(void)
 {
     uint32_t r = base_on(USE_SPEAKER);
     if (r)
         return r;
     playing = 1;
-    if (snd_run(snd_path, SND_N(snd_path), 1))
-        return 4u;
-    return snd_run(snd_amp_on, SND_N(snd_amp_on), 1) ? 5u : 0;
+    return output_on();
 }
 
 /* r = what power_on said; 0 = every step worked */
@@ -143,7 +158,7 @@ static uint32_t power_off(uint32_t r)
     uint32_t bad;
     if (r == 1u)
         return 0;
-    bad = snd_run(snd_off, SND_N(snd_off), 0);
+    bad = output_off();
     playing = 0;
     if (!r) {
         upd(vbc + 0x18u, 3u << 13 | (users & USE_MIC ? 0 : 1u << 15), 0);
@@ -235,8 +250,19 @@ static void speaker(void *arg, int x)
             while (quiet++ < QUIET_OFF) {
                 mtx_unlock(lock);
                 iosleep(TICK_MS);
+                if (ear_now != ear_want) {      /* the other output, while the ring goes on */
+                    mtx_lock(power);
+                    r = output_off() ? 7u : output_on();
+                    mtx_unlock(power);
+                }
                 mtx_lock(lock);
                 ring_track(&ring, (rd(chan(0) + 0x10u) - BUF_PA) / 2u);
+                if (r) {
+                    last_err = r;
+                    fails++;
+                    r = 0;                      /* the data still runs: power_off has to stop it */
+                    break;
+                }
             }
         }
         state = STOPPING;
@@ -408,13 +434,17 @@ int j3_mic_call(int16_t *pcm, uint32_t n, uint64_t *out)
     return 0;
 }
 
-/* op: 0 iOS stops playing, 1 it starts, 2 samples.  out (4): state and errors, samples ahead, holes and lost pieces, starts and corrections. */
+/* op: 0 iOS stops playing, 1 it starts, 2 samples; 1 and 2 with 0x100: to the earpiece.  out (4): state and errors, samples ahead, holes and lost pieces, starts and corrections. */
 int j3_sound_call(uint32_t op, const int16_t *pcm, uint32_t bytes, uint64_t *out)
 {
     int e = 0;
+    uint32_t to_ear = op >> 8 & 1u;
+    op &= 0xffu;
     if (!lock && (op != 1u || sound_threads()))
         return -1;
     mtx_lock(lock);
+    if (op)
+        ear_want = to_ear;
     if (!op) {
         if (quiet < QUIET_OFF - 25u)
             quiet = QUIET_OFF - 25u;            /* what is in the ring is still played */
@@ -449,4 +479,6 @@ void j3_sound_stop(void)
     uint32_t v;
     if (playing && !j3_pmic_read(0x600u, &v) && v & 1u << 13)
         (void)j3_pmic_write(0x600u, v & ~(1u << 13));
+    if (playing && ear_now && !j3_pmic_read(0x64cu, &v))
+        (void)j3_pmic_write(0x64cu, v & ~0xf000u);
 }

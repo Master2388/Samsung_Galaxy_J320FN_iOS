@@ -5892,3 +5892,12 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Proven (log):** three recordings. All steps of the app and of the sound service returned without an error; the session ran 0.2 s after the button. The microphone delivered 1024 samples at a time without a missing block and with changing loudness, and was switched off after each recording.
 - **Sound after start-up:** the service was ready 24 s after the Lock Screen (81 s after the kernel, 175 s before), without a crash. Storage without errors.
 - The step logs of Runs 249 and 250 have done their work and can go in a later build.
+
+## Run 252 (built 26 Dec, all tests passed, not flashed yet): earpiece
+
+- **Test in TWRP (user: heard):** two beeps through the earpiece with Samsung's driver. Registers in `docs/SOUND.md`: the same converter as the speaker, another output (`EAR_EN`), the speaker's amplifier off.
+- **Read in Apple's `VirtualAudio`:** it chooses the output by number: 1 headphones, 2 line, 3 earpiece, 4 speaker, 5 hearing aid. An output exists when the device has a mute (3, 4) or volume (2, 5) with that number.
+  Our plug-in answered for every number but kept one mute and one volume for all, so everything went to the speaker.
+- Now each output has its own mute and volume. Speaker muted and earpiece not muted = earpiece; anything unclear = speaker. The kernel driver switches between them, also while something plays (about 30 ms).
+- The earpiece plays at most as loud as the test beep: gain 8 of 15 (Samsung uses 10 for calls), and without the doubling that the speaker gets.
+- **A guess until tested:** that iOS really chooses by these mutes. If not, everything stays on the speaker; the log now shows the number with each setting (`J3C set`, last word) and each change (`J3C output`).

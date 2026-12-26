@@ -32,6 +32,7 @@ Order for the speaker in Samsung's driver: supplies (VB, reference, common volta
 5. Volume buttons, alarm and timer sounds, the Music app.
 6. Microphone first, then headphones (with detection; waits until wired headphones are at hand for the test), then the earpiece.
    - Microphone: works with Samsung's driver in TWRP (main input, 26 December; the second input heard nothing). In iOS since Run 247, but Voice Memos could not record: iOS did not list the microphone. Since Run 248 the button works, but nothing is recorded yet; Voice Memos waited for a helper (`voicememod`) that this port had switched off; Run 251 switched it on, and recording, the moving wave and playback work. It is on only while a program records.
+   - Earpiece: heard in TWRP on 26 December with Samsung's driver. Built into iOS in Run 252, not tested yet. Analog registers that differ from the speaker's: 0x00 = 0x0310 (amplifier off), 0x24 = 0x9060 (output for the earpiece), 0x34 = 0, 0x38 = 0x2000 (left converter to the earpiece), 0x44 = 0x2800, 0x48 = 0, 0x4c = gain << 12 (6 and 10 in the test).
    - Headphones: Samsung's driver in TWRP watches the socket (`h2w`, power chip input 312) and its code gives the order for the amplifier. The registers while it plays are still to be read (`sndtest play side=1`, `side=2`).
 
 ## Open questions
