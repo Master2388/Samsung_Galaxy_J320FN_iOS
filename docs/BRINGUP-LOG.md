@@ -5919,3 +5919,5 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **3D cities (first time seen):** names, roads and shapes are in the right place, but the surfaces show smooth grey gradients instead of photos. These are the `C3M` tiles, which flat satellite pictures do not use.
   Known: they download, and all JPEG pictures were unpacked (none failed). Ruled out: Apple's shader as such, it also draws the flat pictures.
   Guesses: Maps stays at a small preview of the photos, or the driver reads the photo coordinates or a picture format wrongly. Next: log size and format of every picture and the vertex layout while a 3D city is drawn.
+- **Play and pause in Control Center:** they do not control Voice Memos. Nothing in its code signs up for these controls, so a real iPhone with 9.3.5 should do the same (not checked on one).
+  Pressing play opened Music by itself (user; log: Music starts 64 s after Voice Memos). So the button works and iOS passes it on, to Music when no app has signed up. Still to test: an app that does sign up, for example audio in Safari.
