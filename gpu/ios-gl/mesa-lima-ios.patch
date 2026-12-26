@@ -2638,7 +2638,7 @@ index 04a0caa..8b9db28 100644
 +      _mesa_glapi_spin_lock();
 +      if (!_mesa_glapi_multi_tid) {
 +         uintptr_t tid = _mesa_glapi_cur_tid();
-+         if (_mesa_glapi_fast_tid == 0 || _mesa_glapi_fast_tid == tid) {
++         if (_mesa_glapi_fast_tid == 0 || !((_mesa_glapi_fast_tid ^ tid) & ~3u)) {   /* bits 0-1: the CPU */
 +            if (ptr) {
 +               __atomic_store_n(&_mesa_glapi_fast_ctx, ptr, __ATOMIC_RELEASE);
 +               __atomic_store_n(&_mesa_glapi_fast_tid, tid, __ATOMIC_RELEASE);
@@ -2671,7 +2671,7 @@ index 04a0caa..8b9db28 100644
 +#if defined(__arm__) && defined(__APPLE__)
 +   if (!__atomic_load_n(&_mesa_glapi_multi_tid, __ATOMIC_ACQUIRE)) {
 +      _mesa_glapi_spin_lock();
-+      if (!_mesa_glapi_multi_tid && _mesa_glapi_fast_tid == _mesa_glapi_cur_tid())
++      if (!_mesa_glapi_multi_tid && !((_mesa_glapi_fast_tid ^ _mesa_glapi_cur_tid()) & ~3u))
 +         __atomic_store_n(&_mesa_glapi_fast_disp, d, __ATOMIC_RELEASE);
 +      _mesa_glapi_spin_unlock();
 +   }

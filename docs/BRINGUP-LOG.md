@@ -5893,7 +5893,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Sound after start-up:** the service was ready 24 s after the Lock Screen (81 s after the kernel, 175 s before), without a crash. Storage without errors.
 - The step logs of Runs 249 and 250 have done their work and can go in a later build.
 
-## Run 252 (flashed 26 Dec, KERNEL and SYSTEM, started 23:29:36, result pending): earpiece
+## Run 252 (flashed 26 Dec, KERNEL and SYSTEM, started 23:29:36): the earpiece works in iOS
 
 - **Test in TWRP (user: heard):** two beeps through the earpiece with Samsung's driver. Registers in `docs/SOUND.md`: the same converter as the speaker, another output (`EAR_EN`), the speaker's amplifier off.
 - **Read in Apple's `VirtualAudio`:** it chooses the output by number: 1 headphones, 2 line, 3 earpiece, 4 speaker, 5 hearing aid. An output exists when the device has a mute (3, 4) or volume (2, 5) with that number.
@@ -5901,3 +5901,15 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - Now each output has its own mute and volume. Speaker muted and earpiece not muted = earpiece; anything unclear = speaker. The kernel driver switches between them, also while something plays (about 30 ms).
 - The earpiece plays at most as loud as the test beep: gain 8 of 15 (Samsung uses 10 for calls), and without the doubling that the speaker gets.
 - **A guess until tested:** that iOS really chooses by these mutes. If not, everything stays on the speaker; the log now shows the number with each setting (`J3C set`, last word) and each change (`J3C output`).
+- **Result (user):** Voice Memos plays through the earpiece by itself, good and loud enough, and the volume buttons change it. There is no speaker button. The Edit button crashed the app once, later it worked.
+- **Proven in the log:** iOS chooses by the mutes, as read in VirtualAudio. It went to the earpiece five times and back to the speaker five times, without an error from the driver. The microphone was recording without errors. Storage clean.
+- **Speaker button:** Voice Memos hides it when the speaker is not in iOS's list of outputs. The list comes from the service `com.apple.mediaremoted`, which has been switched off since the first runs (read in Apple's code, still a guess that nothing else is missing).
+- **Edit crash, cause found:** signal 11 in our graphics driver: `gliDestroyContext`, `st_destroy_context`, `_mesa_make_current`, reading the context that had just been freed. Edit makes the app close its drawing of the waveform.
+  The driver keeps a quick copy of the current context together with the thread register (TPIDRURO). Bits 0 and 1 of that register are the number of the CPU (the kernel keeps them at every thread switch, Apple's code always removes them), but the driver compared all bits.
+  When the thread moved to the other CPU, clearing the copy was skipped, and back on the first CPU the old copy was used. This is most likely also the open bug "closing a GL context can crash".
+
+## Run 253 (built 26 Dec, all tests passed, not flashed yet): list of outputs, closing a drawing
+
+- `com.apple.mediaremoted` is switched on (Apple's own program, unchanged, on Apple's list in the kernel). It never ran on this phone. launchd starts it again when it crashes. Expected: speaker button in Voice Memos; perhaps also play and pause in Control Center.
+- Graphics driver: the thread comparison ignores the CPU number (`core.c` in `mesa-lima-ios.patch`). New test `tests/glapi_fast_test.py` with two threads and two CPUs in random order: the old comparison gives wrong contexts, the new one none. The old source still compiles to exactly the old object file, so nothing else changed.
+- The same comparison in `gles_mesa.c` and `gl_tramp.S` is safe (a change of CPU only switches the shortcut off). Making it last longer could save time in every GL call: for the speed batch.

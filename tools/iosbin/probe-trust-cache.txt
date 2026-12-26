@@ -27,8 +27,8 @@ a884c943e9723e97fea7f09e6977aca6c814143a
 86b1f247dc972f6e028216ed7d4d60d999bda177
 # /usr/libexec/j3gltest (Run161: OpenGL ES test, speed breakdown)
 f3aef2965aa300c433c398fd7a3763d484268f5b
-# Mali400GLDriverEX.bundle (Run219: passes the brightness slider to the kernel)
-b07668ee8c81ba72937d5ecd57beeb80c2bee6c0
+# Mali400GLDriverEX.bundle (Run253: closing a context after a change of CPU)
+6c9136287417586e3d2e2fbec22cc5e02ea8956f
 # /Applications/Tips.app/Tips (Run207: the turning cube, tools/cube, checks reading the picture)
 507c64643dca2b1527f795d980dcbe9f5dffbcb0
 # /usr/lib/libj3wifid.dylib (Run200: also Wi-Fi passwords in memory when the keychain fails)
