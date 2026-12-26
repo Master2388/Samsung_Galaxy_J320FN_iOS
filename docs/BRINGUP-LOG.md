@@ -5908,8 +5908,14 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
   The driver keeps a quick copy of the current context together with the thread register (TPIDRURO). Bits 0 and 1 of that register are the number of the CPU (the kernel keeps them at every thread switch, Apple's code always removes them), but the driver compared all bits.
   When the thread moved to the other CPU, clearing the copy was skipped, and back on the first CPU the old copy was used. This is most likely also the open bug "closing a GL context can crash".
 
-## Run 253 (flashed 26 Dec, KERNEL and SYSTEM, started 23:45:54, result pending): list of outputs, closing a drawing
+## Run 253 (flashed 26 Dec, KERNEL and SYSTEM, started 23:45:54): speaker button in Voice Memos, no crash
 
 - `com.apple.mediaremoted` is switched on (Apple's own program, unchanged, on Apple's list in the kernel). It never ran on this phone. launchd starts it again when it crashes. Expected: speaker button in Voice Memos; perhaps also play and pause in Control Center.
 - Graphics driver: the thread comparison ignores the CPU number (`core.c` in `mesa-lima-ios.patch`). New test `tests/glapi_fast_test.py` with two threads and two CPUs in random order: the old comparison gives wrong contexts, the new one none. The old source still compiles to exactly the old object file, so nothing else changed.
 - The same comparison in `gles_mesa.c` and `gl_tramp.S` is safe (a change of CPU only switches the shortcut off). Making it last longer could save time in every GL call: for the speed batch.
+- **Result (user):** the speaker button is there. The only issue left: Satellite in Maps draws 3D cities wrongly; the rest of Maps works.
+- **Proven in the log:** no app crashed. `mediaremoted` ran the whole time as one process. iOS went to the earpiece seven times and to the speaker seven times without an error. Storage clean.
+- **Still a guess:** that the crash when closing a drawing is gone for good. It needed a change of CPU at the wrong moment, so one run without it proves little; the test on the Mac is the stronger sign.
+- **3D cities (first time seen):** names, roads and shapes are in the right place, but the surfaces show smooth grey gradients instead of photos. These are the `C3M` tiles, which flat satellite pictures do not use.
+  Known: they download, and all JPEG pictures were unpacked (none failed). Ruled out: Apple's shader as such, it also draws the flat pictures.
+  Guesses: Maps stays at a small preview of the photos, or the driver reads the photo coordinates or a picture format wrongly. Next: log size and format of every picture and the vertex layout while a 3D city is drawn.
