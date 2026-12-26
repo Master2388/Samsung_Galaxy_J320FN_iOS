@@ -901,14 +901,17 @@ static void counters(void)             /* numbers from our kernel part: wifi.c s
     put("\n");
 }
 
+#include "memostep.h"
 static void *watch(void *arg)
 {
     unsigned t, i, self = p_self();
     (void)arg;
     for (t = 0; t < (is_geo ? 180u : is_memo ? 60u : 30u); t++) {
         unsigned *list = 0, count = 0;
-        usleep(is_geo ? 1000000 : t && !is_memo ? 10000000 : 3000000);
+        usleep(is_geo ? 1000000 : is_memo && !t ? 300000 : t && !is_memo ? 10000000 : 3000000);
         hooks();
+        if (is_memo && t < 10)
+            memo_hook();
         if (is_app) {
             accounts_hook();
             touch_hook();
@@ -985,6 +988,10 @@ __attribute__((constructor)) static void start(void)
         out = open("/var/mobile/Library/Logs/j3settings.log", 0x0209, 0644);
     put("program starts\n");
     hooks();
+    if (is_memo) {
+        *(void **)&ms_send = dlsym(d, "objc_msgSend");
+        memo_hook();
+    }
     if (is_geo || is_maps)
         tile_hook();
     if (is_app) {

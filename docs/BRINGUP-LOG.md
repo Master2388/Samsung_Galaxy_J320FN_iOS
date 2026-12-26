@@ -5867,7 +5867,15 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Proven (log):** iOS took the list, says that it has a sound input, switched its microphone stream on and set its level. It never started our sound device while Voice Memos wanted to record, not even for the short sound at the beginning. No error in the log, no crash, storage without errors. A ringtone afterwards played.
 - **Not known:** which step waits or refuses.
 
-## Run 249 (flashed 26 Dec, KERNEL and SYSTEM, started 22:42:20, result pending): find the step that stops the recording
+## Run 249 (flashed 26 Dec, KERNEL and SYSTEM, started 22:42:20, the app stops before it asks iOS): find the step that stops the recording
 
 - Diagnosis only, no repair expected. The sound service logs ten steps of iOS's recording code and the start of its sound unit, each with what it returned, and looks at all its threads while a recording starts.
 - Voice Memos loads `libj3wifid` as Maps does, which logs where its threads wait. Numbers only, no sound and no file names.
+- **Seen on the phone:** the button changes when pressed and the rest of the screen reacts, but nothing is recorded. A ringtone afterwards played.
+- **Proven (log):** all ten steps were watched, and none was called: iOS's sound service never gets the request to record. The microphone stream was switched on and off again by the app's choice of sound route. Voice Memos does not hang: all its threads are idle. No crash, storage without errors.
+- **Read in Apple's code:** the app gives up quietly when it gets no microphone device, when the device is "not connected", when the permission check says no, or when the session cannot be made. The permission service (`tccd`) runs.
+- **Not known:** which of these it is, or whether the app stops even earlier.
+
+## Run 250 (built 26 Dec, all tests passed, not flashed yet): log the steps inside Voice Memos
+
+- Diagnosis only, no repair expected. `memostep.h` logs 31 steps of the app and of AVFoundation: when each was called, what came back, and error numbers with Apple's name for them. No sound, no names of recordings. Test: `tests/memostep_test.c`.

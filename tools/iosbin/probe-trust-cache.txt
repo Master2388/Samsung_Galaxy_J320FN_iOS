@@ -43,8 +43,8 @@ e06787160a6d808194f3ebba59c194135ec15282
 1da923a12ee41556c4ea4109da840b8e6265de0b
 # /Applications/MobileNotes.app/MobileNotes (Run205: Apple's, loads libj3wifid.dylib)
 b365bcfc9c8428ad7c01bac5b4478ee82e21d691
-# /usr/lib/libj3wifid.dylib (Run249: also watches Voice Memos)
-f11e6e589824d7270ecd0fb1e4e6561413d902d7
+# /usr/lib/libj3wifid.dylib (Run250: also logs the steps of Voice Memos)
+c899e11a30ffae48b3a622746257f54892aba6be
 # /System/Library/Frameworks/Accounts.framework/accountsd (Run206: Apple's, loads libj3wifid.dylib)
 26bf7185724612989a4b65363736a1638602fef0
 # /System/Library/PrivateFrameworks/GeoServices.framework/geod (Run211: Apple's, loads libj3wifid.dylib)
