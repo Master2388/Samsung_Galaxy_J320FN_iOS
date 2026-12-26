@@ -5845,7 +5845,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Proven:** the main microphone works. At gain 40 the strength of 1 kHz went from about 2 to 720 (of 32767) during the beep. The second input heard nothing: not connected, or not a microphone.
 - The converter works at 32 kHz and the mixer makes 44.1 kHz of it (read from the registers, and in Samsung's source).
 
-## Run 247 (built 26 Dec, all tests passed, not flashed yet): microphone for iOS
+## Run 247 (flashed 26 Dec, KERNEL and SYSTEM, started 22:04:45, result pending): microphone for iOS
 
 - **Kernel (`sound.c`):** main microphone with the registers read in TWRP, one DMA channel (26, request 31) into a ring of 0.35 s. Supplies and main chip are now shared by speaker and microphone, with a lock, so that one does not switch the other off.
 - **When it is on:** only while iOS asks for samples, that is while a program records; off half a second after the last question. The ring is wiped afterwards.
