@@ -5743,7 +5743,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 
 **On the Mac:** a restart emptied the temporary folder with the helper scripts and the old kernel images (the sources of all are in git). The scripts were restored from the session's history into `out/keep`, which is not in git.
 
-## Run 242 (built 26 Dec, KERNEL and SYSTEM, not flashed): sound without the camera's graphics
+## Run 242 (flashed 26 Dec, KERNEL and SYSTEM, started 20:13:01, result pending): sound without the camera's graphics
 
 - The sound service no longer prepares the camera's graphics: the block with that work is replaced by an empty one, only if it is exactly where it was read on the Mac. The camera does not work on this port yet, so nothing is lost.
 - Everything of Run 241 is still in it: microphone gain, speaker step 10, and the records about the lock and charger sounds, which never came to be written.
