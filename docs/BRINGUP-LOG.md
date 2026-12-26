@@ -5893,7 +5893,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Sound after start-up:** the service was ready 24 s after the Lock Screen (81 s after the kernel, 175 s before), without a crash. Storage without errors.
 - The step logs of Runs 249 and 250 have done their work and can go in a later build.
 
-## Run 252 (built 26 Dec, all tests passed, not flashed yet): earpiece
+## Run 252 (flashed 26 Dec, KERNEL and SYSTEM, started 23:29:36, result pending): earpiece
 
 - **Test in TWRP (user: heard):** two beeps through the earpiece with Samsung's driver. Registers in `docs/SOUND.md`: the same converter as the speaker, another output (`EAR_EN`), the speaker's amplifier off.
 - **Read in Apple's `VirtualAudio`:** it chooses the output by number: 1 headphones, 2 line, 3 earpiece, 4 speaker, 5 hearing aid. An output exists when the device has a mute (3, 4) or volume (2, 5) with that number.
