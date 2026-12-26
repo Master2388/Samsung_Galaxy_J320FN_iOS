@@ -3,6 +3,8 @@
  *   sndtest accepts                   which formats and buffer sizes the playback device takes; makes no sound
  *   sndtest play "name=value" ...     sets the controls, plays a quiet 1 kHz tone for one second, prints the registers seen while it
  *                                     played, puts the controls back
+ *   sndtest record "name=value" ...   sets the controls, listens for 4 seconds and prints only how loud it was, every quarter of a second
+ *                                     (left and right: mean, peak, zero crossings), then the registers.  The sound itself is not kept.
  * arm-none-eabi-gcc -marm -mcpu=cortex-a7 -mfloat-abi=soft -Os -nostdlib -static -ffreestanding -Ttext=0x10000 ... -lgcc */
 typedef unsigned int u32;
 static long sc(long n, long a, long b, long c, long d, long e, long f)
@@ -41,6 +43,7 @@ _Static_assert(sizeof(struct list) == 72 && sizeof(struct info) == 272 && sizeof
 #define P_PREP  0x4140u
 #define P_DROP  0x4143u
 #define P_WRITE 0x400c4150u
+#define P_READ  0x800c4151u
 /* the card number changes from start to start: /proc/asound/sprdphone is a link to "cardN" */
 static char pcmdev[] = "/dev/snd/pcmC2D0p", ctldev[] = "/dev/snd/controlC2";
 static struct id ids[400];
@@ -185,6 +188,73 @@ static int play(int ctl, int argc, char **argv)
     return bad || r < 0;
 }
 
+static u32 udiv(u32 a, u32 b) { return a / b; }
+static int record(int ctl, int argc, char **argv)
+{
+    static struct value old[24], v;
+    static char cap[] = "/dev/snd/pcmC2D0c";
+    struct xfer x; int i, k, n, c, f, set = 0, bad = 0, mem; long val, r = 0;
+    u32 mean[2] = { 0, 0 }, peak[2] = { 0, 0 }, cross[2] = { 0, 0 }, frames = 0; short last[2] = { 0, 0 };
+    cap[13] = pcmdev[13];
+    f = (int)OPEN(cap, 0);
+    if (f < 0) { say("no recording device "); dec(f); say("\n"); return 1; }
+    for (i = 0; i < argc && i < 24 && !bad; i++) {
+        for (n = 0; argv[i][n] && argv[i][n] != '='; n++) ;
+        k = argv[i][n] ? find(argv[i], n) : -1;
+        for (val = 0, n++; k >= 0 && argv[i][n]; n++) val = val * 10 + argv[i][n] - '0';
+        if (k < 0) { say("unknown: "); say(argv[i]); say("\n"); bad = 1; break; }
+        memset(&old[set], 0, sizeof(v)); old[set].id.numid = ids[k].numid;
+        if (IOCTL(ctl, C_READ, &old[set]) < 0) { bad = 1; break; }
+        memcpy(&v, &old[set], sizeof(v)); v.v.i[0] = val; set++;
+        r = IOCTL(ctl, C_WRITE, &v);
+        if (r < -4095) r = 0;
+        if (r < 0) { say("not set: "); say(argv[i]); say(" "); dec(r); say("\n"); bad = 1; }
+    }
+    if (!bad) {
+        memset(&h, 0, sizeof(h));
+        h.mask[0][0] = 1u << 3; h.mask[1][0] = 1u << 2; h.mask[2][0] = 1u;
+        for (i = 0; i < 12; i++) h.iv[i].max = ~0u;
+        IS(8, 16); IS(9, 32); IS(10, 2); IS(11, 44100); IS(13, 1280); IS(15, 4);
+        h.rmask = ~0u; h.info = ~0u;
+        r = IOCTL(f, P_HW, &h);
+        if (r >= 0) r = IOCTL(f, P_PREP, 0);
+        say("prepared "); dec(r); say("\n");
+        for (k = 0; k < 138 && r >= 0; k++) {           /* 138 x 29 ms */
+            x.result = 0; x.buf = pcm; x.frames = 1280;
+            r = IOCTL(f, P_READ, &x);
+            if (r < 0) break;
+            for (i = 0; i < (int)x.result && i < 1280; i++, frames++) for (c = 0; c < 2; c++) {
+                int s = pcm[2 * i + c]; u32 a = (u32)(s < 0 ? -s : s);
+                mean[c] += a; if (a > peak[c]) peak[c] = a;
+                if ((s < 0) != (last[c] < 0)) cross[c]++;
+                last[c] = (short)s;
+            }
+            if (frames >= 11025u || k == 137) {
+                for (c = 0; c < 2; c++) { say(c ? "  R " : "L "); dec((long)udiv(mean[c], frames)); say(" "); dec((long)peak[c]); say(" "); dec((long)cross[c]); mean[c] = peak[c] = cross[c] = 0; }
+                say("\n"); frames = 0;
+            }
+            if (k == 20) {
+                slurp("/proc/asound/sprdphone/sprd-codec", 0);
+                mem = (int)OPEN("/dev/mem", 0);
+                if (mem >= 0) {
+                    long m = sc(192, 0, 4096, 1, 1, mem, 0x40020);
+                    if (!(m < 0 && m > -4096)) for (i = 4; i < 64; i++) vbc[i] = ((volatile u32 *)m)[i];
+                    CLOSE(mem);
+                }
+            }
+        }
+        say("recorded "); dec(k); say(" of 138, last "); dec(r); say("\n");
+        memset(pcm, 0, sizeof(pcm));
+        IOCTL(f, P_DROP, 0);
+    }
+    CLOSE(f);
+    while (set--) if (IOCTL(ctl, C_WRITE, &old[set]) < 0) say("one control not put back\n");
+    WRITE(1, text[0], len[0]);
+    say("mixer 0x40020000\n");
+    for (i = 4; i < 64; i++) { hex(vbc[i]); say((i & 7) == 7 ? "\n" : " "); }
+    return bad || r < 0;
+}
+
 void go(long *sp)
 {
     int argc = (int)sp[0], ctl, r = 2; char **argv = (char **)(sp + 1);
@@ -199,10 +269,13 @@ void go(long *sp)
     if (ctl < 0 || IOCTL(ctl, C_LIST, &ls) < 0) { say("no sound card\n"); EXIT(1); }
     if (argc > 1 && argv[1][0] == 'l') { list(ctl); r = 0; }
     else if (argc > 1 && argv[1][0] == 'a') {
-        int f = (int)OPEN(pcmdev, 1); u32 k;
+        int f; u32 k;
+        if (argc > 2) pcmdev[16] = 'c';         /* "accepts c": the recording device */
+        f = (int)OPEN(pcmdev, argc > 2 ? 0 : 1);
         for (k = 0; k < 16; k = k * 2 + 1) (void)accepts(f, k);
         CLOSE(f); r = 0;
     }
+    else if (argc > 2 && argv[1][0] == 'r') r = record(ctl, argc - 2, argv + 2);
     else if (argc > 2 && argv[1][0] == 'p') r = play(ctl, argc - 2, argv + 2);
     EXIT(r);
 }

@@ -30,7 +30,9 @@ Order for the speaker in Samsung's driver: supplies (VB, reference, common volta
 3. **A sound device for iOS**: our own `IOAudio2Device` with one output, 44.1 kHz.
 4. **`mediaserverd` on**: with a way to switch it off again if it crashes in a loop.
 5. Volume buttons, alarm and timer sounds, the Music app.
-6. Headphones (with detection), earpiece, microphone.
+6. Microphone first, then headphones (with detection; waits until wired headphones are at hand for the test), then the earpiece.
+   - Microphone: Samsung's driver in TWRP records while the speaker beeps (`sndtest record`, prints only the loudness), and its registers become the pattern for our kernel. Our `Codec` device already has an input stream; it is silent today.
+   - Headphones: Samsung's driver in TWRP watches the socket (`h2w`, power chip input 312) and its code gives the order for the amplifier. The registers while it plays are still to be read (`sndtest play side=1`, `side=2`).
 
 ## Open questions
 
