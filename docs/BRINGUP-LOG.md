@@ -5883,8 +5883,10 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Read in Apple's code:** before that step the app asks the service `com.apple.voicememod.xpc` for access to the recording's file and goes on only when the answer comes.
   `com.apple.voicememod` was one of the services switched off since the first graphical starts (Run 79), so nobody answered.
 
-## Run 251 (flashed 26 Dec, KERNEL and SYSTEM, started 23:15:04, result pending): Voice Memos' helper on, sound earlier
+## Run 251 (flashed 26 Dec, KERNEL and SYSTEM, started 23:15:04, the microphone works): Voice Memos' helper on, sound earlier
 
 - `com.apple.voicememod` is switched on (Apple's own program, unchanged, on Apple's own trust list in the kernel). launchd starts it only when Voice Memos asks.
 - The sound service starts 25 s after iOS instead of 120 s (asked for by the user); expected about 80 s after the kernel instead of 175 s. The long wait was a precaution from Run 232.
 - **A guess until tested:** whether the app then gets through the remaining steps, and whether the microphone driver of Run 247 works with iOS. The step logs of Runs 249 and 250 stay in.
+- **Seen on the phone (user):** everything works: the time counts up, the wave moves, and in the playback the user hears their own voice well.
+- Numbers from the log follow with the pull.
