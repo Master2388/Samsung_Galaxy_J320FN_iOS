@@ -5782,7 +5782,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 
 **Not done:** vibration for alerts, headphones, microphone, alarms, a whole song in Music.
 
-## Run 244 (built 26 Dec, all tests passed, not flashed yet): vibration from iOS
+## Run 244 (flashed 26 Dec, KERNEL and SYSTEM, started 21:08:29, result pending): vibration from iOS
 
 - **How iOS does it (read in CoreMedia):** the sound service looks for a device named "vibrator" and hands it a list of pairs, on or off with milliseconds, and whether to repeat. A number instead of the list means stop. Our kernel has no such device.
 - **Sound service (`j3media.c`):** three of CoreMedia's import pointers lead to our library, only if they are the ones read on the Mac. It answers for the "vibrator" and passes the pattern on; everything else goes to IOKit as before. Up to 80 lines about patterns go to the log.
