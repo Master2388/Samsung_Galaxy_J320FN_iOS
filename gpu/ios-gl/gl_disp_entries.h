@@ -839,7 +839,7 @@ static const struct gld_disp_entry gld_disp_entries[GLD_DISP_COUNT] = {
     { 0x0600, (void *)gld_stub_93, (void *)_mesa_CompressedTexImage3D }, /* _glCompressedTexImage3D */
     { 0x0604, (void *)gld_stub_94, (void *)wrap_CompressedTexImage2D }, /* _glCompressedTexImage2D */
     { 0x060c, (void *)gld_stub_95, (void *)_mesa_CompressedTexSubImage3D }, /* _glCompressedTexSubImage3D */
-    { 0x0610, (void *)gld_stub_96, (void *)_mesa_CompressedTexSubImage2D }, /* _glCompressedTexSubImage2D */
+    { 0x0610, (void *)gld_stub_96, (void *)wrap_CompressedTexSubImage2D }, /* _glCompressedTexSubImage2D */
     { 0x0668, (void *)gld_stub_97, (void *)_mesa_DrawRangeElements }, /* _glDrawRangeElements */
     { 0x06ec, (void *)gld_stub_98, (void *)_mesa_TexImage3D }, /* _glTexImage3D */
     { 0x06f0, (void *)gld_stub_99, (void *)_mesa_TexSubImage3D }, /* _glTexSubImage3D */

@@ -64,7 +64,7 @@ static int is_backboardd_proc(void);
 #ifdef J3_PROFILE
 #include "bb_sampler.h"
 #endif
-/* An app's standard error goes nowhere: its lines go to Library/Logs/j3gl.log in its own folder, at most 64 KB a start. */
+/* An app's standard error goes nowhere: its lines go to Library/Logs/j3gl.log in its own folder, at most 256 KB a start. */
 static void app_log(const char *b, size_t n)
 {
     static int fd = -2;
@@ -80,7 +80,7 @@ static void app_log(const char *b, size_t n)
             fd = open(p, O_WRONLY | O_CREAT | O_TRUNC, 0644);
         }
     }
-    if (fd >= 0 && total + n <= 65536u) {
+    if (fd >= 0 && total + n <= 262144u) {
         total += n;
         (void)write(fd, b, n);
     }
@@ -217,6 +217,7 @@ void wrap_CompressedTexImage2D(GLenum target, GLint level, GLenum internalformat
 void wrap_TexSubImage2D(GLenum target, GLint level, GLint x, GLint y, GLsizei w, GLsizei h,
                         GLenum fmt, GLenum type, const void *pixels);
 void wrap_ReadPixels(GLint x, GLint y, GLsizei w, GLsizei h, GLenum fmt, GLenum type, void *pixels);
+void wrap_CompressedTexSubImage2D(GLenum target, GLint level, GLint x, GLint y, GLsizei w, GLsizei h, GLenum fmt, GLsizei size, const void *data);
 void wrap_RenderbufferStorage(GLenum target, GLenum ifmt, GLsizei w, GLsizei h);
 void wrap_RenderbufferStorageMultisample(GLenum target, GLsizei samples, GLenum ifmt, GLsizei w, GLsizei h);
 void wrap_ResolveMultisampleFramebufferAPPLE(void);
@@ -247,6 +248,7 @@ void wrap_WaitSync(void *sync, GLbitfield flags, uint32_t tlo, uint32_t thi);
 
 #include "gl_disp_entries.h"
 #include "tex_fresh.h"
+#include "texstat.h"
 
 #define MAX_CTX     32
 #define MAX_IOSURF  512
@@ -1898,9 +1900,121 @@ void wrap_Clear(GLbitfield mask)
 }
 
 static void refresh_textures(void);
+
+/* 3D cities in Maps (Run 254): what each kind of drawing uses.  Numbers only: no positions, no places, no pictures. */
+static GLuint current_tex2d_id(void);
+static size_t format_bpp(uint32_t fmt, uint32_t type);
+extern void _mesa_bufferobj_get_subdata(struct gl_context *ctx, GLintptrARB offset, GLsizeiptrARB size, void *data, struct gl_buffer_object *obj);
+static int is_maps_proc(void)
+{
+    static int m = -1;
+    if (m < 0) {
+        const char *pn = getprogname();
+        m = pn && strcmp(pn, "Maps") == 0;
+    }
+    return m;
+}
+static pthread_mutex_t ts_mtx = PTHREAD_MUTEX_INITIALIZER;
+static int ts_first(struct ts_seen *s, uint32_t key, uint32_t max)
+{
+    int r;
+    pthread_mutex_lock(&ts_mtx);
+    r = ts_new(s, key, max);
+    pthread_mutex_unlock(&ts_mtx);
+    return r;
+}
+static void ts_picture(const char *from, uint32_t level, uint32_t ifmt, uint32_t fmt, uint32_t type, uint32_t w, uint32_t h, const uint8_t *p, uint32_t stride, uint32_t bpp)
+{
+    static struct ts_seen seen;
+    uint32_t key = ts_hash(ts_hash(ts_hash(ts_hash((uint32_t)from[0] << 8 | (uint32_t)strlen(from), ifmt), type), w << 16 | h), level), sharp = 0, mean = 0;
+    if (!is_maps_proc() || !ts_first(&seen, key, 6u))
+        return;
+    if (p && bpp)
+        sharp = ts_sharp(p, stride, w, h, bpp, &mean);
+    kperf_log("[TS] %s id=%u level=%u %ux%u ifmt=%x fmt=%x type=%x sharp=%u mean=%u%s\n", from, current_tex2d_id(), level, w, h, ifmt, fmt, type,
+              sharp, mean, p ? "" : " empty");
+}
+static void ts_draw(uint32_t mode, uint32_t count)
+{
+    static struct ts_seen seen;
+    static const char *const names[] = { "a_position", "a_texcoord", "a_texcoord2", "a_texcoordcoarse", "a_uv" };
+    struct gl_context *ctx;
+    struct gl_vertex_array_object *vao;
+    uint32_t key = mode, i, u;
+    GLint prog = 0;
+    if (!is_maps_proc() || !tls_cur_ctx || !tls_cur_ctx->st || !(ctx = tls_cur_ctx->st->ctx) || !(vao = ctx->Array.VAO))
+        return;
+    _mesa_GetIntegerv(GL_CURRENT_PROGRAM, &prog);
+    if (!prog)
+        return;
+    key = ts_hash(key, (uint32_t)prog);
+    for (i = 0; i < 6u; i++) {
+        const struct gl_array_attributes *a = &vao->VertexAttrib[VERT_ATTRIB_GENERIC(i)];
+        if (vao->Enabled & VERT_BIT_GENERIC(i))
+            key = ts_hash(key, (uint32_t)a->Format.User.Type << 8 | a->Format.User.Size << 4 | i);
+    }
+    for (u = 0; u < 3u; u++) {          /* the size of the pictures: flat tiles and 3D cities may use the same program */
+        struct gl_texture_object *t = ctx->Texture.Unit[u].CurrentTex[TEXTURE_2D_INDEX];
+        struct gl_texture_image *im = t ? t->Image[0][0] : NULL;
+        key = ts_hash(key, im ? im->Width : 0);
+    }
+    if (!ts_first(&seen, key, 3u))
+        return;
+    kperf_log("[TS] draw key=%x prog=%d mode=%u count=%u\n", key, prog, mode, count);
+    for (i = 0; i < 5u; i++) {
+        GLint at = ((GLint (*)(GLuint, const GLchar *))_mesa_GetAttribLocation)((GLuint)prog, names[i]);
+        const struct gl_array_attributes *a;
+        const struct gl_vertex_buffer_binding *b;
+        float lo[2] = { 0, 0 }, hi[2] = { 0, 0 };
+        uint32_t n = 0, type, size, stride, off;
+        if (at < 0 || at >= 16)
+            continue;
+        a = &vao->VertexAttrib[VERT_ATTRIB_GENERIC(at)];
+        b = &vao->BufferBinding[a->BufferBindingIndex];
+        type = a->Format.User.Type;
+        size = ts_size(type) * a->Format.User.Size;
+        stride = (uint32_t)b->Stride;
+        off = (uint32_t)b->Offset + a->RelativeOffset;
+        if (i && size && a->Format.User.Size >= 2 && stride >= size && b->BufferObj && b->BufferObj->buffer && (uint64_t)off + size <= (uint64_t)b->BufferObj->Size) {
+            uint8_t *tmp;
+            n = (uint32_t)((b->BufferObj->Size - off - size) / stride) + 1u;
+            if (n > 512u) n = 512u;
+            tmp = malloc((size_t)(n - 1u) * stride + size);
+            if (tmp) {
+                _mesa_bufferobj_get_subdata(ctx, off, (GLsizeiptr)((n - 1u) * stride + size), tmp, b->BufferObj);
+                ts_range(tmp, type, a->Format.User.Normalized, stride, n, lo, hi);
+                free(tmp);
+            } else
+                n = 0;
+        }
+        kperf_log("[TS]  %s at=%d on=%d %ux%x norm=%d stride=%u n=%u %g..%g %g..%g\n", names[i], at, !!(vao->Enabled & VERT_BIT_GENERIC(at)), a->Format.User.Size,
+                  type, a->Format.User.Normalized, stride, n, (double)lo[0], (double)hi[0], (double)lo[1], (double)hi[1]);
+    }
+    {
+        static const char *const un[] = { "u_elementTransform.tcScale", "u_elementTransform.tcOffset", "u_elementTransform.blendfactor" };
+        for (i = 0; i < 3u; i++) {
+            GLint at = ((GLint (*)(GLuint, const GLchar *))_mesa_GetUniformLocation)((GLuint)prog, un[i]);
+            GLfloat v[4] = { 0, 0, 0, 0 };
+            if (at < 0)
+                continue;
+            ((void (*)(GLuint, GLint, GLfloat *))_mesa_GetUniformfv)((GLuint)prog, at, v);
+            kperf_log("[TS]  %s %g %g\n", un[i] + 19, (double)v[0], (double)v[1]);
+        }
+    }
+    for (u = 0; u < 4u; u++) {
+        struct gl_texture_object *t = ctx->Texture.Unit[u].CurrentTex[TEXTURE_2D_INDEX];
+        struct gl_texture_image *im = t ? t->Image[0][0] : NULL;
+        if (t && t->Name)
+            kperf_log("[TS]  unit %u id=%u %ux%u pipe=%d min=%x mag=%x wrap=%x levels=%d..%d last=%d\n", u, t->Name, im ? im->Width : 0, im ? im->Height : 0,
+                      t->pt ? (int)t->pt->format : -1, t->Sampler.Attrib.MinFilter, t->Sampler.Attrib.MagFilter, t->Sampler.Attrib.WrapS, t->Attrib.BaseLevel,
+                      t->Attrib.MaxLevel, t->pt ? (int)t->pt->last_level : -1);
+    }
+}
+
 void wrap_DrawArrays(GLenum mode, GLint first, GLsizei count)
 {
     refresh_textures();
+    ts_draw(mode, (uint32_t)count);
     _mesa_DrawArrays(mode, first, count);
     mark_current_fbo_dirty();
 }
@@ -1908,6 +2022,7 @@ void wrap_DrawArrays(GLenum mode, GLint first, GLsizei count)
 void wrap_DrawElements(GLenum mode, GLsizei count, GLenum type, const void *indices)
 {
     refresh_textures();
+    ts_draw(mode, (uint32_t)count);
     _mesa_DrawElements(mode, count, type, indices);
     mark_current_fbo_dirty();
 }
@@ -1991,6 +2106,12 @@ void wrap_TexImage2D(GLenum target, GLint level, GLint ifmt, GLsizei w, GLsizei 
     if (target == GL_TEXTURE_2D)
         invalidate_bound_tex_seed();
     fix_ios_tex_fmt(&ifmt, &fmt, &type);
+    if (target == GL_TEXTURE_2D && is_maps_proc()) {
+        GLint al = 4;
+        uint32_t bpp = type == GL_UNSIGNED_BYTE ? (uint32_t)format_bpp(fmt, type) : 0;
+        _mesa_GetIntegerv(GL_UNPACK_ALIGNMENT, &al);
+        ts_picture("memory", (uint32_t)level, (uint32_t)ifmt, fmt, type, (uint32_t)w, (uint32_t)h, pixels, ((uint32_t)w * bpp + (uint32_t)al - 1u) & ~((uint32_t)al - 1u), bpp);
+    }
     if (is_backboardd_proc()) _mesa_TexImage2D_no_error(target, level, ifmt, w, h, border, fmt, type, pixels);
     else _mesa_TexImage2D(target, level, ifmt, w, h, border, fmt, type, pixels);
 }
@@ -2004,6 +2125,7 @@ void wrap_CompressedTexImage2D(GLenum target, GLint level, GLenum internalformat
                                GLsizei width, GLsizei height, GLint border,
                                GLsizei imageSize, const void *data)
 {
+    ts_picture("compressed", (uint32_t)level, internalformat, 0, 0, (uint32_t)width, (uint32_t)height, data, 0, 0);
     if (internalformat >= 0x8c00u && internalformat <= 0x8c03u) {
         if (target == GL_TEXTURE_2D)
             invalidate_bound_tex_seed();
@@ -2046,12 +2168,19 @@ void wrap_CompressedTexImage2D(GLenum target, GLint level, GLenum internalformat
         target, level, internalformat, width, height, border, imageSize, data);
 }
 
+void wrap_CompressedTexSubImage2D(GLenum target, GLint level, GLint x, GLint y, GLsizei w, GLsizei h, GLenum fmt, GLsizei size, const void *data)
+{
+    ts_picture("compressed part", (uint32_t)level, fmt, 0, 0, (uint32_t)w, (uint32_t)h, data, 0, 0);
+    ((void (*)(GLenum, GLint, GLint, GLint, GLsizei, GLsizei, GLenum, GLsizei, const void *))_mesa_CompressedTexSubImage2D)(target, level, x, y, w, h, fmt, size, data);
+}
+
 void wrap_TexSubImage2D(GLenum target, GLint level, GLint x, GLint y, GLsizei w, GLsizei h,
                         GLenum fmt, GLenum type, const void *pixels)
 {
     if (target == GL_TEXTURE_2D)
         invalidate_bound_tex_seed();
     fix_ios_tex_fmt(NULL, &fmt, &type);
+    ts_picture("part", (uint32_t)level, 0, fmt, type, (uint32_t)w, (uint32_t)h, NULL, 0, 0);
     _mesa_TexSubImage2D(target, level, x, y, w, h, fmt, type, pixels);
 }
 
@@ -2663,6 +2792,7 @@ static uint8_t surface_to_gl(void *surf, uint32_t target, uint32_t ifmt, uint32_
                 : IOSurfaceGetBytesPerRow(surf);
             size_t bpp = format_bpp(m_fmt, m_type);
             size_t row_bytes = (size_t)w * bpp;
+            ts_picture(plane ? "surface1" : "surface", 0, (uint32_t)m_ifmt, m_fmt, m_type, w, h, base && bpr >= row_bytes ? base : NULL, (uint32_t)bpr, m_type == GL_UNSIGNED_BYTE ? (uint32_t)bpp : 0);
             if (base && bpr >= row_bytes) {
                 int uploaded_direct = 0;
                 /* Large pictures: the chip reads them where they are (Run 182). */
