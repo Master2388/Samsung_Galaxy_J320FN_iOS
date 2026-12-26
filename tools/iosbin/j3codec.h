@@ -19,10 +19,13 @@ struct cc_addr { uint32_t what, scope, element; };
 struct cc_names { const void *in; uint32_t in_size; const void **out; uint32_t out_size; };
 /* iOS chooses the output by number (the element of an address): 1 headphones, 2 line, 3 earpiece, 4 speaker, 5 hearing aid.  It takes the mute
  * off the one that it wants and puts it on the others (read in Apple's VirtualAudio, Run 252).  volume and mute: for all, as before. */
+#define CC_HP  1u
 #define CC_EAR 3u
 #define CC_SPK 4u
-static struct { uint32_t running, volume, mute, vol[6], vol_set, mutes[6]; } cc_now = { .mutes = { 0, 1, 1, 1, 0, 1 } };
-static uint32_t cc_out(void) { return cc_now.mutes[CC_SPK] && !cc_now.mutes[CC_EAR] ? CC_EAR : CC_SPK; }
+static struct { uint32_t running, jack, volume, mute, vol[6], vol_set, mutes[6]; } cc_now = { .mutes = { 0, 1, 1, 1, 0, 1 } };
+/* Headphones and speaker together (an alarm): the speaker, because the chip plays to one of them.  Not decided by the plug: when it is pulled out, music must
+ * not come from the speaker before iOS has stopped it. */
+static uint32_t cc_out(void) { return !cc_now.mutes[CC_SPK] ? CC_SPK : !cc_now.mutes[CC_HP] ? CC_HP : !cc_now.mutes[CC_EAR] ? CC_EAR : CC_SPK; }
 static uint32_t cc_muted(void) { return cc_now.mute | cc_now.mutes[cc_out()]; }
 static uint32_t cc_volume(uint32_t e) { return e && e < 6 && cc_now.vol_set >> e & 1 ? cc_now.vol[e] : cc_now.volume; }
 static struct { uint32_t device, stream, output, in_stream, input; } cc_id;     /* streams to and from us; output, input: the sources */
@@ -83,7 +86,7 @@ static uint32_t cc_answer(uint32_t id, const struct cc_addr *a, uint32_t room, v
     /* yes, or the first and only choice */
     case CC('l', 'i', 'v', 'n'): case CC('s', 'a', 'c', 't'): case CC('s', 'c', 'h', 'n'): return cc_one(to, room, size, 1);
     /* 1 = something is plugged in.  It was 1 up to Run 244, so iOS played to "Headphones" and its volume display said so. */
-    case CC('j', 'a', 'c', 'k'): return a->scope == CC_OUT ? cc_one(to, room, size, 0) : CC_UNKNOWN;
+    case CC('j', 'a', 'c', 'k'): return a->scope == CC_OUT ? cc_one(to, room, size, cc_now.jack) : CC_UNKNOWN;     /* since Run 258 the truth */
     case CC('g', 'o', 'i', 'n'): case CC('g', 'o', 'n', 'e'): return cc_one(to, room, size, cc_now.running);
     case CC('v', 'o', 'l', 'd'): return cc_one(to, room, size, in ? 0 : cc_volume(a->element));
     case CC('m', 'u', 't', 'e'): return cc_one(to, room, size, in ? 0 : a->element && a->element < 6 ? cc_now.mutes[a->element] : cc_now.mute);
@@ -182,10 +185,11 @@ static uint32_t cc_loudest(const uint32_t *pcm, uint32_t frames)
 }
 
 /* iOS's volume (a float in dB, -60 to 0 as we offer, Apple's rules for this iPhone begin at -58) as a factor, 32768 = 1.  A third of the dB, because the phone's
- * speaker is small: half of the slider becomes -10 dB, the last step before silence -20 dB. */
-static uint32_t cc_gain(uint32_t db_bits, uint32_t mute)
+ * speaker is small: half of the slider becomes -10 dB, the last step before silence -20 dB.  Headphones: half of the dB (-15 and -29). */
+static uint32_t cc_gain_to(uint32_t db_bits, uint32_t mute, uint32_t out)
 {
-    static const uint16_t step5[13] = { 32768, 27047, 22325, 18427, 15210, 12554, 10362, 8553, 7060, 5827, 4810, 3970, 3277 };
+    static const uint16_t step5[19] = { 32768, 27047, 22325, 18427, 15210, 12554, 10362, 8553, 7060, 5827, 4810, 3970, 3277,
+                                         2705, 2232, 1843, 1521, 1255, 1036 };
     union { uint32_t u; float f; } v = { db_bits };
     uint32_t t, i;
     if (mute || !(v.f > -57.9f))        /* also for a value that is no number */
@@ -193,10 +197,14 @@ static uint32_t cc_gain(uint32_t db_bits, uint32_t mute)
     if (v.f >= 0)
         return 32768;
     t = (uint32_t)(-v.f * 256.0f);      /* 1280 = 5 dB */
+    if (out == CC_HP)
+        t += t / 2;
     for (i = 0; t >= 1280; t -= 1280)
         i++;
     return step5[i] - (((uint32_t)step5[i] - step5[i + 1]) * t >> 8) / 5;
 }
+
+static uint32_t cc_gain(uint32_t db_bits, uint32_t mute) { return cc_gain_to(db_bits, mute, CC_SPK); }
 
 static int32_t cc_middle(uint32_t f) { return ((int16_t)f + (int16_t)(f >> 16)) / 2; }
 /* Louder, since Run 243: up to twice (+6 dB), because iOS's ringtones reach only half of full scale.  What would go over full
@@ -232,6 +240,35 @@ static uint32_t cc_mono(int16_t *to, const uint32_t *pcm, uint32_t frames, uint3
         to[i] = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
     }
     return (uint32_t)g;
+}
+
+/* For headphones: both sides as they are, never louder than iOS's own samples; the level without a jump, as above. */
+static uint32_t cc_stereo(int16_t *to, const uint32_t *pcm, uint32_t frames, uint32_t from, uint32_t gain)
+{
+    uint32_t i, steps = gain < from ? 6 : 9;
+    int32_t g = (int32_t)from;
+    for (i = 0; i < frames; i++) {
+        g = i >> steps ? (int32_t)gain : (int32_t)from + (((int32_t)gain - (int32_t)from) * (int32_t)(i + 1) >> steps);
+        to[2 * i] = (int16_t)((int16_t)pcm[i] * (g >> 1) / 16384);
+        to[2 * i + 1] = (int16_t)((int16_t)(pcm[i] >> 16) * (g >> 1) / 16384);
+    }
+    return (uint32_t)g;
+}
+
+/* The socket: a new state counts when it was read twice in a row.  read: 0, 1, or 2 = not known.  Returns 1 when iOS has to be told. */
+struct cc_plug { uint32_t last, same; };
+static uint32_t cc_plug_seen(struct cc_plug *p, uint32_t read)
+{
+    if (read > 1) {
+        p->same = 0;
+        return 0;
+    }
+    p->same = p->last == read ? p->same + 1 : 1;
+    p->last = read;
+    if (p->same < 2 || cc_now.jack == read)
+        return 0;
+    cc_now.jack = read;
+    return 1;
 }
 
 /* The clock: a point every CC_PERIOD samples, counted from the start.  ticks = length of a period. */

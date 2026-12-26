@@ -87,6 +87,64 @@ static const struct snd_step ear_off[] = {      /* before snd_off */
     { A(0x24), 1u << 5, 0, 0 },
     { A(0x38), 0xfffc, 0, 0 },
 };
+/* Headphones (Run 258): order as in Samsung's driver (hp_pa, switch, mixer, hp_pa_post), values as read in TWRP while it played a clean beep on
+ * each side.  Both converters; the amplifier makes its own supply (class G).  The gain comes last and goes first. */
+#define HP_GAIN     6u                  /* 1 to 15, 3 dB each; the beep in the test had 3, Samsung's default is 8 */
+static const struct snd_step hp_path[] = {
+    { A(0x00), 1u << 15 | 1u << 13 | 1u << 11, 0, 0 },
+    { A(0x5c), 0xff06, 0xee06, 0 },
+    { A(0x04), 0x0c01, 0x0c01, 0 },
+    { A(0x24), 1u << 12, 1u << 12, 0 },
+    { A(0x00), 1u << 4, 1u << 4, 0 },
+    { A(0x1c), 1u << 11, 1u << 11, 0 },
+    { A(0x1c), 1u << 8, 1u << 8, 0 },
+    { A(0x8c), 1u << 11 | 1u << 9, 1u << 11 | 1u << 9, 0 },     /* data for both converters */
+    { A(0x44), 077u << 10, 011u << 10, 0 },     /* -3 dB each, as in the test */
+    { A(0x24), 3u << 14, 3u << 14, 0 }, /* both converters */
+    { A(0x4c), 0xfff0, 0, 0 },
+    { A(0x34), 0xff00, 0, 0 },
+    { A(0x48), 0xf000, 0, 0 },
+    { A(0x38), 0xfffc, 0, 0 },
+    { A(0x0c), 0xff, 0x3c, 0 },         /* the amplifier's supply: voltage */
+    { A(0x28), 0x03e0, 0x00c0, 0 },
+    { A(0x28), 1u << 15, 1u << 15, 0 }, /* its reference */
+    { A(0x00), 1u << 10, 1u << 10, 0 }, /* its supply */
+    { A(0x28), 1u << 14, 1u << 14, 0 }, /* its charge pump */
+    { A(0x04), 0x000e, 0x000e, 0 },
+    { A(0x50), 0xff80, 0x4380, 0 },
+    { A(0x54), 0xff80, 0x4380, 30 },
+    { A(0x24), 0x01b8, 3u << 7, 0 },    /* outputs for the headphones, all others off */
+    { A(0x24), 1u << 6, 1u << 6, 0 },
+    { A(0x38), 0xfffc, 1u << 7 | 1u << 2, 0 },  /* left to left, right to right */
+    { A(0x28), 3u << 2, 1u << 2, 10 },  /* it measures its own offset */
+    { A(0x28), 3u << 12, 3u << 12, 20 },
+    { A(0x38), 3u << 10, 3u << 10, 0 },
+    { A(0x4c), 0x0ff0, HP_GAIN << 8 | HP_GAIN << 4, 0 },
+};
+static const struct snd_step hp_off[] = {       /* before snd_off */
+    { A(0x4c), 0x0ff0, 0, 2 },
+    { A(0x38), 3u << 10, 0, 0 },
+    { A(0x28), 3u << 12, 0, 10 },
+    { A(0x28), 1u << 2, 0, 0 },
+    { A(0x38), 0xfffc, 0, 0 },
+    { A(0x24), 1u << 6, 0, 0 },
+    { A(0x24), 3u << 7, 0, 0 },
+    { A(0x28), 1u << 15, 0, 0 },
+    { A(0x00), 1u << 10, 0, 0 },
+    { A(0x28), 1u << 14, 0, 0 },
+    { A(0x04), 0x000e, 0, 0 },
+    { A(0x24), 1u << 14, 0, 0 },
+    { A(0x8c), 1u << 11, 0, 0 },
+};
+/* Is something plugged in?  Samsung keeps this small part on all the time; the reset in snd_supply may clear it, so it is set again. */
+static const struct snd_step jack_on[] = {
+    { G(0x00), 3u << 4, 3u << 4, 0 },
+    { G(0x04), 3u << 3, 3u << 3, 0 },
+    { A(0x04), 1u, 1u, 0 },
+    { A(0x68), 0x07e0, 0x0320, 0 },     /* levels: 2.5 V, 2.1 V; both comparators on */
+    { A(0x6c), 3u << 14, 1u << 14, 0 },
+    { A(0x00), 1u << 4, 1u << 4, 0 },
+};
 /* Main microphone (Run 247): values read in TWRP while Samsung's driver recorded a beep (docs/SOUND.md).  The other input heard nothing. */
 static const struct snd_step mic_path[] = {
     { A(0x5c), 0xff06, 0xee06, 0 },
@@ -120,8 +178,7 @@ static const struct snd_step snd_base_off[] = {     /* when neither speaker nor 
     { A(0x04), 1u << 15, 0, 0 },
     { A(0x00), 1u << 9, 0, 0 },
     { G(0x04), 3u, 0, 0 },              /* the crystal stays on: other parts use it */
-    { G(0x08), 1u << 4, 0, 0 },
-    { G(0x00), 1u << 4, 0, 0 },
+    { G(0x08), 1u << 4, 0, 0 },         /* G(0) bit 4 stays: the socket for the headphones is watched through it (Run 258) */
 };
 #define SND_N(t) (sizeof(t) / sizeof((t)[0]))
 
@@ -175,6 +232,7 @@ static __attribute__((unused)) void snd_tone(volatile uint32_t *out)
 }
 
 /*
+ * buf2: the right side, always filled as well (Run 258; the same as the left one unless headphones play); 0 only in tests.
  * iOS's sound (Run 237): a ring that the DMA plays without end.  All counts are samples, one channel, two in a word; the memory is not cached and
  * takes whole words only.  What was played is wiped, so that nothing is heard twice when no more data comes.
  */
@@ -187,13 +245,16 @@ static __attribute__((unused)) void snd_tone(volatile uint32_t *out)
 #define RING_LOW   1536u                /* the two clocks differ a little: below LOW a pair is played twice, above HIGH one is left out */
 #define RING_HIGH(r) ((r)->gap + 6144u)
 #define RING_ROOM  4096u                /* stays free: played, but maybe not wiped yet */
-struct snd_ring { volatile uint32_t *buf; uint32_t play, put, lead, dirty, holes, lost, nudged, gap; };
+struct snd_ring { volatile uint32_t *buf, *buf2; uint32_t play, put, lead, dirty, holes, lost, nudged, gap; };
 
 static void ring_reset(struct snd_ring *r, volatile uint32_t *buf, uint32_t gap)
 {
     uint32_t i;
-    for (i = 0; i < RING_LEN / 2u; i++)
+    for (i = 0; i < RING_LEN / 2u; i++) {
         buf[i] = 0;
+        if (r->buf2)
+            r->buf2[i] = 0;
+    }
     r->buf = buf;
     r->play = r->dirty = r->holes = r->lost = r->nudged = 0;
     r->put = r->lead = r->gap = gap;
@@ -219,17 +280,27 @@ static void ring_track(struct snd_ring *r, uint32_t at)
     }
     for (i = (at + RING_LEN - r->dirty) % RING_LEN; r->dirty; r->dirty -= 2u) {
         r->buf[i >> 1] = 0;
+        if (r->buf2)
+            r->buf2[i >> 1] = 0;
         i = (i + 2u) % RING_LEN;
     }
 }
 
 /* n = even.  The level is limited here, for everybody: full scale becomes IOS_PEAK. */
-static uint32_t ring_level(const int16_t *s)
+static uint32_t ring_level(const int16_t *s, uint32_t next)
 {
-    int32_t a = s[0] * IOS_PEAK / 32768, b = s[1] * IOS_PEAK / 32768;
+    int32_t a = s[0] * IOS_PEAK / 32768, b = s[next] * IOS_PEAK / 32768;
     return ((uint32_t)a & 0xffffu) | (uint32_t)b << 16;
 }
-static int ring_put(struct snd_ring *r, const int16_t *s, uint32_t n)
+static void ring_pair(struct snd_ring *r, const int16_t *s, uint32_t sides)
+{
+    r->buf[r->put >> 1] = ring_level(s, sides);
+    if (r->buf2)
+        r->buf2[r->put >> 1] = ring_level(s + sides - 1u, sides);
+    r->put = (r->put + 2u) % RING_LEN;
+}
+/* n moments with 1 or 2 values each (left, right) */
+static int ring_put_sides(struct snd_ring *r, const int16_t *s, uint32_t n, uint32_t sides)
 {
     uint32_t i;
     if (!r->lead) {
@@ -245,19 +316,17 @@ static int ring_put(struct snd_ring *r, const int16_t *s, uint32_t n)
         n -= 2u;
         r->nudged++;
     }
-    for (i = 0; i < n; i += 2u) {
-        r->buf[r->put >> 1] = ring_level(s + i);
-        r->put = (r->put + 2u) % RING_LEN;
-    }
+    for (i = 0; i < n; i += 2u)
+        ring_pair(r, s + i * sides, sides);
     if (n && r->lead < RING_LOW) {
-        r->buf[r->put >> 1] = ring_level(s + n - 2u);
-        r->put = (r->put + 2u) % RING_LEN;
+        ring_pair(r, s + (n - 2u) * sides, sides);
         n += 2u;
         r->nudged++;
     }
     r->lead += n;
     return 0;
 }
+static __attribute__((unused)) int ring_put(struct snd_ring *r, const int16_t *s, uint32_t n) { return ring_put_sides(r, s, n, 1); }
 
 /*
  * Microphone (Run 247): the DMA writes one side into a ring without end, this takes it out.  lag = samples written but not yet taken.

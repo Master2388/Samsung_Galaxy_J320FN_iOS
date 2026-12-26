@@ -57,7 +57,7 @@ af1b6c89c418ff78014991ac4cf3e02a132e78c1
 cc9b9003f0f011ef9f886562b2469ad911d5abc1
 # /usr/sbin/mediaserverd (Run232: Apple's, loads libj3media.dylib)
 b28956e779ba8c3a085193b8fe219874cdf3b4fe
-# /Library/Audio/Plug-Ins/HAL/J3Codec.pdev/J3Codec (Run252: plays to the earpiece when iOS wants it)
-bfad1bf8a211a9c237dfe3c2e28efb070047bd25
+# /Library/Audio/Plug-Ins/HAL/J3Codec.pdev/J3Codec (Run258: headphones, left and right)
+c0cf04bb72845883a0e2c66e44b558e828a24e1b
 # /Applications/VoiceMemos.app/VoiceMemos (Run249: Apple's, loads libj3wifid.dylib)
 f5fb141791a5c488b0f8b154a8a4020405c84d31

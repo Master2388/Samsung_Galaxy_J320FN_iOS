@@ -89,7 +89,7 @@ struct btn_share { uint32_t magic, held, changes, err, eic, raw, hist, both; };
 #define KPD_STATUS   0x2cu
 #define EIC_DATA     0x100u          /* PMIC */
 #define EIC_DMSK     0x104u
-#define EIC_BITS     ((1u << 2) | (1u << 10))
+#define EIC_BITS     ((1u << 2) | (1u << 10) | (1u << 8))     /* power, volume down; 8: headphones, read by sound.c */
 #define PMIC_MOD_EN  0x800u          /* bit 3: EIC */
 #define PMIC_RTC_EN  0x808u          /* bit 3: EIC */
 

@@ -125,24 +125,31 @@ static uint32_t base_off(uint32_t who)
     return bad;
 }
 
-/* Speaker or earpiece (Run 252): what iOS wants, and what is on. */
-static volatile uint32_t ear_want, ear_now;
+/* Speaker, earpiece (Run 252) or headphones (Run 258): what iOS wants, and what is on. */
+enum { TO_SPEAKER, TO_EAR, TO_HP };
+static volatile uint32_t out_want, out_now;
 static uint32_t output_on(void)
 {
-    ear_now = ear_want;
-    if (ear_now)
+    out_now = out_want;
+    if (out_now == TO_EAR)
         return snd_run(ear_path, SND_N(ear_path), 1) ? 6u : 0;
+    if (out_now == TO_HP) {
+        upd(dig, 1u << 2, 1u << 2);     /* right converter */
+        return snd_run(hp_path, SND_N(hp_path), 1) ? 8u : 0;
+    }
     if (snd_run(snd_path, SND_N(snd_path), 1))
         return 4u;
     return snd_run(snd_amp_on, SND_N(snd_amp_on), 1) ? 5u : 0;
 }
 static uint32_t output_off(void)
 {
-    uint32_t bad = ear_now ? snd_run(ear_off, SND_N(ear_off), 0) : 0;
+    uint32_t bad = out_now == TO_EAR ? snd_run(ear_off, SND_N(ear_off), 0) : out_now == TO_HP ? snd_run(hp_off, SND_N(hp_off), 0) : 0;
+    if (out_now == TO_HP)
+        upd(dig, 1u << 2, 0);
     return bad + snd_run(snd_off, SND_N(snd_off), 0);   /* the amplifier in any case */
 }
 
-/* 0 = on, amplifier too; else the part that failed: 1 no registers, 2 supplies, 3 main chip, 4 way to the speaker, 5 amplifier, 6 earpiece */
+/* 0 = on, amplifier too; else the part that failed: 1 no registers, 2 supplies, 3 main chip, 4 way to the speaker, 5 amplifier, 6 earpiece, 8 headphones (7: changing over) */
 static uint32_t power_on(void)
 {
     uint32_t r = base_on(USE_SPEAKER);
@@ -183,6 +190,7 @@ static uint32_t power_off(uint32_t r)
 #define TICK_MS       20u
 #define QUIET_OFF     75u                       /* 1.5 s without data: off */
 #define MAX_FAILS     3u
+#define BUF2_PA       (BUF_PA + 0x20000u)       /* the same ring for the right side, behind the microphone's */
 _Static_assert(RING_LEN * 2u <= 0xa000u && RING_LEN % 320u == 0, "ring");
 
 extern int j3_just_lit(void);                   /* disp.c */
@@ -203,7 +211,7 @@ static void ring_on(void)
             for (m = 0; m < 16u; m++)
                 n[m] = 0;
             n[2] = 1u << 12 | 1u << 4;
-            n[4] = BUF_PA + k * RING_LEN;       /* half of the ring, in bytes */
+            n[4] = (i ? BUF2_PA : BUF_PA) + k * RING_LEN;       /* half of the ring, in bytes */
             n[5] = VBC_PA + 4u * i;
             n[6] = 1u << 30 | 1u << 28 | 1u << 21 | 1u << 20 | 320u;
             n[7] = RING_LEN;
@@ -214,7 +222,7 @@ static void ring_on(void)
         for (m = 0; m < 0x40u; m += 4u)
             wr(c + m, 0);
         wr(c + 0x08u, 1u << 12 | 1u << 4);
-        wr(c + 0x10u, BUF_PA);
+        wr(c + 0x10u, i ? BUF2_PA : BUF_PA);
         wr(c + 0x14u, VBC_PA + 4u * i);
         wr(c + 0x30u, NODE_PA + i * 0x80u + 0x10u);
         wr(dma + 0x2000u + 4u * (UID_DA0 + i - 1u), CH + i + 1u);
@@ -232,6 +240,7 @@ static void speaker(void *arg, int x)
         while (!want)
             mtx_sleep(lock, 0, (void *)&want, 0);
         want = quiet = 0;
+        ring.buf2 = (volatile uint32_t *)BUF2_PA;
         ring_reset(&ring, (volatile uint32_t *)BUF_PA, j3_just_lit() ? RING_GAP2 : RING_GAP);
         state = STARTING;
         starts++;
@@ -250,7 +259,7 @@ static void speaker(void *arg, int x)
             while (quiet++ < QUIET_OFF) {
                 mtx_unlock(lock);
                 iosleep(TICK_MS);
-                if (ear_now != ear_want) {      /* the other output, while the ring goes on */
+                if (out_now != out_want) {      /* the other output, while the ring goes on */
                     mtx_lock(power);
                     r = output_off() ? 7u : output_on();
                     mtx_unlock(power);
@@ -282,7 +291,7 @@ static void speaker(void *arg, int x)
 #define REC_PA        (BUF_PA + 0xb000u)        /* behind the speaker's list */
 #define REC_NODE_PA   (REC_PA + REC_LEN * 2u)
 #define MIC_QUIET_OFF 25u
-_Static_assert(REC_LEN % 320u == 0 && 0xb000u + REC_LEN * 2u + 0x80u <= 0x60000u, "microphone ring");
+_Static_assert(REC_LEN % 320u == 0 && 0xb000u + REC_LEN * 2u + 0x80u <= 0x20000u && 0x20000u + RING_LEN * 2u <= 0x60000u, "microphone ring");
 static struct rec_ring rec;
 static volatile uint32_t mic_state, mic_want, mic_quiet, mic_fails, mic_err, mic_starts;
 
@@ -434,17 +443,43 @@ int j3_mic_call(int16_t *pcm, uint32_t n, uint64_t *out)
     return 0;
 }
 
-/* op: 0 iOS stops playing, 1 it starts, 2 samples; 1 and 2 with 0x100: to the earpiece.  out (4): state and errors, samples ahead, holes and lost pieces, starts and corrections. */
+/* Headphones plugged in?  out: 0 no, 1 yes, 2 not known yet (this part was just switched on); then what the chip said.  The answer is input 8 of the
+ * power chip, the one that Samsung's driver uses (h2w, 1 = plugged); buttons.c lets it through.  A(0x74) shows the same in bit 9. */
+int j3_jack_call(uint64_t *out)
+{
+    uint32_t v[6] = { 0 }, i, ready;
+    static const uint16_t from[6] = { 0x100u, 0x674u, 0x668u, 0x600u, 0x800u, 0x104u };
+    if (!lock && sound_threads())
+        return -1;
+    mtx_lock(power);
+    ready = !j3_pmic_read(0x800u, &v[0]) && (v[0] & 3u << 4) == 3u << 4 && !j3_pmic_read(0x668u, &v[0]) && (v[0] & 0x07e0u) == 0x0320u;
+    i = snd_run(jack_on, SND_N(jack_on), 0);
+    if (i)
+        ready = 0;
+    for (i = 0; i < 6u; i++)
+        if (j3_pmic_read(from[i], &v[i]))
+            ready = 0;
+    mtx_unlock(power);
+    if (!(v[5] & 1u << 8))
+        ready = 0;
+    out[0] = ready ? v[0] >> 8 & 1u : 2u;
+    out[1] = v[0] << 16 | (v[1] & 0xffffu);
+    out[2] = v[2] << 16 | (v[3] & 0xffffu);
+    out[3] = v[4] << 16 | (v[5] & 0xffffu);
+    return 0;
+}
+
+/* op: 0 iOS stops playing, 1 it starts, 2 samples; 1 and 2 with 0x100: to the earpiece, with 0x200: to the headphones, then two values (left, right) for each moment.  out (4): state and errors, samples ahead, holes and lost pieces, starts and corrections. */
 int j3_sound_call(uint32_t op, const int16_t *pcm, uint32_t bytes, uint64_t *out)
 {
     int e = 0;
-    uint32_t to_ear = op >> 8 & 1u;
+    uint32_t to = op >> 8 & 2u ? TO_HP : op >> 8 & 1u ? TO_EAR : TO_SPEAKER;
     op &= 0xffu;
     if (!lock && (op != 1u || sound_threads()))
         return -1;
     mtx_lock(lock);
     if (op)
-        ear_want = to_ear;
+        out_want = to;
     if (!op) {
         if (quiet < QUIET_OFF - 25u)
             quiet = QUIET_OFF - 25u;            /* what is in the ring is still played */
@@ -458,7 +493,7 @@ int j3_sound_call(uint32_t op, const int16_t *pcm, uint32_t bytes, uint64_t *out
         } else if (op == 2u) {
             if (state == ON)
                 ring_track(&ring, (rd(chan(0) + 0x10u) - BUF_PA) / 2u);
-            e = ring_put(&ring, pcm, bytes / 2u);
+            e = to == TO_HP ? ring_put_sides(&ring, pcm, bytes / 4u, 2) : ring_put(&ring, pcm, bytes / 2u);
         }
     } else {
         e = -1;
@@ -479,6 +514,6 @@ void j3_sound_stop(void)
     uint32_t v;
     if (playing && !j3_pmic_read(0x600u, &v) && v & 1u << 13)
         (void)j3_pmic_write(0x600u, v & ~(1u << 13));
-    if (playing && ear_now && !j3_pmic_read(0x64cu, &v))
-        (void)j3_pmic_write(0x64cu, v & ~0xf000u);
+    if (playing && out_now != TO_SPEAKER && !j3_pmic_read(0x64cu, &v))
+        (void)j3_pmic_write(0x64cu, v & ~0xfff0u);
 }

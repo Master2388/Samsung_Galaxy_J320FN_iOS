@@ -37,7 +37,7 @@ int main(void)
             assert((reg[(0x600 + twrp[i][0]) / 4] & twrp[i][2]) == (twrp[i][1] & twrp[i][2]));
         assert(!(reg[0x80c / 4] & 0xe00) && reg[0x8a4 / 4] == 0);
         assert(!snd_run(snd_off, SND_N(snd_off), 0) && !snd_run(snd_base_off, SND_N(snd_base_off), 0));
-        assert(!(reg[0x600 / 4] & 0xab00) && !(reg[0x604 / 4] & 0xf000) && !(reg[0x800 / 4] & 0x10) && !(reg[0x804 / 4] & 3) && !(reg[0x808 / 4] & 0x10));
+        assert(!(reg[0x600 / 4] & 0xab00) && !(reg[0x604 / 4] & 0xf000) && reg[0x800 / 4] & 0x10 && !(reg[0x804 / 4] & 3) && !(reg[0x808 / 4] & 0x10));
         assert((reg[0x808 / 4] & ~0x10u) == (before[0x808 / 4] & ~0x10u) && (reg[0x800 / 4] & ~0x10u) == (before[0x800 / 4] & ~0x10u));
     }
     memset(reg, 0, sizeof(reg));                /* a step that fails stops switching on, but not switching off */
@@ -75,6 +75,31 @@ int main(void)
             assert(!snd_run(ear_off, SND_N(ear_off), 0) && !snd_run(snd_off, SND_N(snd_off), 0) && !(reg[0x624 / 4] & 0x81b8) && !reg[0x64c / 4] && !reg[0x638 / 4]);
             assert(!snd_run(snd_path, SND_N(snd_path), 1) && !snd_run(snd_amp_on, SND_N(snd_amp_on), 1) && !amp_early);
             for (i = 0; i < sizeof(twrp) / sizeof(twrp[0]); i++) assert((reg[(0x600 + twrp[i][0]) / 4] & twrp[i][2]) == (twrp[i][1] & twrp[i][2]));
+        }
+    }
+    {   /* headphones: the values read in TWRP on both sides, from nothing, after the speaker and after the earpiece; the way back; the socket's part stays on */
+        static const uint16_t hp[][3] = { { 0x00, 0x0790, 0xaf10 }, { 0x04, 0xfc8f, 0xfc0f }, { 0x0c, 0x6d3c, 0x00ff }, { 0x1c, 0x0900, 0x0900 }, { 0x24, 0xd1c0, 0xd1f8 },
+            { 0x28, 0xf0c4, 0xf3ec }, { 0x34, 0, 0xff00 }, { 0x38, 0x0c84, 0xfffc }, { 0x44, 0x2400, 0xfc00 }, { 0x48, 0, 0xf000 }, { 0x4c, HP_GAIN << 8 | HP_GAIN << 4, 0xfff0 },
+            { 0x50, 0x4380, 0xff80 }, { 0x54, 0x4380, 0xff80 }, { 0x5c, 0xee1e, 0xff06 }, { 0x8c, 0x2a00, 0x0a00 } };
+        uint32_t with, k;
+        assert(HP_GAIN >= 3 && HP_GAIN <= 8);   /* not louder than Samsung's default */
+        assert(hp_path[SND_N(hp_path) - 1].reg == 0x64c && hp_off[0].reg == 0x64c);
+        for (with = 0; with < 3; with++) {
+            memset(reg, 0, sizeof(reg));
+            assert(!snd_run(snd_supply, SND_N(snd_supply), 1) && !snd_run(jack_on, SND_N(jack_on), 1));
+            if (with == 1) assert(!snd_run(snd_path, SND_N(snd_path), 1) && !snd_run(snd_amp_on, SND_N(snd_amp_on), 1) && !snd_run(snd_off, SND_N(snd_off), 0));
+            if (with == 2) assert(!snd_run(ear_path, SND_N(ear_path), 1) && !snd_run(ear_off, SND_N(ear_off), 0) && !snd_run(snd_off, SND_N(snd_off), 0));
+            for (k = 0; k < SND_N(hp_path); k++) {      /* no gain before everything else is on */
+                assert(!(reg[0x64c / 4] & 0x0ff0) && !snd_run(hp_path + k, 1, 1));
+            }
+            for (i = 0; i < sizeof(hp) / sizeof(hp[0]); i++) assert((reg[(0x600 + hp[i][0]) / 4] & hp[i][2]) == (hp[i][1] & hp[i][2]));
+            k = writes; assert(!snd_run(jack_on, SND_N(jack_on), 1) && k == writes);    /* looking at the socket changes nothing while it plays */
+            assert(!snd_run(hp_off, SND_N(hp_off), 0) && !snd_run(snd_off, SND_N(snd_off), 0));
+            assert(!(reg[0x624 / 4] & 0xc1f8) && !(reg[0x628 / 4] & 0xf004) && !reg[0x64c / 4] && !(reg[0x638 / 4] & 0xfffc) && !(reg[0x600 / 4] & 0xac00) && !(reg[0x604 / 4] & 0xe));
+            assert(!snd_run(snd_path, SND_N(snd_path), 1) && !snd_run(snd_amp_on, SND_N(snd_amp_on), 1) && !amp_early);
+            for (i = 0; i < sizeof(twrp) / sizeof(twrp[0]); i++) assert((reg[(0x600 + twrp[i][0]) / 4] & twrp[i][2]) == (twrp[i][1] & twrp[i][2]));
+            assert(!snd_run(snd_off, SND_N(snd_off), 0) && !snd_run(snd_base_off, SND_N(snd_base_off), 0));
+            k = writes; assert(!snd_run(jack_on, SND_N(jack_on), 1) && k == writes);    /* switched off: the socket is still watched */
         }
     }
     {   /* its ring: a reader with pieces of 1024 or 4096 and a clock that differs by up to 0.02 % gets every sample in order */
@@ -116,7 +141,7 @@ int main(void)
     assert(SND_SAMPLES % 160 == 0 && SND_QUIET >= 480 && SND_SAMPLES * 2 <= 0x10000);
     {   /* the ring: pieces of 1024 every 1024 samples, with clocks that differ by up to 0.2 %; every sample is played once, in order, then silence */
         static volatile uint32_t mem[RING_LEN / 2];
-        struct snd_ring r;
+        struct snd_ring r = { 0 };
         int ppm, pass;
         for (ppm = -2000; ppm <= 1000; ppm += 250) {
             int16_t in[1024];
@@ -157,6 +182,29 @@ int main(void)
                 ring_track(&r, at);
             }
             assert(!r.lost && r.holes == (pass == 1));
+        }
+        {   /* two sides: each in its own ring, in step, also when a pair is left out or played twice; one side goes to both */
+            static volatile uint32_t right[RING_LEN / 2];
+            for (ppm = -1500; ppm <= 1500; ppm += 500) {
+                uint32_t t, k, at = 0, sent = 0, heard = 0;
+                double due = 0;
+                r.buf2 = right; ring_reset(&r, mem, RING_GAP);
+                for (t = 0; t < 3000; t++) {
+                    int16_t in[1024];
+                    for (k = 0; k < 512; k++) { in[2 * k] = (int16_t)(100 + (sent + k) % 15000); in[2 * k + 1] = (int16_t)(-2 * in[2 * k]); }
+                    assert(!ring_put_sides(&r, in, 512, 2)); sent += 512;
+                    for (due += 512.0 * (1 + ppm / 1e6); due >= 160; due -= 160)
+                        for (k = 0; k < 160; k++, at = (at + 1) % RING_LEN) {
+                            int l = (int16_t)(mem[at / 2] >> (at & 1 ? 16 : 0)), q = (int16_t)(right[at / 2] >> (at & 1 ? 16 : 0));
+                            assert(abs(q + 2 * l) <= 2 && (!heard || l));
+                            if (l) heard++;
+                        }
+                    ring_track(&r, at);
+                }
+                assert(!r.holes && !r.lost && heard > 2900 * 512);
+            }
+            { int16_t in[4] = { 1000, 2000, 3000, 4000 }; uint32_t k = r.put; assert(!ring_put(&r, in, 4) && mem[k / 2] == right[k / 2] && mem[k / 2]); }
+            r.buf2 = 0;
         }
         ring_reset(&r, mem, RING_GAP);          /* nobody plays: full, not overwritten */
         { int16_t in[1024]; for (pass = 0; pass < 1024; pass++) in[pass] = -32768; for (pass = 0; pass < 20; pass++) (void)ring_put(&r, in, 1024); }

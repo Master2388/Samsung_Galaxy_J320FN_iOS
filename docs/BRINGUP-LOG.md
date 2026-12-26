@@ -5992,3 +5992,15 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Not known:** how many of the 29 the old code would have caught too (a cancel before unpacking starts was already seen), so how many would have been dangerous. The crash had happened only once, so it needs more days of use to be called gone.
 - **Speed:** every photo is unpacked almost three times (633 for 230) at about 0.4 s each. Keeping the finished photo for the next request would save up to two thirds of that work: for the speed batch.
 - **Storage:** clean (0 wrong blocks).
+
+## Run 258 (built 27 Dec, not flashed yet): headphones
+
+- **Test in TWRP (user):** first beep left, second right, moderate and clear. Samsung's driver saw the plug at once (`h2w` = 1) and recognised a set with a microphone. Registers in `docs/SOUND.md`.
+- **Read in Apple's code:** `VirtualAudio` makes a headphone output when the device answers `jack` for `outp`, listens for changes of it, and then chooses by the mutes as for the earpiece (number 1). CoreAudio is told through the first entry of the plug-in's host table (`HALS_PDPlugIn::Host_ObjectPropertyChanged`).
+- **Kernel:** `hp_path` and `hp_off` (`sound.h`), in the order of Samsung's driver, both converters; the gain comes last and goes first, against a pop. A second ring for the right side, always filled, so that a change of output in the middle of a sound works.
+- **The socket:** `j3_jack_call` (operation 6 of selector 53) reads input 8 of the power chip and keeps the small watching part on, as Samsung does. The plug-in asks twice a second; a state counts when it was read twice.
+- **Loudness:** gain 6 of 15 (Samsung's default is 8, the test beep had 3), no doubling, half of iOS's dB. Deliberately careful: the first try must not hurt anybody's ears.
+- **An alarm with headphones in** plays through the speaker, because the chip driver has one output at a time.
+- **Tests on the Mac:** registers end at the values read in TWRP from every other output and back again, no gain before the end, looking at the socket writes nothing while something plays, both sides stay in step for all clock differences, a single wrong reading of the socket changes nothing.
+- **Not proven yet:** everything on the phone: that our kernel sees the plug, that iOS switches over, the sound itself, and that speaker, earpiece and microphone still work as before.
+- **Not in this build:** the microphone and the buttons of the headphones.

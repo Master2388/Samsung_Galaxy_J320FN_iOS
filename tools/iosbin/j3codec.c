@@ -13,7 +13,7 @@ static const void *(*cf_str)(const void *, const char *, uint32_t);
 static int (*ao_create)(void *, uint32_t, uint32_t, uint32_t *);
 static uint64_t (*p_now)(void);
 static int (*p_base)(uint32_t *);
-static struct host { int (*f0)(void); int (*added)(struct host *, uint32_t, const uint32_t *); int (*gone)(struct host *, uint32_t, const uint32_t *); void *f3;
+static struct host { int (*changed)(struct host *, uint32_t, uint32_t, const struct cc_addr *); int (*added)(struct host *, uint32_t, const uint32_t *); int (*gone)(struct host *, uint32_t, const uint32_t *); void *f3;
                      void *plug; void *f5; int (*parts)(struct host *, uint32_t, uint32_t, const uint32_t *, uint32_t, const uint32_t *); } *host;
 static struct cc_clock clk;
 static int (*vm_copy_out)(uint32_t, uint32_t, uint32_t, void *, uint32_t *);
@@ -54,16 +54,16 @@ static void not_known(uint32_t id, const struct cc_addr *a, const char *how)
     }
 }
 
-/* A call to our kernel: selector 53 of the graphics service (tools/xnushim_j3/mali.c).  op: 0 stop, 1 start, 2 samples. */
+/* A call to our kernel: selector 53 of the graphics service (tools/xnushim_j3/mali.c).  op: 0 stop, 1 start, 2 samples, 6 headphones plugged in? */
 static uint32_t speaker, told[4], late;       /* late: longest time between two pieces, in ticks */
 static int (*k_call)(uint32_t, uint32_t, const uint64_t *, uint32_t, const void *, uint32_t, uint64_t *, uint32_t *, void *, uint32_t *);
 static void speaker_open(void)
 {
-    static uint32_t tries;
+    static uint32_t tries, busy;
     void *d = (void *)-2, *(*matching)(const char *);
     uint32_t (*find)(uint32_t, void *), svc, w[2] = { 0, 0 };
     int (*open)(uint32_t, uint32_t, uint32_t, uint32_t *);
-    if (speaker || !my_task || tries >= 5)
+    if (speaker || !my_task || tries >= 20 || __sync_lock_test_and_set(&busy, 1))
         return;
     tries++;
     *(void **)&matching = dlsym(d, "IOServiceMatching");
@@ -72,17 +72,54 @@ static void speaker_open(void)
     *(void **)&k_call = dlsym(d, "IOConnectCallMethod");
     if (!matching || !find || !open || !k_call) {
         say("J3C no IOKit", 0, 0, 0);
+        __sync_lock_release(&busy);
         return;
     }
     w[0] = svc = find(0, matching("SGXDriver543"));
     if (svc)
         w[1] = (uint32_t)open(svc, *my_task, 0, &speaker);
     say("J3C speaker", w, 2, 0);
+    __sync_lock_release(&busy);
+}
+/* Watches the socket for the headphones (Run 258), about twice a second, and tells CoreAudio when something changed; iOS listens for "jack" (read in
+ * VirtualAudio) and then chooses the output by itself. */
+static int (*p_sleep)(uint32_t);
+static void *plug_watch(void *arg)
+{
+    static const struct cc_addr jack = { CC('j', 'a', 'c', 'k'), CC_OUT, 0 };
+    static struct cc_plug plug;
+    static uint32_t lines, chip = ~0u;
+    uint32_t rounds;
+    (void)arg;
+    p_sleep(3000000);
+    for (rounds = 0;; rounds++) {
+        uint64_t in = 6, out[4] = { 2, 0, 0, 0 };
+        uint32_t n = 4, e = 0;
+        if (!speaker && rounds % 20 == 0)
+            speaker_open();
+        if (speaker) {
+            e = (uint32_t)k_call(speaker, 53, &in, 1, 0, 0, out, &n, 0, 0);
+            if (e) out[0] = 2;
+            if (e || cc_plug_seen(&plug, (uint32_t)out[0])) {
+                if (!e) e = (uint32_t)host->changed(host, cc_id.device, 1, &jack);
+                chip = ~(uint32_t)out[1];       /* a line in the log */
+            }
+        }
+        /* now, read, what the chip said, error: at a change, at the start, and when the two signs for the plug change */
+        if (speaker && (chip ^ (uint32_t)out[1]) & 0x01000600u && lines < 200) {
+            uint32_t w[7] = { cc_now.jack, (uint32_t)out[0], (uint32_t)out[1], (uint32_t)out[2], (uint32_t)out[3], e, (uint32_t)p_now() };
+            lines++;
+            chip = (uint32_t)out[1];
+            say("J3C plug", w, 7, 0);
+        }
+        p_sleep(500000);
+    }
+    return 0;
 }
 static void speaker_call(uint32_t op, const void *pcm, uint32_t bytes)
 {
     static uint32_t errors;
-    uint64_t in = op && cc_out() == CC_EAR ? op | 0x100 : op, out[4] = { 0, 0, 0, 0 };
+    uint64_t in = !op ? op : cc_out() == CC_EAR ? op | 0x100 : cc_out() == CC_HP ? op | 0x200 : op, out[4] = { 0, 0, 0, 0 };
     uint32_t n = 4, i, e;
     if (!speaker)
         return;
@@ -132,6 +169,13 @@ int PhysicalDevicePlugIn_Initialize(struct host *h)
         for (i = 0; i < 4; i++)
             if ((r = (uint32_t)h->parts(h, cc_id.device, 1, &part[i], 0, 0))) { say("J3C part", (const uint32_t[2]) { i, r }, 2, 0); e = (int)r; }
     }
+    if (!e) {
+        int (*thread)(void **, const void *, void *(*)(void *), void *);
+        void *t = 0;
+        *(void **)&thread = dlsym(d, "pthread_create");
+        *(void **)&p_sleep = dlsym(d, "usleep");
+        if (!thread || !p_sleep || thread(&t, 0, plug_watch, 0)) say("J3C no plug watch", 0, 0, 0);
+    }
     { uint32_t v[6] = { (uint32_t)e, cc_id.device, cc_id.stream, cc_id.output, cc_id.in_stream, cc_id.input }; say("J3C device made", v, 6, 0); say("J3C clock", base, 2, 0); }
     return e;
 }
@@ -178,7 +222,7 @@ int PhysicalDevicePlugIn_ObjectSetPropertyData(uint32_t id, const struct cc_addr
         if (w[4]) loudest = 0;          /* each stretch by itself */        /* on or off, how often, ticks, then calls and samples so far: played, recorded */
     } else if (said < 200) { said++; say("J3C set", w, 6, 2); }
     e = cc_set(id, a, n, v);
-    if (was != cc_out() && moves++ < 100) say("J3C output", (const uint32_t[4]) { cc_out(), cc_volume(cc_out()), cc_muted(), (uint32_t)p_now() }, 4, 0);     /* 3 earpiece, 4 speaker */
+    if (was != cc_out() && moves++ < 100) say("J3C output", (const uint32_t[4]) { cc_out(), cc_volume(cc_out()), cc_muted(), (uint32_t)p_now() }, 4, 0);     /* 1 headphones, 3 earpiece, 4 speaker */
     return (int)e;
 }
 int PhysicalDevicePlugIn_GetZeroTimeStamp(uint32_t id, double *samples, uint64_t *time, uint64_t *seed)
@@ -261,12 +305,15 @@ static int transfer(uint32_t in, uint32_t id, uint32_t stream, uint32_t frames, 
         listen(buf, frames);
         return 0;
     }
-    for (i = 0; speaker && i + 2 <= frames; i += 1024) {
-        static uint32_t gain, room = CC_ROOM;
+    for (i = 0; speaker && i + 2 <= frames;) {
+        static uint32_t gain, room = CC_ROOM, was;
         int16_t one[1024];
-        uint32_t k = frames - i > 1024 ? 1024 : (frames - i) & ~1u;
-        gain = cc_mono(one, buf + i, k, gain, cc_limit(&room, buf + i, k, cc_gain(cc_volume(cc_out()), cc_muted()) >> (cc_out() == CC_EAR)));
-        speaker_call(2, one, k * 2);
+        uint32_t to = cc_out(), most = to == CC_HP ? 512 : 1024, k = frames - i > most ? most : (frames - i) & ~1u;
+        if (to != was) { was = to; gain = 0; }  /* another output: from silence up to its own volume */
+        if (to == CC_HP) gain = cc_stereo(one, buf + i, k, gain, cc_gain_to(cc_volume(to), cc_muted(), to));
+        else gain = cc_mono(one, buf + i, k, gain, cc_limit(&room, buf + i, k, cc_gain(cc_volume(cc_out()), cc_muted()) >> (cc_out() == CC_EAR)));
+        speaker_call(2, one, to == CC_HP ? k * 4 : k * 2);
+        i += k;
     }
     i = cc_loudest(buf, frames);
     if (i > loudest)

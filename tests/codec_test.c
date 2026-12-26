@@ -71,10 +71,22 @@ int main(void)
             { struct cc_addr p = { MUTE, CC_OUT, 4 }; assert(!cc_answer(40, &p, 4, &v, &n) && v == 1); p.element = 3; assert(!cc_answer(40, &p, 4, &v, &n) && v == 0); }
             PUT(MUTE, 4, &zero); assert(cc_out() == CC_SPK && !cc_muted() && cc_volume(cc_out()) == loud);
             PUT(MUTE, 3, &one); assert(cc_out() == CC_SPK && !cc_muted());
+            PUT(MUTE, 4, &one); PUT(MUTE, 1, &zero); assert(cc_out() == CC_HP && !cc_muted());       /* 1 headphones */
+            PUT(CC('v','o','l','d'), 1, &soft); assert(cc_volume(cc_out()) == soft);
+            PUT(MUTE, 4, &zero); assert(cc_out() == CC_SPK);            /* both, as for an alarm */
+            PUT(MUTE, 4, &one); PUT(MUTE, 1, &one); PUT(MUTE, 3, &zero); assert(cc_out() == CC_EAR); PUT(MUTE, 3, &one); PUT(MUTE, 4, &zero);
             PUT(MUTE, 9, &one); assert(cc_muted()); PUT(MUTE, 9, &zero); assert(!cc_muted());     /* a number that we do not know counts for all, as before */
         }
     }
     assert(!get(40, CC('j','a','c','k'), CC_OUT, &v, 4, &n) && v == 0 && get(40, CC('j','a','c','k'), CC_IN, &v, 4, &n) == CC_UNKNOWN);   /* no headphones */
+    {   /* the plug: twice the same, once told; "not known" and a single wrong reading change nothing */
+        static const uint8_t read[] = { 0, 0, 1, 0, 2, 1, 2, 1, 1, 1, 2, 2, 0, 1, 0, 0, 0 }, told[] = { 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0 };
+        struct cc_plug p = { 0, 0 };
+        for (i = 0; i < sizeof(read); i++) {
+            assert(cc_plug_seen(&p, read[i]) == told[i]);
+            assert(!get(40, CC('j','a','c','k'), CC_OUT, &v, 4, &n) && v == (i >= 8 && i < 15));
+        }
+    }
     {   /* microphone: offset gone, tone stays, both sides the same, no overflow */
         int16_t in[1024]; uint32_t o[1024], k, n; int32_t mean = 0; int lo = 0, hi = 0;
         for (n = 0; n < 20; n++) {
@@ -102,6 +114,18 @@ int main(void)
             for (k = 0; k < 1024; k++) full[k] = 0x80008000u;
             cc_mono(o, full, 1024, 0, 32768); for (k = 1; k < 1024; k++) assert(o[k] <= o[k - 1] && o[k - 1] - o[k] <= 33); assert(o[1023] == -32768);
             cc_mono(o, full, 1024, 32768, 0); for (k = 1; k < 1024; k++) assert(o[k] >= o[k - 1]);
+        }
+        {   /* headphones: both sides kept apart, never louder than the samples, half of the slider -15 dB, no jump */
+            uint32_t s[512], k, g, last = 32769; int16_t o[1024];
+            union { float f; uint32_t u; } d;
+            for (k = 0; k <= 700; k++) { d.f = -(float)k / 10; g = cc_gain_to(d.u, 0, CC_HP); assert(g <= last && g <= cc_gain(d.u, 0) && (k >= 579 ? !g : g >= 1036)); last = g; }
+            d.f = -30; assert(abs((int)cc_gain_to(d.u, 0, CC_HP) - 5827) < 5 && cc_gain_to(0, 0, CC_HP) == 32768 && !cc_gain_to(0, 1, CC_HP));
+            for (k = 0; k < 512; k++) s[k] = 0x80007fffu;
+            assert(cc_stereo(o, s, 512, 0, 32768) == 32768 && o[1022] == 32767 && o[1023] == -32768);
+            for (k = 1; k < 512; k++) assert(o[2 * k] >= o[2 * k - 2] && o[2 * k] - o[2 * k - 2] <= 65 && o[2 * k + 1] <= o[2 * k - 1]);
+            assert(!cc_stereo(o, s, 512, 32768, 0) && !o[1022] && !o[1023] && !o[128]);
+            for (k = 0; k < 512; k++) s[k] = 1000;
+            cc_stereo(o, s, 512, 32768, 32768); assert(o[500] == 1000 && !o[501]);
         }
         {   /* the limit: quiet sound twice as loud, loud sound never over full scale, back up slowly */
             uint32_t s[1024], k, n, room = CC_ROOM, g = 0; int16_t o[1024];
