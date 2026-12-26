@@ -76,10 +76,10 @@ static void on_exit(void)
     struct line l = { 0, { 0 } };
     add(&l, "J3 exit from"); walk(&l, (unsigned)(unsigned long)__builtin_frame_address(0)); end(&l);
 }
-/* Run 241: what iOS decides for the lock, key and charger sounds, asked as SpringBoard would.  CFShow writes to the error output. */
+/* Run 241: what iOS decides for some short sounds, since Run 244 about vibration, asked as SpringBoard would.  CFShow writes to the error output. */
 static void rules(void)
 {
-    static const unsigned what[] = { 1100, 1104, 1106 };
+    static const unsigned what[] = { 4095, 1005, 1007 };   /* vibrate, alarm, message */
     int (*ask)(unsigned, int, const void **) = (int (*)(unsigned, int, const void **))dlsym((void *)-2, "CMSessionMgrCopySystemSoundAudioBehaviorForSSIDAndPID");
     int (*name)(int, void *, unsigned) = (int (*)(int, void *, unsigned))dlsym((void *)-2, "proc_name");
     void (*show)(const void *) = (void (*)(const void *))dlsym((void *)-2, "CFShow"), (*drop)(const void *) = (void (*)(const void *))dlsym((void *)-2, "CFRelease");
@@ -114,6 +114,115 @@ static void no_preload(void)
         kr = (unsigned)put(mach_task_self_, PRELOAD + 12 + slide, (unsigned)(unsigned long)&mine, 4);
     add(&l, kr ? "J3 camera preparation stays" : "J3 camera preparation skipped"); hex(&l, slide); hex(&l, now); hex(&l, kr); end(&l);
 }
+/* Run 244: vibration.  CoreMedia (FigVibrator, FVIOKit_...) looks for a device named "vibrator" and hands it a dictionary:
+ * "hertz_millisecs" = pairs of on (a dictionary with the intensity) or off (false) and milliseconds, "repeat"; a number means stop.
+ * This phone has no such device in IOKit, so three of CoreMedia's import pointers lead here, and the pattern goes to our kernel
+ * (tools/xnushim_j3/motor.c).  Only if the pointers are the ones that were read on the Mac. */
+#define IO_FIND  0
+#define IO_NAMED 1
+#define IO_SET   2
+static const struct { unsigned at, was; } io_slot[3] = { { 0x345b6a1cu, 0x20b50025u }, { 0x345b6a24u, 0x20b508e5u }, { 0x345b6a10u, 0x20b5195du } };
+static void *io_was[3];
+static const void *vib_dict;
+static unsigned vib, vib_conn, vib_lines;
+static int vib_kernel(unsigned op, const unsigned *w, unsigned words)
+{
+    static int (*open)(unsigned, unsigned, unsigned, unsigned *);
+    static int (*call)(unsigned, unsigned, const unsigned long long *, unsigned, const void *, unsigned, unsigned long long *, unsigned *, void *, unsigned *);
+    unsigned long long in = op, out[4];
+    unsigned n = 4;
+    if (!vib_conn) {
+        *(void **)&open = dlsym((void *)-2, "IOServiceOpen");
+        *(void **)&call = dlsym((void *)-2, "IOConnectCallMethod");
+        if (!open || !call || open(vib, mach_task_self_, 0, &vib_conn)) { vib_conn = 0; return -1; }
+    }
+    return call(vib_conn, 53, &in, 1, words ? w : 0, words * 4, out, &n, 0, 0);
+}
+static void *my_named(const char *name)
+{
+    void *d = ((void *(*)(const char *))io_was[IO_NAMED])(name);
+    const char *v = "vibrator";
+    unsigned i = 0;
+    while (name && v[i] && name[i] == v[i]) i++;
+    if (name && !v[i] && !name[i]) vib_dict = d;
+    return d;
+}
+static unsigned my_find(unsigned port, const void *d)
+{
+    unsigned (*find)(unsigned, const void *) = (unsigned (*)(unsigned, const void *))io_was[IO_FIND];
+    if (d && d == vib_dict) {
+        const void *(*matching)(const char *) = (const void *(*)(const char *))dlsym((void *)-2, "IOServiceMatching");
+        void (*drop)(const void *) = (void (*)(const void *))dlsym((void *)-2, "CFRelease");
+        struct line l = { 0, { 0 } };
+        unsigned s;
+        vib_dict = 0;
+        if (drop) drop(d);              /* the real one would take it, too */
+        if (!matching) return 0;
+        if (!vib) vib = find(0, matching("SGXDriver543"));      /* kept, so that its number stays */
+        s = vib ? find(0, matching("SGXDriver543")) : 0;        /* the caller gives this one back */
+        add(&l, "J3 vibrator asked for"); hex(&l, vib); hex(&l, s); end(&l);
+        return s;
+    }
+    return find(port, d);
+}
+static int my_set(unsigned e, const void *p)
+{
+    static unsigned long (*type)(const void *), (*t_dict)(void), (*t_num)(void);
+    static const void *(*str)(const void *, const char *, unsigned), *(*get)(const void *, const void *), *(*item)(const void *, long), *k_steps, *k_again;
+    static long (*count)(const void *);
+    static unsigned char (*num)(const void *, long, void *), (*truth)(const void *);
+    static int ready;
+    unsigned w[65] = { 0 }, n = 0;
+    const void *a, *b;
+    struct line l = { 0, { 0 } };
+    long i, c;
+    int r;
+    if (!vib || e != vib)
+        return ((int (*)(unsigned, const void *))io_was[IO_SET])(e, p);
+    if (!ready) {
+        void *d = (void *)-2;
+        *(void **)&type = dlsym(d, "CFGetTypeID"); *(void **)&t_dict = dlsym(d, "CFDictionaryGetTypeID"); *(void **)&t_num = dlsym(d, "CFNumberGetTypeID");
+        *(void **)&str = dlsym(d, "CFStringCreateWithCString"); *(void **)&get = dlsym(d, "CFDictionaryGetValue"); *(void **)&item = dlsym(d, "CFArrayGetValueAtIndex");
+        *(void **)&count = dlsym(d, "CFArrayGetCount"); *(void **)&num = dlsym(d, "CFNumberGetValue"); *(void **)&truth = dlsym(d, "CFBooleanGetValue");
+        if (!type || !t_dict || !t_num || !str || !get || !item || !count || !num || !truth) return -1;
+        k_steps = str(0, "hertz_millisecs", 0x600); k_again = str(0, "repeat", 0x600);
+        ready = 1;
+    }
+    if (p && type(p) == t_dict() && (a = get(p, k_steps))) {
+        b = get(p, k_again);
+        w[0] = b && truth(b) ? 1 : 0;
+        for (i = 0, c = count(a); i + 1 < c && n < 64; i += 2) {
+            const void *how = item(a, i), *ms = item(a, i + 1);
+            int v = 0;
+            if (!ms || type(ms) != t_num() || !num(ms, 3, &v) || v < 0) v = 0;
+            w[++n] = (unsigned)(v > 100000 ? 100000 : v) | (how && type(how) == t_dict() ? 0x80000000u : 0);
+        }
+    }
+    r = n ? vib_kernel(3, w, n + 1) : vib_kernel(4, 0, 0);
+    if (vib_lines++ < 80) {
+        add(&l, n ? "J3 vibrate" : "J3 vibrate stop"); hex(&l, (unsigned)r); hex(&l, n); hex(&l, w[0]);
+        for (i = 1; i <= (long)n && i <= 8; i++) hex(&l, w[i]);
+        end(&l);
+    }
+    return 0;
+}
+static void vibrator(void)
+{
+    int (*put)(unsigned, unsigned, unsigned, unsigned) = (int (*)(unsigned, unsigned, unsigned, unsigned))dlsym((void *)-2, "vm_write");
+    void *mine[3] = { (void *)my_find, (void *)my_named, (void *)my_set };
+    unsigned i, n = p_images(), slide = 1, now[3] = { 0 }, got, ok = 0;
+    struct line l = { 0, { 0 } };
+    for (i = 1; i < n; i++)
+        if (p_image(i) && has(p_image(i), "libSystem.B")) slide = p_head(i) - LIBSYSTEM;
+    for (i = 0; put && !(slide & 0xfff) && i < 3; i++) {
+        got = 0;
+        if (!p_read(mach_task_self_, io_slot[i].at + slide, 4, (unsigned)(unsigned long)&now[i], &got) && got == 4 && now[i] == io_slot[i].was + slide) ok++;
+        io_was[i] = (void *)(unsigned long)now[i];
+    }
+    for (i = 0; ok >= 3 && i < 3; i++)          /* the last one first: my_named only starts what the others know */
+        if (!put(mach_task_self_, io_slot[2 - i].at + slide, (unsigned)(unsigned long)&mine[2 - i], 4)) ok++;
+    add(&l, "J3 vibrator, 6 = there"); hex(&l, ok); hex(&l, now[0]); hex(&l, now[1]); hex(&l, now[2]); end(&l);
+}
 static void *watch(void *arg)
 {
     unsigned t, i, self = p_self();
@@ -122,7 +231,12 @@ static void *watch(void *arg)
         unsigned *list = 0, count = 0;
         usleep(t < 10 ? 1000000 : 5000000);
         images();
-        if (t == 14 || t == 26) rules();
+        if (t == 14) {
+            unsigned char (*there)(void) = (unsigned char (*)(void))dlsym((void *)-2, "FigVibratorIsVibratorAvailable"), (*synth)(void) = (unsigned char (*)(void))dlsym((void *)-2, "CMSessionMgrVibeSynthEngineHasHardwareSupport");
+            struct line l = { 0, { 0 } };
+            add(&l, "J3 vibrator there, by synthesizer"); hex(&l, there ? there() : 99); hex(&l, synth ? synth() : 99); end(&l);
+            rules();
+        }
         if (p_threads(mach_task_self_, &list, &count))
             continue;
         for (i = 0; i < count; i++) {
@@ -165,6 +279,7 @@ __attribute__((constructor)) static void start(void)
         p_sigaction(sigs[i], &mine, 0);
     p_atexit(on_exit);
     no_preload();
+    vibrator();
     images();
     (void)make(&th, 0, watch, 0);
 }

@@ -871,6 +871,9 @@ static void sounds_again(void)
     if (i == 8)
         ((void (*)(void))(at | 1))();
 }
+/* iOS asks for a device "vibrator", which our kernel does not have; the motor is reached through j3media.c (Run 244). */
+ORIG(has_vib, bool_fn_t);
+static BOOL rep_has_vib(id self, SEL cmd) { (void)self; (void)cmd; return 1; }
 static void av_tell(void *what)
 {
     id *name = (id *)dlsym((void *)-2, "AVSystemController_ServerConnectionDiedNotification");
@@ -1662,6 +1665,7 @@ __attribute__((constructor)) static void probe_init(void)
     clear_old_answers();
     install_inst("MPAVRoutingController", "volumeControlIsAvailable", (IMP)rep_vol_there, (IMP *)&orig_vol_there);
     watch_sys_sounds();
+    install_inst("TLCapabilitiesManager", "hasVibratorCapability", (IMP)rep_has_vib, (IMP *)&orig_has_vib);
     install_class("SBSoundPreferences", "playLockSound", (IMP)rep_lock_sound, (IMP *)&orig_lock_sound);
     install_inst("SBMediaController", "setRingerMuted:", (IMP)rep_ringer, (IMP *)&orig_ringer);
     install_inst("SBVoiceControlController", "handleHomeButtonHeld", (IMP)rep_voice, (IMP *)&orig_voice);

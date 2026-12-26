@@ -718,8 +718,9 @@ static int allowed(void)
 extern int j3_torch_set(uint32_t want);
 extern void j3_bright_set(uint32_t level);
 extern void j3_power_read(uint64_t *out);
+extern int j3_motor_call(const uint32_t *w, uint32_t words);
 extern int j3_sound_call(uint32_t op, const int16_t *pcm, uint32_t bytes, uint64_t *out);
-static void *torch_uc, *sound_uc;
+static void *torch_uc, *sound_uc, *motor_uc;
 
 static uint32_t part_len(int s) { return J3_GL >= 2 && !s ? BB_SLOTS * APP_POOL : client[s].parts > 1u ? client[s].parts * APP_POOL : APP_POOL; }
 
@@ -957,6 +958,10 @@ void exy_mali_uc_stop(void *self, void *provider)
         sound_uc = 0;
         (void)j3_sound_call(0, 0, 0, 0);
     }
+    if (self == motor_uc) {
+        motor_uc = 0;
+        (void)j3_motor_call(0, 0);
+    }
     if (ready) {
         mtx_lock(mtx);
         s = slot_of(self, 0);
@@ -1037,6 +1042,14 @@ uint32_t exy_mali_external_method(void *self, uint32_t sel, struct ext_args *a, 
         if (!is_named("mediaserverd", 13u) || !a->scalar_in || a->scalar_in_cnt < 1u || !a->scalar_out || a->scalar_out_cnt < 4u)
             return KR_BAD_ARG;
         op = (uint32_t)a->scalar_in[0];
+        if (op == 3u || op == 4u) {     /* motor, for libj3media: 3 a pattern (motor.h), 4 stop */
+            uint32_t n = op == 3u ? a->struct_in_cnt : 0;
+            if (op == 3u && (!a->struct_in || n < 8u || n > 260u || n & 3u))
+                return KR_BAD_ARG;
+            motor_uc = self;
+            a->scalar_out_cnt = 0;
+            return j3_motor_call((const uint32_t *)a->struct_in, n / 4u) ? KR_IO : KR_OK;
+        }
         if (op > 2u || (op == 2u && (!a->struct_in || !a->struct_in_cnt || a->struct_in_cnt > 2048u || a->struct_in_cnt & 3u)))
             return KR_BAD_ARG;
         sound_uc = self;

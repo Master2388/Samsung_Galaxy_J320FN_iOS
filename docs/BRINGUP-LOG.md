@@ -5776,8 +5776,18 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - The hand-over worked: the code in SpringBoard was the one read on the Mac (8 of 8 words). SpringBoard had asked for the charging sound twice before the service was up, and it still played afterwards. That was the case that failed in Run 242.
 - The sound device now plays real sound at the locks (peak 10948) and at the charger (peak 4345), not only silence.
 - The sound service stayed up for the whole run, more than 10 minutes, without an error.
-- **Notes:** the new answer about Touch ID was in place, with no exception since the last start (35393 in Run 242). The user did not say how long they typed, so a longer test is still open.
+- **Notes:** the new answer about Touch ID was in place, with no exception since the last start (35393 in Run 242). The user confirmed: Notes worked and kept up while typing.
 
 **Still a guess:** that the bass is limited by the speaker itself.
 
 **Not done:** vibration for alerts, headphones, microphone, alarms, a whole song in Music.
+
+## Run 244 (built 26 Dec, all tests passed, not flashed yet): vibration from iOS
+
+- **How iOS does it (read in CoreMedia):** the sound service looks for a device named "vibrator" and hands it a list of pairs, on or off with milliseconds, and whether to repeat. A number instead of the list means stop. Our kernel has no such device.
+- **Sound service (`j3media.c`):** three of CoreMedia's import pointers lead to our library, only if they are the ones read on the Mac. It answers for the "vibrator" and passes the pattern on; everything else goes to IOKit as before. Up to 80 lines about patterns go to the log.
+- **Kernel (`motor.c`):** plays the pattern in pieces of 10 ms. Limits: at most 2 s on without a break, at most 60 s in all. The motor goes off when iOS says stop, when the sound service ends, and before a restart or power-off. The motor knows only on and off, so iOS's intensity is not used.
+- **SpringBoard and Settings:** "this phone can vibrate" is answered with yes, so Settings > Sounds should show the vibration choices.
+- **Tests on the Mac:** the limits (`motor_test.c`) and the translation with real CoreFoundation objects (`vib_test.c`).
+- **Not proven yet:** that iOS asks for the vibrator and that anything is felt. Alarms and a whole song in Music are to be tested in the same run.
+- **To watch:** the kernel part's data area has about 1.3 KB left (39588 bytes from 0x8126e000, the end is 0x81278000).

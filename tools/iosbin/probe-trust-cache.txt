@@ -23,8 +23,8 @@ a884c943e9723e97fea7f09e6977aca6c814143a
 923c5e44a6a03c4a324f348a5629235b1f671daf
 # /usr/libexec/j3touchd (Run160: power button, no system sleep)
 373cac862105a38b61926ea97fe7033c0898329f
-# /usr/lib/libj3probe.dylib (Run243: also hands the built-in sounds over again when the sound service is up)
-0a8e217a51392405cc932ccd604f1b08e3475a7a
+# /usr/lib/libj3probe.dylib (Run244: also says that this phone can vibrate)
+ef89b56ec2ccb4263d1f6cf6a18233fc65882218
 # /usr/libexec/j3gltest (Run161: OpenGL ES test, speed breakdown)
 f3aef2965aa300c433c398fd7a3763d484268f5b
 # Mali400GLDriverEX.bundle (Run219: passes the brightness slider to the kernel)
@@ -43,16 +43,16 @@ e06787160a6d808194f3ebba59c194135ec15282
 1da923a12ee41556c4ea4109da840b8e6265de0b
 # /Applications/MobileNotes.app/MobileNotes (Run205: Apple's, loads libj3wifid.dylib)
 b365bcfc9c8428ad7c01bac5b4478ee82e21d691
-# /usr/lib/libj3wifid.dylib (Run243: also tells Notes that there is no Touch ID)
-5bf91d207c599119c3a379f671adaa6586ba0fe2
+# /usr/lib/libj3wifid.dylib (Run244: also shows vibration in Settings)
+883d97c2a5de732890322aa8a1f60b9b11c9718e
 # /System/Library/Frameworks/Accounts.framework/accountsd (Run206: Apple's, loads libj3wifid.dylib)
 26bf7185724612989a4b65363736a1638602fef0
 # /System/Library/PrivateFrameworks/GeoServices.framework/geod (Run211: Apple's, loads libj3wifid.dylib)
 0f7322f07ce03694021a19cc9ff41626c574b639
 # /Applications/Maps.app/Maps (Run211: Apple's, loads libj3wifid.dylib)
 af1b6c89c418ff78014991ac4cf3e02a132e78c1
-# /usr/lib/libj3media.dylib (Run242: why the sound service ends, its rules for short sounds, no camera preparation)
-1cffac4be10d74c4fdac17ea9da32773fdaad47d
+# /usr/lib/libj3media.dylib (Run244: also takes vibration patterns from CoreMedia to our kernel)
+90c75d28b56967bea42a2bb4eeed0ad4470afe90
 # /usr/libexec/j3mediad (Run239: starts the sound service once, without end)
 a3e70211eb882d44e8dedd2925f8738377eb10dd
 # /usr/sbin/mediaserverd (Run232: Apple's, loads libj3media.dylib)

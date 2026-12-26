@@ -502,17 +502,19 @@ static void tile_hook(void)
     }
 }
 
+static BOOL yes_vib(id self, SEL cmd) { (void)self; (void)cmd; return 1; }
 static void hooks(void)
 {
-    static const struct { const char *cls, *sel; IMP imp; } h[4] = {
+    static const struct { const char *cls, *sel; IMP imp; } h[5] = {
         { "MCProfileConnection", "_createAndResumeXPCConnection", (IMP)no_mc },
         { "MCProfileConnection", "_createAndResumePublicXPCConnection", (IMP)no_mc_pub },
         { "IDSDaemonController", "_connectToDaemonWithLaunch:services:commands:capabilities:", (IMP)no_ids },
         { "IDSDaemonController", "blockUntilConnected", (IMP)no_ids_wait },
+        { "TLCapabilitiesManager", "hasVibratorCapability", (IMP)yes_vib },     /* Settings > Sounds, Run 244 */
     };
     static unsigned done;
     unsigned i;
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < 5; i++) {
         Class c = done >> i & 1 ? 0 : objc_getClass(h[i].cls);
         Method m = c ? class_getInstanceMethod(c, sel_registerName(h[i].sel)) : 0;
         if (m) {

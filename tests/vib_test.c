@@ -1,0 +1,62 @@
+/* Host test (macOS) of the vibration part of tools/iosbin/j3media.c, with real CoreFoundation objects and a pretend IOKit. */
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+#include <CoreFoundation/CoreFoundation.h>
+void *real_dlsym(void *, const char *) __asm__("_dlsym");
+static void *fake_dlsym(void *h, const char *n);
+#define dlsym fake_dlsym
+#include "../tools/iosbin/j3media.c"
+#undef dlsym
+static unsigned got[65], got_n, got_op, opens, passed, finds;
+static const char *asked;
+static int f_open(unsigned s, unsigned t, unsigned k, unsigned *c) { (void)t; (void)k; assert(s == 77); opens++; *c = 5; return 0; }
+static int f_call(unsigned c, unsigned sel, const unsigned long long *in, unsigned n, const void *w, unsigned size, unsigned long long *o, unsigned *on, void *x, unsigned *y)
+{
+    (void)o; (void)x; (void)y;
+    assert(c == 5 && sel == 53 && n == 1 && *on == 4 && size <= 260 && !(size & 3) && (*in == 3 ? size >= 8 : !size && !w));
+    got_op = (unsigned)*in; got_n = size / 4; if (w) memcpy(got, w, size);
+    return 0;
+}
+static const void *f_matching(const char *n) { asked = n; return CFStringCreateWithCString(0, n, 0x600); }
+static unsigned f_find(unsigned p, const void *d) { (void)p; finds++; CFRelease(d); return !strcmp(asked, "SGXDriver543") ? 77 : 0; }
+static int f_set(unsigned e, const void *p) { (void)e; (void)p; passed++; return 9; }
+static void *fake_dlsym(void *h, const char *n)
+{
+    if (!strcmp(n, "IOServiceOpen")) return (void *)f_open;
+    if (!strcmp(n, "IOConnectCallMethod")) return (void *)f_call;
+    if (!strcmp(n, "IOServiceMatching")) return (void *)f_matching;
+    if (!strcmp(n, "sigaction")) return 0;      /* so that the library's own start ends at once */
+    return real_dlsym(h, n);
+}
+static const void *make(int again, int pairs, const int *ms)   /* on, off, on, ... */
+{
+    CFMutableArrayRef a = CFArrayCreateMutable(0, 0, &kCFTypeArrayCallBacks);
+    CFMutableDictionaryRef d = CFDictionaryCreateMutable(0, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks), how = CFDictionaryCreateMutable(0, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    for (int i = 0; i < pairs; i++) {
+        CFNumberRef n = CFNumberCreate(0, kCFNumberSInt32Type, &ms[i]);
+        CFArrayAppendValue(a, i & 1 ? (const void *)kCFBooleanFalse : how); CFArrayAppendValue(a, n); CFRelease(n);
+    }
+    CFDictionarySetValue(d, CFSTR("hertz_millisecs"), a); CFDictionarySetValue(d, CFSTR("repeat"), again ? kCFBooleanTrue : kCFBooleanFalse);
+    CFRelease(a); CFRelease(how);
+    return d;
+}
+int main(void)
+{
+    int ms[80], i, zero = 0;
+    const void *d;
+    for (i = 0; i < 80; i++) ms[i] = 100 + i;
+    io_was[IO_FIND] = (void *)f_find; io_was[IO_NAMED] = (void *)f_matching; io_was[IO_SET] = (void *)f_set;
+    d = make(0, 2, ms);
+    assert(my_set(77, d) == 9 && passed == 1);                          /* nobody asked for the vibrator yet: not ours */
+    d = my_named("vibrators"); assert(!vib_dict && !my_find(0, d));     /* another device goes to IOKit */
+    d = my_named("vibrator"); assert(vib_dict == d && my_find(0, d) == 77 && vib == 77 && !vib_dict);
+    d = my_named("vibrator"); i = (int)finds; assert(my_find(0, d) == 77 && finds == (unsigned)i + 1);
+    d = make(1, 2, ms); assert(!my_set(77, d) && got_op == 3 && got_n == 3 && got[0] == 1 && got[1] == (0x80000000u | 100) && got[2] == 101);
+    d = CFNumberCreate(0, kCFNumberSInt32Type, &zero); assert(!my_set(77, d) && got_op == 4 && !got_n);
+    d = make(0, 80, ms); assert(!my_set(77, d) && got_op == 3 && got_n == 65 && !got[0] && got[64] == 163);     /* no more than fits */
+    d = make(0, 0, ms); assert(!my_set(77, d) && got_op == 4);
+    assert(!my_set(77, 0) && got_op == 4 && my_set(78, d) == 9 && opens == 1 && passed == 2);
+    puts("vib ok");
+    return 0;
+}
