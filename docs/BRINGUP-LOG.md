@@ -5889,4 +5889,6 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - The sound service starts 25 s after iOS instead of 120 s (asked for by the user); expected about 80 s after the kernel instead of 175 s. The long wait was a precaution from Run 232.
 - **A guess until tested:** whether the app then gets through the remaining steps, and whether the microphone driver of Run 247 works with iOS. The step logs of Runs 249 and 250 stay in.
 - **Seen on the phone (user):** everything works: the time counts up, the wave moves, and in the playback the user hears their own voice well.
-- Numbers from the log follow with the pull.
+- **Proven (log):** three recordings. All steps of the app and of the sound service returned without an error; the session ran 0.2 s after the button. The microphone delivered 1024 samples at a time without a missing block and with changing loudness, and was switched off after each recording.
+- **Sound after start-up:** the service was ready 24 s after the Lock Screen (81 s after the kernel, 175 s before), without a crash. Storage without errors.
+- The step logs of Runs 249 and 250 have done their work and can go in a later build.
