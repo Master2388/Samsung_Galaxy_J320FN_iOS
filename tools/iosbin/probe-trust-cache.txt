@@ -23,8 +23,8 @@ a884c943e9723e97fea7f09e6977aca6c814143a
 923c5e44a6a03c4a324f348a5629235b1f671daf
 # /usr/libexec/j3touchd (Run160: power button, no system sleep)
 373cac862105a38b61926ea97fe7033c0898329f
-# /usr/lib/libj3probe.dylib (Run241: also which short sounds SpringBoard asks for)
-e49e001416d68e3f1f911221887ae0003062a085
+# /usr/lib/libj3probe.dylib (Run243: also hands the built-in sounds over again when the sound service is up)
+0a8e217a51392405cc932ccd604f1b08e3475a7a
 # /usr/libexec/j3gltest (Run161: OpenGL ES test, speed breakdown)
 f3aef2965aa300c433c398fd7a3763d484268f5b
 # Mali400GLDriverEX.bundle (Run219: passes the brightness slider to the kernel)
@@ -43,8 +43,8 @@ e06787160a6d808194f3ebba59c194135ec15282
 1da923a12ee41556c4ea4109da840b8e6265de0b
 # /Applications/MobileNotes.app/MobileNotes (Run205: Apple's, loads libj3wifid.dylib)
 b365bcfc9c8428ad7c01bac5b4478ee82e21d691
-# /usr/lib/libj3wifid.dylib (Run216: nine tile files at once, times of the work on tiles)
-5ada0c10b73c48153bf9c2a4b53597bc3b45ff0b
+# /usr/lib/libj3wifid.dylib (Run243: also tells Notes that there is no Touch ID)
+5bf91d207c599119c3a379f671adaa6586ba0fe2
 # /System/Library/Frameworks/Accounts.framework/accountsd (Run206: Apple's, loads libj3wifid.dylib)
 26bf7185724612989a4b65363736a1638602fef0
 # /System/Library/PrivateFrameworks/GeoServices.framework/geod (Run211: Apple's, loads libj3wifid.dylib)
@@ -57,5 +57,5 @@ af1b6c89c418ff78014991ac4cf3e02a132e78c1
 a3e70211eb882d44e8dedd2925f8738377eb10dd
 # /usr/sbin/mediaserverd (Run232: Apple's, loads libj3media.dylib)
 b28956e779ba8c3a085193b8fe219874cdf3b4fe
-# /Library/Audio/Plug-Ins/HAL/J3Codec.pdev/J3Codec (Run241: our sound device, microphone gain up to +32 dB)
-854771393228f565df6725dc295244249c302af4
+# /Library/Audio/Plug-Ins/HAL/J3Codec.pdev/J3Codec (Run243: our sound device, up to +6 dB with a limit)
+be09c210cab3c8682620d5b3d6f7f45032d120f6

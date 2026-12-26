@@ -75,8 +75,24 @@ int main(void)
         {
             uint32_t full[1024], k; int16_t o[1024];
             for (k = 0; k < 1024; k++) full[k] = 0x80008000u;
-            cc_mono(o, full, 1024, 0, 32768); for (k = 1; k < 1024; k++) assert(o[k] <= o[k - 1] && o[k - 1] - o[k] <= 33);
+            cc_mono(o, full, 1024, 0, 32768); for (k = 1; k < 1024; k++) assert(o[k] <= o[k - 1] && o[k - 1] - o[k] <= 33); assert(o[1023] == -32768);
             cc_mono(o, full, 1024, 32768, 0); for (k = 1; k < 1024; k++) assert(o[k] >= o[k - 1]);
+        }
+        {   /* the limit: quiet sound twice as loud, loud sound never over full scale, back up slowly */
+            uint32_t s[1024], k, n, room = CC_ROOM, g = 0; int16_t o[1024];
+            for (k = 0; k < 1024; k++) s[k] = k & 32 ? 0x3e803e80u : 0xc180c180u;
+            for (n = 0; n < 2; n++) g = cc_mono(o, s, 1024, g, cc_limit(&room, s, 1024, 32768));
+            assert(g == 65536 && room == CC_ROOM && o[40] == 32000 && o[1000] == 32000 && o[0] == -32000);
+            for (k = 0; k < 1024; k++) s[k] = k & 32 ? 0x7fff7fffu : 0x80018001u;
+            g = cc_mono(o, s, 1024, g, cc_limit(&room, s, 1024, 32768));
+            assert(g <= 32768 && g >= 32760 && o[1000] > 32700 && o[1000] <= 32767 && o[1023] > 32700);
+            for (k = 0; k < 1024; k++) s[k] = 0x01000100u;
+            for (n = 0; room < CC_ROOM; n++) { uint32_t was = g; g = cc_mono(o, s, 1024, g, cc_limit(&room, s, 1024, 32768)); assert(g >= was && n < 40); }
+            assert(n > 20 && g == 65536 && o[1023] == 512);
+            for (k = 0; k < 1024; k++) s[k] = 0x7fff7fffu;
+            g = cc_limit(&room, s, 1024, 3277); assert(g == 6554 && room == CC_ROOM);       /* low volume: always twice */
+            for (k = 0; k < 1024; k++) s[k] = 0x80008000u;
+            g = cc_limit(&room, s, 1024, 32768); assert(g <= 32768 && !cc_limit(&room, s, 1024, 0));
         }
         assert(cc_loudest(some, 1) == 0 && cc_loudest(some, 2) == 5 && cc_loudest(some, 3) == 32768 && cc_loudest(some, 0) == 0);
     }

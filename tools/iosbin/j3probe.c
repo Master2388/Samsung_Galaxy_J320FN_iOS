@@ -856,12 +856,29 @@ static BOOL rep_vol_there(id self, SEL cmd)
     return av_ready ? 1 : (BOOL)r;
 }
 
+/* A program hands a built-in sound (lock 1100, charger 1106) to the sound service once, at its first use.  Here that was
+ * before the service existed, and AudioToolbox ignores the service's later question for it (its _ResendAudioDataAndPlay
+ * looks at a field that is only set for sounds of an app's own).  _SystemSoundServerDied is what iOS itself calls after the
+ * service has ended: every sound is handed over again at its next use.  Only if the code is the one read on the Mac. */
+static void sounds_again(void)
+{
+    static const unsigned code[8] = { 0xaf03b5f0u, 0x0d00e92du, 0x0440f1adu, 0x0403f36fu, 0xf90446a5u, 0xf90482edu, 0xb094c2efu, 0x4032f649u };
+    unsigned long play = (unsigned long)dlsym((void *)-2, "AudioServicesPlaySystemSound") & ~1ul, at = play - 0x12ccul;
+    int i;
+    for (i = 0; play && i < 8 && ((const unsigned *)at)[i] == code[i]; i++)
+        ;
+    wkv("SOUND", "words the same", (unsigned long)i);
+    if (i == 8)
+        ((void (*)(void))(at | 1))();
+}
 static void av_tell(void *what)
 {
     id *name = (id *)dlsym((void *)-2, "AVSystemController_ServerConnectionDiedNotification");
     id c = av_ready ? orig_av_shared((id)objc_getClass("AVSystemController"), sel_registerName("sharedAVSystemController")) : 0;
     (void)what;
     wtime(av_ready ? "SOUND SpringBoard connects" : "SOUND SpringBoard lets go");
+    if (av_ready)
+        sounds_again();
     if (name && *name)
         ((void (*)(id, SEL, id, id))objc_msgSend)(m0((id)objc_getClass("NSNotificationCenter"), "defaultCenter"),
             sel_registerName("postNotificationName:object:"), *name, c);

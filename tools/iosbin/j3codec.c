@@ -221,12 +221,10 @@ static int transfer(uint32_t in, uint32_t id, uint32_t stream, uint32_t frames, 
         return 0;
     }
     for (i = 0; speaker && i + 2 <= frames; i += 1024) {
-        static uint32_t gain;
+        static uint32_t gain, room = CC_ROOM;
         int16_t one[1024];
-        uint32_t next = cc_gain(cc_now.volume, cc_now.mute);
         uint32_t k = frames - i > 1024 ? 1024 : (frames - i) & ~1u;
-        cc_mono(one, buf + i, k, gain, next);
-        gain = next;
+        gain = cc_mono(one, buf + i, k, gain, cc_limit(&room, buf + i, k, cc_gain(cc_now.volume, cc_now.mute)));
         speaker_call(2, one, k * 2);
     }
     i = cc_loudest(buf, frames);

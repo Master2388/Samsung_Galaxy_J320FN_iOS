@@ -5743,8 +5743,28 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 
 **On the Mac:** a restart emptied the temporary folder with the helper scripts and the old kernel images (the sources of all are in git). The scripts were restored from the session's history into `out/keep`, which is not in git.
 
-## Run 242 (flashed 26 Dec, KERNEL and SYSTEM, started 20:13:01, result pending): sound without the camera's graphics
+## Run 242 (flashed 26 Dec, KERNEL and SYSTEM, started 20:13:01; the sound is back and louder, Notes froze once): sound without the camera's graphics
 
 - The sound service no longer prepares the camera's graphics: the block with that work is replaced by an empty one, only if it is exactly where it was read on the Mac. The camera does not work on this port yet, so nothing is lost.
 - Everything of Run 241 is still in it: microphone gain, speaker step 10, and the records about the lock and charger sounds, which never came to be written.
 - **Not proven yet:** that the service stays up now, and why it drops the two sounds.
+
+**Result (user):** louder than before, but still not as loud as it should be. Ringtones work. Still no lock click and no charging sound. Key clicks work in Notes, but Notes froze while typing; after closing and opening it again it worked.
+
+**Proven by the logs (var243):**
+
+- The sound service stays up without the camera's graphics. No error about the microphone's gain any more.
+- iOS's rules allow both sounds, at full volume (asked twice for 1100, 1104 and 1106).
+- SpringBoard asked for the lock click four times and for the charging sound twice while the service was up. The sound device only ran for the silent warm-up at each lock, and not at all for the charger.
+- Before the service was up SpringBoard had already asked for both sounds ("Couldn't connect to system sound server").
+- The loudest sample of iOS's sound at full volume was 16005 of 32767: half of full scale was never used.
+- **Notes:** `+[ICPasswordUtilities touchIDHardwareIsAvailable]` raised an exception 35393 times in a row, because `coreauthd` does not run here. Closing the app took longer than 5 s, so iOS ended it.
+
+**Read in Apple's code, fits everything seen, not proven yet:** a program hands a built-in sound to the sound service once, at its first use. For SpringBoard that was before the service existed. When the service asks for it later, AudioToolbox ignores the question for built-in sounds. Notes starts after the service, so its key clicks work.
+
+## Run 243 (built 26 Dec, all tests passed, not flashed yet): lock click, charging sound, louder, Notes
+
+- **Lock click and charging sound:** once the service is up, SpringBoard calls what iOS itself calls after the service has ended (`_SystemSoundServerDied`). After that every sound is handed over again. Only if the code there is the one read on the Mac.
+- **Louder:** up to +6 dB in our sound device, with a limit: what would go over full scale is turned down. The speaker's own step stays at Samsung's default.
+- **Notes:** the question for a Touch ID sensor is answered with "no" at once.
+- **Not proven yet:** all three.

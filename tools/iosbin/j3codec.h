@@ -172,14 +172,40 @@ static uint32_t cc_gain(uint32_t db_bits, uint32_t mute)
     return step5[i] - (((uint32_t)step5[i] - step5[i + 1]) * t >> 8) / 5;
 }
 
-/* Both sides together: the phone has one speaker.  The volume goes from one value to the other without a jump; at most 1024 frames. */
-static void cc_mono(int16_t *to, const uint32_t *pcm, uint32_t frames, uint32_t from, uint32_t gain)
+static int32_t cc_middle(uint32_t f) { return ((int16_t)f + (int16_t)(f >> 16)) / 2; }
+/* Louder, since Run 243: up to twice (+6 dB), because iOS's ringtones reach only half of full scale.  What would go over full
+ * scale is turned down instead: at once, and back up over about a second and a half.  room = the factor now, 32768 = 1. */
+#define CC_ROOM 65536u
+static uint64_t cc_div(uint64_t n, uint32_t d);
+static uint32_t cc_limit(uint32_t *room, const uint32_t *pcm, uint32_t frames, uint32_t gain)
 {
-    uint32_t i;
+    uint32_t i, top = 0, most = CC_ROOM;
     for (i = 0; i < frames; i++) {
-        int32_t g = (int32_t)from + (((int32_t)gain - (int32_t)from) * (int32_t)i >> 10);
-        to[i] = (int16_t)(((int16_t)pcm[i] + (int16_t)(pcm[i] >> 16)) / 2 * g / 32768);
+        int32_t a = cc_middle(pcm[i]);
+        if (a < 0) a = -a;
+        if ((uint32_t)a > top) top = (uint32_t)a;
     }
+    top = top * gain >> 15;             /* gain is 32768 at most */
+    if (top > 16383)
+        most = (uint32_t)cc_div(32767u * 32768u, top);
+    *room += 1024;
+    if (*room > most)
+        *room = most;
+    return gain * (*room >> 1) >> 14;
+}
+/* Both sides together: the phone has one speaker.  The level goes from one value to the other without a jump: up over 1024 frames,
+ * down over 64, so that the limit holds.  At most 1024 frames.  Returns the level at the end. */
+static uint32_t cc_mono(int16_t *to, const uint32_t *pcm, uint32_t frames, uint32_t from, uint32_t gain)
+{
+    uint32_t i, steps = gain < from ? 6 : 10;
+    int32_t g = (int32_t)from;
+    for (i = 0; i < frames; i++) {
+        int32_t v;
+        g = i >> steps ? (int32_t)gain : (int32_t)from + (((int32_t)gain - (int32_t)from) * (int32_t)(i + 1) >> steps);
+        v = cc_middle(pcm[i]) * (g >> 1) / 16384;
+        to[i] = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
+    }
+    return (uint32_t)g;
 }
 
 /* The clock: a point every CC_PERIOD samples, counted from the start.  ticks = length of a period. */

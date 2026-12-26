@@ -9,6 +9,7 @@
  * Since Run 208 also geod, which fetches the map tiles: every second for three minutes, with the Wi-Fi and storage counters.
  * Since Run 211 also Maps; in Maps and geod map tiles over 500 KB are no longer thrown away (big_tile).
  * Since Run 216 geod fetches nine files at once instead of three (more_hook), and Maps' log says how long its work on tiles takes.
+ * Since Run 243 Notes is told that there is no Touch ID (touch_hook); it asked again and again and stood still in Run 242.
  * Since Run 207 it also writes why Safari or Notes ends: the uncaught exception's name and reason, or the signal, with addresses.
  * Also writes where the threads are to /var/log/j3wifid.log (Settings: /var/mobile/Library/Logs/j3settings.log), every 10 s for five minutes: addresses only, no names. */
 typedef signed char BOOL;
@@ -82,6 +83,21 @@ static void accounts_hook(void)
     method_setImplementation(m, (IMP)ac_wait);
     done = 1;
     put("hook accounts\n");
+}
+
+/* Notes asks for a Touch ID sensor through coreauthd, which does not run here: +touchIDHardwareIsAvailable raised an exception
+ * 35393 times in a row in Run 242, and Notes stood still.  This phone has no such sensor (nor has the iPhone 4S). */
+static BOOL no_touch(id self, SEL cmd) { (void)self; (void)cmd; return 0; }
+static void touch_hook(void)
+{
+    static int done;
+    Class c = done ? 0 : objc_getClass("ICPasswordUtilities");
+    Method m = c ? class_getInstanceMethod(object_getClass(c), sel_registerName("touchIDHardwareIsAvailable")) : 0;
+    if (!m)
+        return;
+    method_setImplementation(m, (IMP)no_touch);
+    done = 1;
+    put("hook touch id\n");
 }
 
 /* GeoServices refuses a map tile of more than 512000 bytes ("too big to parse"); today's tiles of big cities can be larger.
@@ -893,6 +909,7 @@ static void *watch(void *arg)
         hooks();
         if (is_app) {
             accounts_hook();
+            touch_hook();
             ends_hook();
         }
         if (is_geo || is_maps) {
@@ -971,6 +988,7 @@ __attribute__((constructor)) static void start(void)
         *(void **)&p_sem_wait = dlsym(d, "dispatch_semaphore_wait");
         *(void **)&p_time = dlsym(d, "dispatch_time");
         accounts_hook();
+        touch_hook();
     } else if (!is_accounts && !is_geo)
         pass_start();
     *(void **)&p_threads = dlsym(d, "task_threads");
