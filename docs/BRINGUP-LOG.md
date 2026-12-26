@@ -5961,7 +5961,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Next:** draw one tile on the Mac with its two photos. If the same mistakes appear there, the tile's data is read wrongly; if not, the mistake is on the phone.
 - **Storage:** 39 blocks in the list of free blocks were wrong in this pull (19 used blocks not marked, 20 marked without an owner); no block belongs to two files. The pull before was clean. This is the same effect as described earlier: going into TWRP cuts iOS off while it writes. To be checked again in the next pull.
 
-## Run 256 (built 27 Dec, not flashed yet): photos of 3D cities 16 pixels off
+## Run 256 (flashed 27 Dec, KERNEL and SYSTEM, started 01:21:42): photos of 3D cities 16 pixels off
 
 - **Cause found:** every full-size photo was read 16 pixels too far to the left. Tiles from the phone's cache were drawn on the Mac with the shapes and photos in them: without a mistake they look perfect, and with the photos shifted by exactly 16 of 512 pixels they show the same strips and wrong pieces, in the same places, as the user's picture of the phone. Large surfaces hide such a shift; trees and narrow strips are made of tiny pieces of the photo and get their neighbour's picture.
 - **Why:** `TextureMapLoadJob::processImages` in VectorKit takes `IOSurfaceGetBaseAddress` for the brightness and that address + width x height for the colour. A picture from `CVPixelBufferCreate` has a header of 16 bytes there. VectorKit's own surfaces (used for the small previews) have none.
