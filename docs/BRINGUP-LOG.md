@@ -5993,7 +5993,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Speed:** every photo is unpacked almost three times (633 for 230) at about 0.4 s each. Keeping the finished photo for the next request would save up to two thirds of that work: for the speed batch.
 - **Storage:** clean (0 wrong blocks).
 
-## Run 258 (built 27 Dec, not flashed yet): headphones
+## Run 258 (flashed 27 Dec, KERNEL and SYSTEM, started 01:59:01, result pending): headphones
 
 - **Test in TWRP (user):** first beep left, second right, moderate and clear. Samsung's driver saw the plug at once (`h2w` = 1) and recognised a set with a microphone. Registers in `docs/SOUND.md`.
 - **Read in Apple's code:** `VirtualAudio` makes a headphone output when the device answers `jack` for `outp`, listens for changes of it, and then chooses by the mutes as for the earpiece (number 1). CoreAudio is told through the first entry of the plug-in's host table (`HALS_PDPlugIn::Host_ObjectPropertyChanged`).
