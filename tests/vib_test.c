@@ -43,6 +43,16 @@ static const void *make(int again, int pairs, const int *ms)   /* on, off, on, .
 }
 static unsigned prefs_asked;
 static const void *f_prefs(const void *k, const void *a, const void *u, const void *h) { (void)k; (void)a; (void)u; (void)h; prefs_asked++; return 0; }
+static unsigned long step_a[6];
+static unsigned long f_step(void *s, void *m, unsigned long a, unsigned long b, unsigned long c, unsigned long d)
+{
+    step_a[0] = (unsigned long)s; step_a[1] = (unsigned long)m; step_a[2] = a; step_a[3] = b; step_a[4] = c; step_a[5] = d;
+    if (a > 100) *(unsigned long *)a = 9;
+    return 0xab00;
+}
+static unsigned long f_send(void *e, void *m) { assert(e == (void *)9 && m == (void *)8); return 5; }
+static void *f_sel(const char *n) { assert(!strcmp(n, "code")); return (void *)8; }
+static int f_unit(void *u) { assert(u == (void *)7); return -50; }
 int main(void)
 {
     int ms[80], i, zero = 0;
@@ -59,6 +69,15 @@ int main(void)
     d = make(0, 80, ms); assert(!my_set(77, d) && got_op == 3 && got_n == 65 && !got[0] && got[64] == 163);     /* no more than fits */
     d = make(0, 0, ms); assert(!my_set(77, d) && got_op == 4);
     assert(!my_set(77, 0) && got_op == 4 && my_set(78, d) == 9 && opens == 1 && passed == 2);
+    {   /* the steps: what they are given and what they return stays the same (Run 249) */
+        unsigned long e = 0;
+        o_send = (unsigned long (*)(void *, void *))f_send; o_sel = (void *(*)(const char *))f_sel;
+        for (i = 0; i < (int)STEPS; i++) step_was[i] = (step_fn)f_step;
+        assert(step_6((void *)1, (void *)2, (unsigned long)&e, 4, 5, 6) == 0xab00 && e == 9 && step_a[0] == 1 && step_a[3] == 4 && step_a[5] == 6 && step_look == 0);
+        step_4((void *)1, (void *)2, 0, 4, 5, 6); assert(step_look == 4);
+        assert(step_5((void *)1, (void *)2, 3, 4, 5, 6) == 0xab00 && step_a[2] == 3);
+        unit_was = f_unit; assert(my_unit_start((void *)7) == -50);
+    }
     {   /* the list with the microphone, as iOS reads it (Run 248) */
         CFDictionaryRef info, s, a, m; CFArrayRef list; int v = 0;
         prefs_was = f_prefs;

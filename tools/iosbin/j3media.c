@@ -278,14 +278,103 @@ static void recorders(void)
     }
     add(&l, "J3 recorder list, 0 = ready"); hex(&l, r); hex(&l, now); end(&l);
 }
+/* Run 249: Voice Memos stays at 0 seconds and iOS says nothing.  Each step on the way to the microphone writes what it was given and what came back:
+ * numbers only.  Steps of Objective-C classes are wrapped; the start of the sound unit through Celestial's pointer. */
+static void *(*o_class)(const char *), *(*o_sel)(const char *), *(*o_method)(void *, void *), *(*o_set)(void *, void *);
+static unsigned long (*o_send)(void *, void *);
+typedef unsigned long (*step_fn)(void *, void *, unsigned long, unsigned long, unsigned long, unsigned long);
+static const struct { const char *cls, *sel; unsigned kind; } step[] = {       /* kind: 0 returns a number (0 = good), 1 yes or no with an NSError ** first, 2 with it third or fourth, 3 nothing */
+    { "FigCaptureClientSessionMonitor", "initWithPID:applicationAndLayoutStateHandler:interruptionHandler:", 3 },
+    { "FigCaptureClientSessionMonitor", "_handleApplicationStateChange:", 3 },
+    { "FigCaptureClientSessionMonitor", "_handleAudioInterruptionChange:", 3 },
+    { "BWGraph", "commitConfigurationWithID:error:", 2 },
+    { "BWGraph", "start:", 1 },
+    { "BWAudioSourceNode", "_setupAudioUnit", 0 },
+    { "BWAudioSourceNode", "start:", 1 },
+    { "BWAudioSourceNode", "_setCMSessionAudioModeAndSelectMic:", 0 },
+    { "BWAudioSourceNode", "_updatePullFormatDescription", 0 },
+    { "BWAudioSourceNode", "_setCMSessionPropertyWithKey:value:", 0 },
+};
+#define STEPS (sizeof(step) / sizeof(step[0]))
+static step_fn step_was[STEPS];
+static unsigned step_lines;
+static volatile unsigned step_look;     /* the next rounds of watch() look at every thread */
+static void step_say(const char *what, unsigned i, unsigned a, unsigned b)
+{
+    struct line l = { 0, { 0 } };
+    if (step_lines++ >= 400) return;
+    add(&l, what); hex(&l, i); if (i < STEPS) { add(&l, " "); add(&l, step[i].sel); } hex(&l, a); hex(&l, b); end(&l);
+}
+static unsigned long step_run(unsigned i, void *self, void *cmd, unsigned long a, unsigned long b, unsigned long c, unsigned long d)
+{
+    unsigned long r, code = 0, *err = 0;
+    if (!i || i == 4) step_look = 4;
+    step_say("J3 step", i, i < 3 ? (unsigned)a : 0, 0);
+    r = step_was[i](self, cmd, a, b, c, d);
+    if (step[i].kind == 1) err = (unsigned long *)a;
+    if (step[i].kind == 2) err = (unsigned long *)c;    /* the 64 bit number is in a and b */
+    if (err && !(r & 0xff) && *err) code = o_send((void *)*err, o_sel("code"));
+    step_say("J3 done", i, step[i].kind == 3 ? 0 : step[i].kind ? (unsigned)r & 0xff : (unsigned)r, (unsigned)code);
+    return r;
+}
+#define WRAP(i) static unsigned long step_##i(void *s, void *m, unsigned long a, unsigned long b, unsigned long c, unsigned long d) { return step_run(i, s, m, a, b, c, d); }
+WRAP(0) WRAP(1) WRAP(2) WRAP(3) WRAP(4) WRAP(5) WRAP(6) WRAP(7) WRAP(8) WRAP(9)
+#define UNIT_START     0x34a0b7b4u      /* Celestial's pointer to AudioOutputUnitStart, without slide */
+#define UNIT_START_WAS 0x22d85b4du
+static int (*unit_was)(void *);
+static int my_unit_start(void *u)
+{
+    int r;
+    step_say("J3 sound unit starts", 99, 0, 0);
+    r = unit_was(u);
+    step_say("J3 sound unit started", 99, (unsigned)r, 0);
+    return r;
+}
+static unsigned steps_ok;
+static void step_wrap(void)             /* again from watch(): a class may be there only after the start */
+{
+    static const step_fn mine[STEPS] = { step_0, step_1, step_2, step_3, step_4, step_5, step_6, step_7, step_8, step_9 };
+    void *(*imp)(void *);
+    unsigned i;
+    *(void **)&o_class = dlsym((void *)-2, "objc_getClass"); *(void **)&o_sel = dlsym((void *)-2, "sel_registerName"); *(void **)&o_method = dlsym((void *)-2, "class_getInstanceMethod");
+    *(void **)&o_set = dlsym((void *)-2, "method_setImplementation"); *(void **)&o_send = dlsym((void *)-2, "objc_msgSend");
+    *(void **)&imp = dlsym((void *)-2, "method_getImplementation");
+    if (o_class && o_sel && o_method && o_set && o_send && imp)
+        for (i = 0; i < STEPS; i++) {
+            void *c = steps_ok >> i & 1 ? 0 : o_class(step[i].cls), *m = c ? o_method(c, o_sel(step[i].sel)) : 0;
+            if (!m) continue;
+            *(void **)&step_was[i] = imp(m);    /* before the change: another thread may call it at once */
+            o_set(m, (void *)mine[i]);
+            steps_ok |= 1u << i;
+        }
+}
+static void steps(void)
+{
+    int (*put)(unsigned, unsigned, unsigned, unsigned) = (int (*)(unsigned, unsigned, unsigned, unsigned))dlsym((void *)-2, "vm_write");
+    unsigned i, n = p_images(), slide = 1, now = 0, got = 0, r = 1, at = (unsigned)(unsigned long)my_unit_start;
+    struct line l = { 0, { 0 } };
+    step_wrap();
+    for (i = 1; i < n; i++)
+        if (p_image(i) && has(p_image(i), "libSystem.B")) slide = p_head(i) - LIBSYSTEM;
+    if (put && !(slide & 0xfff) && !p_read(mach_task_self_, UNIT_START + slide, 4, (unsigned)(unsigned long)&now, &got) && got == 4 && now == UNIT_START_WAS + slide) {
+        *(void **)&unit_was = (void *)(unsigned long)now;
+        r = (unsigned)put(mach_task_self_, UNIT_START + slide, (unsigned)(unsigned long)&at, 4);
+    }
+    add(&l, "J3 steps watched, unit 0 = ready"); hex(&l, steps_ok); hex(&l, r); end(&l);
+}
 static void *watch(void *arg)
 {
-    unsigned t, i, self = p_self();
+    unsigned t, i, look, self = p_self();
     (void)arg;
     for (t = 0; t < 180; t++) {
         unsigned *list = 0, count = 0;
         usleep(t < 10 ? 1000000 : 5000000);
         images();
+        if (t < 3 && steps_ok != (1u << STEPS) - 1u) {
+            struct line l = { 0, { 0 } };
+            step_wrap();
+            add(&l, "J3 steps watched later"); hex(&l, steps_ok); end(&l);
+        }
         if (t == 14) {
             unsigned char (*there)(void) = (unsigned char (*)(void))dlsym((void *)-2, "FigVibratorIsVibratorAvailable"), (*synth)(void) = (unsigned char (*)(void))dlsym((void *)-2, "CMSessionMgrVibeSynthEngineHasHardwareSupport");
             struct line l = { 0, { 0 } };
@@ -294,8 +383,10 @@ static void *watch(void *arg)
         }
         if (p_threads(mach_task_self_, &list, &count))
             continue;
+        look = step_look;
+        if (look) step_look = look - 1;
         for (i = 0; i < count; i++) {
-            if (list[i] != self && (t == 2 || t == 9 || t == 25 || (!i && t % 12 == 0)) && !p_stop(list[i])) {
+            if (list[i] != self && (look || t == 2 || t == 9 || t == 25 || (!i && t % 12 == 0)) && !p_stop(list[i])) {
                 unsigned st[17], n = 17;
                 struct line l = { 0, { 0 } };
                 int kr = p_state(list[i], 1, st, &n);
@@ -336,6 +427,7 @@ __attribute__((constructor)) static void start(void)
     no_preload();
     vibrator();
     recorders();
+    steps();
     images();
     (void)make(&th, 0, watch, 0);
 }

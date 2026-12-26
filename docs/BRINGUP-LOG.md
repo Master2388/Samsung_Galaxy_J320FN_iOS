@@ -5858,8 +5858,16 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Proven:** the speaker works as before with the rearranged power code: the user heard no difference, and the log has six sounds without gaps or errors. The microphone was never switched on. Storage has no errors.
 - **Cause (read in iOS's code):** the button needs `AVCaptureDevice` to find a recorder. The sound service makes one list for cameras and microphone together (`FigCaptureSourceCreateAndStashSourceInfoDictionaries` in Celestial) and gives up when it gets no camera, before it reaches the microphone.
 
-## Run 248 (flashed 26 Dec, KERNEL and SYSTEM, started 22:21:03, result pending): iOS is told about the microphone
+## Run 248 (flashed 26 Dec, KERNEL and SYSTEM, started 22:21:03, button works, no recording yet): iOS is told about the microphone
 
 - Before iOS makes that list it asks its settings for one saved earlier (`CaptureSourceInfo`, version 37). `libj3media` answers this one question inside the sound service with the microphone's entry from Apple's own `AVCaptureSession.plist`. Nothing is saved on the phone. It has to go when there is a camera driver.
 - iOS also asks whether the system has a sound input at all. It should, because it already sets the microphone's level (`J3C set vold inpt`); the SpringBoard log now says so (`SOUND input there`, 1 = yes).
 - **Not proven yet:** that the button works, and everything open from Run 247.
+- **Seen on the phone:** the record button is red now, but the time stays at 0 seconds.
+- **Proven (log):** iOS took the list, says that it has a sound input, switched its microphone stream on and set its level. It never started our sound device while Voice Memos wanted to record, not even for the short sound at the beginning. No error in the log, no crash, storage without errors. A ringtone afterwards played.
+- **Not known:** which step waits or refuses.
+
+## Run 249 (built 26 Dec, all tests passed, not flashed yet): find the step that stops the recording
+
+- Diagnosis only, no repair expected. The sound service logs ten steps of iOS's recording code and the start of its sound unit, each with what it returned, and looks at all its threads while a recording starts.
+- Voice Memos loads `libj3wifid` as Maps does, which logs where its threads wait. Numbers only, no sound and no file names.

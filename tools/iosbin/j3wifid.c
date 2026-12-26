@@ -52,7 +52,7 @@ static int same(const char *a, const char *b);
 unsigned __udivsi3(unsigned n, unsigned d);
 unsigned __udivsi3(unsigned n, unsigned d) { return sp_div(n, d); }        /* the compiler calls this for every division */
 static unsigned skipped[4];
-static int is_app, is_accounts, is_geo, is_maps;        /* Safari or Notes; accountsd; geod */
+static int is_app, is_accounts, is_geo, is_maps, is_memo;        /* Safari or Notes; accountsd; geod */
 static void no_mc(id self, SEL cmd) { (void)self; (void)cmd; skipped[0]++; }
 static void no_mc_pub(id self, SEL cmd) { (void)self; (void)cmd; skipped[1]++; }
 static void no_ids(id self, SEL cmd, BOOL launch, id services, id commands, unsigned caps)
@@ -905,9 +905,9 @@ static void *watch(void *arg)
 {
     unsigned t, i, self = p_self();
     (void)arg;
-    for (t = 0; t < (is_geo ? 180u : 30u); t++) {
+    for (t = 0; t < (is_geo ? 180u : is_memo ? 60u : 30u); t++) {
         unsigned *list = 0, count = 0;
-        usleep(is_geo ? 1000000 : t ? 10000000 : 3000000);
+        usleep(is_geo ? 1000000 : t && !is_memo ? 10000000 : 3000000);
         hooks();
         if (is_app) {
             accounts_hook();
@@ -935,7 +935,7 @@ static void *watch(void *arg)
         for (i = 0; i < count; i++) {
             int info[10];
             unsigned ic = 10;
-            if (list[i] != self && !p_info(list[i], 3, info, &ic) && (!i || info[6] == 1 || info[4] > 10))
+            if (list[i] != self && !p_info(list[i], 3, info, &ic) && (!i || is_memo || info[6] == 1 || info[4] > 10))
                 look(list[i], i, (unsigned)info[4]);
             p_port(mach_task_self_, list[i]);
         }
@@ -960,6 +960,7 @@ __attribute__((constructor)) static void start(void)
         is_accounts = n && same(n, "accountsd");
         is_geo = n && same(n, "geod");
         is_maps = n && same(n, "Maps");     /* also is_app */
+        is_memo = n && same(n, "VoiceMemos");      /* Run 249, also is_app: looks at every thread, because this one waits */
         is_app = n && !is_accounts && !is_geo && !same(n, "wifid") && !same(n, "Preferences");
         if (is_accounts)
             out = open("/var/mobile/Library/Logs/j3accountsd.log", 0x0209, 0644);
