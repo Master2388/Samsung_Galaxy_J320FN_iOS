@@ -146,7 +146,7 @@ apps that use OpenGL on the graphics chip (Runs 178 to 186), Settings > About (R
   | Tick and address in Settings, Safari opens web pages | done (Run 205) |
   | Connection that lasts with much data | done (Run 206) |
   | Map tiles: Maps draws streets, the graphics driver lets shaders read the picture | **done (Run 215)**: world view, streets and names load; iOS had thrown tiles away because the server no longer puts a checksum behind their files of names |
-  | Satellite in Maps: the work of the iPhone's JPEG and scaler chips in software | **done (Run 215)**; 3D cities are grey: their photos arrive as HEIC, which iOS 9 cannot read (Run 254); Maps gets 168 MB of graphics memory since Run 216 |
+  | Satellite in Maps: the work of the iPhone's JPEG and scaler chips in software | **done (Run 215)**; 3D cities show their photos since Run 255 (HEIC, unpacked by our own decoder), but trees and edges still show wrong pieces; Maps gets 168 MB of graphics memory since Run 216 |
   | Graphics chip restarts itself after a hang (Run 208: opening a place in Maps froze the screen) | place pages are drawn without a failed job (Run 211); the restart itself was never needed |
   | Wi-Fi without lost packets | first run without losses (Run 208), a longer test is still to come |
   | Map tiles appear quickly | done (Run 216): nine files at once instead of three |

@@ -5940,7 +5940,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - Safari played a three-minute AAC track (served by the Mac) without gaps. Pause and play work from Control Center and from the Lock Screen (confirmed by the user). No sound errors in the log. The user found the quality a little poor; it was a synthetic melody, and the speaker path adds gain and a limiter, so the cause is open. Headphones will help to tell.
 - The storage check of the pull was clean, and no app crashed.
 
-## Run 255 (flashed 27 Dec, KERNEL and SYSTEM, started 00:43:37, result pending): photos on the 3D cities in Maps
+## Run 255 (flashed 27 Dec, KERNEL and SYSTEM, started 00:43:37): photos on the 3D cities in Maps
 
 - Checked in Apple's code: the table of each 3D tile names the format of its photos. VectorKit knows the numbers 0 to 8 (0 is JPEG); today's tiles say 13, which ends at "C3M3 Unknown material type." So the guess of Run 254 is confirmed by the code.
 - All 90 photos in 45 tiles of the phone's cache have the same settings: HEVC still picture, 512x512, 8 bits, 4:2:0, full range, one slice, a separate piece for each row of blocks.
@@ -5950,3 +5950,13 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - Proven on the Mac: all 90 photos are the same, byte for byte, as from Apple's own decoder. 2,880 damaged photos and 13,500 damaged tables: no read or write outside the memory. `tests/heicpic_test.c`; the photos themselves stay out of the repository.
 - Open: how long a photo takes on the phone, and whether Maps shows them. `j3app.log` counts tiles, photos, failures and time.
 - The measurements of Run 254 stay in for this run.
+
+### Result of Run 255: the photos are there, but part of the surfaces show the wrong piece
+
+- **Seen by the user:** photos appear on the 3D city within a couple of seconds, in the right colours. Roads, roofs, car parks and lawns look right. Trees, and narrow strips along edges, show sharp but wrong pieces of picture. Waiting does not change it. Maps stayed usable the whole time.
+- **Proven in the log:** 49 tiles with 98 photos were marked; 318 photos were unpacked (each is asked for several times) and none failed. A photo takes 0.43 s on average (0.17 to 0.50 s for the first twelve). No app crashed.
+- **Proven in the driver's log:** each tile is drawn as two groups of triangles, with two different textures. For one tile, the two groups add up exactly to the number of triangles in its header (2,388 + 2,384 = 4,772).
+- **Read in VectorKit:** a finished photo goes to a numbered place in its tile's list, so it does not matter which one is unpacked first. The number of a group's photo comes from the tile.
+- **Still open:** why some surfaces show the wrong piece. Ruled out so far: photos unpacked wrongly, photos stored in the order in which they finish, and only one photo being used. Texture numbers in our log are used again after a texture is deleted, so they cannot prove which photo a group had.
+- **Next:** draw one tile on the Mac with its two photos. If the same mistakes appear there, the tile's data is read wrongly; if not, the mistake is on the phone.
+- **Storage:** 39 blocks in the list of free blocks were wrong in this pull (19 used blocks not marked, 20 marked without an owner); no block belongs to two files. The pull before was clean. This is the same effect as described earlier: going into TWRP cuts iOS off while it writes. To be checked again in the next pull.
