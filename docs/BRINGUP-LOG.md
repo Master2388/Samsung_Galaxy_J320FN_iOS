@@ -5762,9 +5762,22 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 
 **Read in Apple's code, fits everything seen, not proven yet:** a program hands a built-in sound to the sound service once, at its first use. For SpringBoard that was before the service existed. When the service asks for it later, AudioToolbox ignores the question for built-in sounds. Notes starts after the service, so its key clicks work.
 
-## Run 243 (flashed 26 Dec, KERNEL and SYSTEM, started 20:39:59, result pending): lock click, charging sound, louder, Notes
+## Run 243 (flashed 26 Dec, KERNEL and SYSTEM, started 20:39:59; lock click and charging sound work): lock click, charging sound, louder, Notes
 
 - **Lock click and charging sound:** once the service is up, SpringBoard calls what iOS itself calls after the service has ended (`_SystemSoundServerDied`). After that every sound is handed over again. Only if the code there is the one read on the Mac.
 - **Louder:** up to +6 dB in our sound device, with a limit: what would go over full scale is turned down. The speaker's own step stays at Samsung's default.
 - **Notes:** the question for a Touch ID sensor is answered with "no" at once.
 - **Not proven yet:** all three.
+
+**Result (user):** lock click heard, charging sound heard. Ringtones louder and still clear; the bass is weak, probably because of the small speaker. Could be a little louder, but good enough now, so the level stays.
+
+**Proven by the logs (var244):**
+
+- The hand-over worked: the code in SpringBoard was the one read on the Mac (8 of 8 words). SpringBoard had asked for the charging sound twice before the service was up, and it still played afterwards. That was the case that failed in Run 242.
+- The sound device now plays real sound at the locks (peak 10948) and at the charger (peak 4345), not only silence.
+- The sound service stayed up for the whole run, more than 10 minutes, without an error.
+- **Notes:** the new answer about Touch ID was in place, with no exception since the last start (35393 in Run 242). The user did not say how long they typed, so a longer test is still open.
+
+**Still a guess:** that the bass is limited by the speaker itself.
+
+**Not done:** vibration for alerts, headphones, microphone, alarms, a whole song in Music.
