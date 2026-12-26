@@ -5908,7 +5908,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
   The driver keeps a quick copy of the current context together with the thread register (TPIDRURO). Bits 0 and 1 of that register are the number of the CPU (the kernel keeps them at every thread switch, Apple's code always removes them), but the driver compared all bits.
   When the thread moved to the other CPU, clearing the copy was skipped, and back on the first CPU the old copy was used. This is most likely also the open bug "closing a GL context can crash".
 
-## Run 253 (built 26 Dec, all tests passed, not flashed yet): list of outputs, closing a drawing
+## Run 253 (flashed 26 Dec, KERNEL and SYSTEM, started 23:45:54, result pending): list of outputs, closing a drawing
 
 - `com.apple.mediaremoted` is switched on (Apple's own program, unchanged, on Apple's list in the kernel). It never ran on this phone. launchd starts it again when it crashes. Expected: speaker button in Voice Memos; perhaps also play and pause in Control Center.
 - Graphics driver: the thread comparison ignores the CPU number (`core.c` in `mesa-lima-ios.patch`). New test `tests/glapi_fast_test.py` with two threads and two CPUs in random order: the old comparison gives wrong contexts, the new one none. The old source still compiles to exactly the old object file, so nothing else changed.
