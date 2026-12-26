@@ -223,6 +223,61 @@ static void vibrator(void)
         if (!put(mach_task_self_, io_slot[2 - i].at + slide, (unsigned)(unsigned long)&mine[2 - i], 4)) ok++;
     add(&l, "J3 vibrator, 6 = there"); hex(&l, ok); hex(&l, now[0]); hex(&l, now[1]); hex(&l, now[2]); end(&l);
 }
+/* Run 248: programs find the microphone in one list with the cameras (FigCaptureSourceCopySourceInfoDictionaries in Celestial).  iOS makes that list only
+ * after it has reached a camera, so here it stayed empty and Voice Memos could not record.  Before that it asks its settings for a list saved earlier:
+ * this one question is answered here, with the entry iOS itself makes for the microphone from its AVCaptureSession.plist.  Nothing is saved.
+ * When there is a camera driver this has to go. */
+#define PREFS      0x34a0b55cu          /* Celestial's pointer to CFPreferencesCopyValue, without slide */
+#define PREFS_WAS  0x20846b3du
+#define RATE       "<key>PreferredSampleRate</key><integer>44100</integer><key>BitRatePerChannelForPreferredSampleRate</key><integer>64000</integer>"
+#define FULL(n)    "<key>AVCaptureSessionPreset" n "</key><dict>" RATE "</dict>"
+#define SMALL(n)   "<key>AVCaptureSessionPreset" n "</key><dict>" RATE "<key>RequiredSampleRate</key><integer>22050</integer><key>RequiredBitRatePerChannel</key>" \
+                   "<integer>24000</integer><key>RequiredNumChannels</key><integer>1</integer></dict>"
+#define MIC_ID     "com.apple.avfoundation.avcapturedevice.built-in_audio:0"
+static const char mic_list[] = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><plist version=\"1.0\"><dict><key>Version</key><integer>37</integer>"
+    "<key>Sources</key><array><dict><key>MediaType</key><string>soun</string><key>Attributes</key><dict>"
+    "<key>NonLocalizedName</key><string>Microphone</string><key>SourceType</key><integer>2</integer><key>Origin</key><integer>0</integer>"
+    "<key>UniqueID</key><string>" MIC_ID "</string><key>ModelID</key><string>" MIC_ID "</string><key>AudioSettingsForPresetsMap</key><dict>"
+    FULL("High") FULL("Medium") SMALL("Low") SMALL("352x288") FULL("640x480") FULL("1280x720") FULL("1920x1080") FULL("Photo") FULL("Photo2592x1936")
+    FULL("iFrame960x540") FULL("iFrame1280x720") FULL("InputPriority") FULL("VoicemailGreeting")
+    "</dict></dict></dict></array></dict></plist>";
+static const void *(*prefs_was)(const void *, const void *, const void *, const void *), *mic_info, *mic_key;
+static const void *(*cf_keep)(const void *);
+static unsigned char (*cf_same)(const void *, const void *);
+static const void *my_prefs(const void *key, const void *app, const void *user, const void *host)
+{
+    static unsigned lines;
+    if (key && cf_same(key, mic_key)) {
+        struct line l = { 0, { 0 } };
+        if (lines++ < 20) { add(&l, "J3 recorder list given"); end(&l); }
+        return cf_keep(mic_info);
+    }
+    return prefs_was(key, app, user, host);
+}
+static int mic_make(void)
+{
+    void *d = (void *)-2;
+    const void *(*str)(const void *, const char *, unsigned), *(*data)(const void *, const void *, long), *(*list)(const void *, const void *, unsigned long, void *, void *), *raw;
+    *(void **)&str = dlsym(d, "CFStringCreateWithCString"); *(void **)&data = dlsym(d, "CFDataCreate"); *(void **)&list = dlsym(d, "CFPropertyListCreateWithData");
+    *(void **)&cf_keep = dlsym(d, "CFRetain"); *(void **)&cf_same = dlsym(d, "CFEqual");
+    if (!str || !data || !list || !cf_keep || !cf_same || !(raw = data(0, mic_list, sizeof(mic_list) - 1))) return 1;
+    mic_info = list(0, raw, 0, 0, 0);
+    mic_key = str(0, "CaptureSourceInfo", 0x600);
+    return !mic_info || !mic_key;
+}
+static void recorders(void)
+{
+    int (*put)(unsigned, unsigned, unsigned, unsigned) = (int (*)(unsigned, unsigned, unsigned, unsigned))dlsym((void *)-2, "vm_write");
+    unsigned i, n = p_images(), slide = 1, now = 0, got = 0, mine = (unsigned)(unsigned long)my_prefs, r = 1;
+    struct line l = { 0, { 0 } };
+    for (i = 1; i < n; i++)
+        if (p_image(i) && has(p_image(i), "libSystem.B")) slide = p_head(i) - LIBSYSTEM;
+    if (put && !(slide & 0xfff) && !p_read(mach_task_self_, PREFS + slide, 4, (unsigned)(unsigned long)&now, &got) && got == 4 && now == PREFS_WAS + slide && !mic_make()) {
+        *(void **)&prefs_was = (void *)(unsigned long)now;
+        r = (unsigned)put(mach_task_self_, PREFS + slide, (unsigned)(unsigned long)&mine, 4);
+    }
+    add(&l, "J3 recorder list, 0 = ready"); hex(&l, r); hex(&l, now); end(&l);
+}
 static void *watch(void *arg)
 {
     unsigned t, i, self = p_self();
@@ -280,6 +335,7 @@ __attribute__((constructor)) static void start(void)
     p_atexit(on_exit);
     no_preload();
     vibrator();
+    recorders();
     images();
     (void)make(&th, 0, watch, 0);
 }

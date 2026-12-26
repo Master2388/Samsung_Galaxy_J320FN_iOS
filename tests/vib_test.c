@@ -41,6 +41,8 @@ static const void *make(int again, int pairs, const int *ms)   /* on, off, on, .
     CFRelease(a); CFRelease(how);
     return d;
 }
+static unsigned prefs_asked;
+static const void *f_prefs(const void *k, const void *a, const void *u, const void *h) { (void)k; (void)a; (void)u; (void)h; prefs_asked++; return 0; }
 int main(void)
 {
     int ms[80], i, zero = 0;
@@ -57,6 +59,21 @@ int main(void)
     d = make(0, 80, ms); assert(!my_set(77, d) && got_op == 3 && got_n == 65 && !got[0] && got[64] == 163);     /* no more than fits */
     d = make(0, 0, ms); assert(!my_set(77, d) && got_op == 4);
     assert(!my_set(77, 0) && got_op == 4 && my_set(78, d) == 9 && opens == 1 && passed == 2);
+    {   /* the list with the microphone, as iOS reads it (Run 248) */
+        CFDictionaryRef info, s, a, m; CFArrayRef list; int v = 0;
+        prefs_was = f_prefs;
+        assert(!mic_make());
+        info = my_prefs(CFSTR("CaptureSourceInfo"), CFSTR("com.apple.celestial"), 0, 0);
+        assert(info && CFNumberGetValue(CFDictionaryGetValue(info, CFSTR("Version")), kCFNumberIntType, &v) && v == 37 && !CFDictionaryGetValue(info, CFSTR("DependentUserDefaults")));
+        list = CFDictionaryGetValue(info, CFSTR("Sources")); assert(CFArrayGetCount(list) == 1);
+        s = CFArrayGetValueAtIndex(list, 0); assert(CFEqual(CFDictionaryGetValue(s, CFSTR("MediaType")), CFSTR("soun")));
+        a = CFDictionaryGetValue(s, CFSTR("Attributes")); assert(CFDictionaryGetCount(a) == 6);
+        assert(CFNumberGetValue(CFDictionaryGetValue(a, CFSTR("SourceType")), kCFNumberIntType, &v) && v == 2);
+        m = CFDictionaryGetValue(a, CFSTR("AudioSettingsForPresetsMap")); assert(CFDictionaryGetCount(m) == 13);
+        assert(CFDictionaryGetCount(CFDictionaryGetValue(m, CFSTR("AVCaptureSessionPresetLow"))) == 5 && CFDictionaryGetCount(CFDictionaryGetValue(m, CFSTR("AVCaptureSessionPresetHigh"))) == 2);
+        for (i = 0; i < 50; i++) CFRelease(my_prefs(CFSTR("CaptureSourceInfo"), 0, 0, 0));   /* ours stays */
+        assert(CFGetRetainCount(info) >= 2 && !my_prefs(CFSTR("VideoCaptureSourceInfo"), 0, 0, 0) && !my_prefs(0, 0, 0, 0) && prefs_asked == 2);
+    }
     puts("vib ok");
     return 0;
 }

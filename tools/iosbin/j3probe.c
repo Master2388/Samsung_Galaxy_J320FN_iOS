@@ -887,6 +887,9 @@ static void av_tell(void *what)
             sel_registerName("postNotificationName:object:"), *name, c);
     if (av_ready && orig_ringer)
         rep_ringer(m0((id)objc_getClass("SBMediaController"), "sharedInstance"), sel_registerName("setRingerMuted:"), 0);
+    name = (id *)dlsym((void *)-2, "AVSystemController_SystemHasAudioInputDeviceExcludingBluetoothAttribute");
+    if (av_ready && name && *name && c)         /* Run 248: 1 = iOS has a microphone */
+        wkv("SOUND", "input there", (unsigned long)m0(((id (*)(id, SEL, id))objc_msgSend)(c, sel_registerName("attributeForKey:"), *name), "boolValue") & 0xffu);
     wtime("SOUND SpringBoard told");
 }
 extern int usleep(unsigned int us);

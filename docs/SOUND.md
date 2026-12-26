@@ -31,7 +31,7 @@ Order for the speaker in Samsung's driver: supplies (VB, reference, common volta
 4. **`mediaserverd` on**: with a way to switch it off again if it crashes in a loop.
 5. Volume buttons, alarm and timer sounds, the Music app.
 6. Microphone first, then headphones (with detection; waits until wired headphones are at hand for the test), then the earpiece.
-   - Microphone: works with Samsung's driver in TWRP (main input, 26 December; the second input heard nothing). Built for iOS with Run 247, not tested yet. It is on only while a program records.
+   - Microphone: works with Samsung's driver in TWRP (main input, 26 December; the second input heard nothing). In iOS since Run 247, but Voice Memos could not record: iOS did not list the microphone. Run 248 adds it, not tested yet. It is on only while a program records.
    - Headphones: Samsung's driver in TWRP watches the socket (`h2w`, power chip input 312) and its code gives the order for the amplifier. The registers while it plays are still to be read (`sndtest play side=1`, `side=2`).
 
 ## Open questions
