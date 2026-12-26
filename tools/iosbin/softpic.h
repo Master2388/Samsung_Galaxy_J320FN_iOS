@@ -31,6 +31,10 @@ static void *(*sp_sbase)(sp_ref, unsigned long);
 static void *(*sp_malloc)(unsigned long), (*sp_mfree)(void *);
 static const void *sp_kcb, *sp_vcb;
 static sp_ref *sp_surfkey;
+static sp_ref (*sp_screate)(sp_ref), (*sp_array)(sp_ref, const void **, long, const void *);
+static void *(*sp_swhole)(sp_ref);
+static int (*sp_pbwrap)(sp_ref, sp_ref, sp_ref, sp_ref *);
+static const void *sp_acb;
 
 static int sp_start(void *(*sym)(void *, const char *), void *h)
 {
@@ -47,7 +51,8 @@ static int sp_start(void *(*sym)(void *, const char *), void *h)
         { &sp_sh, "IOSurfaceGetHeightOfPlane" }, { &sp_sbpr, "IOSurfaceGetBytesPerRowOfPlane" }, { &sp_sbpe, "IOSurfaceGetBytesPerElement" },
         { &sp_sbase, "IOSurfaceGetBaseAddressOfPlane" }, { &sp_malloc, "malloc" }, { &sp_mfree, "free" },
         { &sp_kcb, "kCFTypeDictionaryKeyCallBacks" }, { &sp_vcb, "kCFTypeDictionaryValueCallBacks" },
-        { &sp_surfkey, "kCVPixelBufferIOSurfacePropertiesKey" },
+        { &sp_surfkey, "kCVPixelBufferIOSurfacePropertiesKey" }, { &sp_screate, "IOSurfaceCreate" }, { &sp_array, "CFArrayCreate" },
+        { &sp_swhole, "IOSurfaceGetBaseAddress" }, { &sp_pbwrap, "CVPixelBufferCreateWithIOSurface" }, { &sp_acb, "kCFTypeArrayCallBacks" },
     };
     unsigned i;
     for (i = 0; i < sizeof(g) / sizeof(g[0]); i++)
@@ -102,6 +107,73 @@ static void sp_to_565(const unsigned char *p, unsigned long pb, unsigned w, unsi
         }
 }
 
+/* An empty '420f' picture whose memory begins with the brightness, the colour directly behind it.  VectorKit takes the start of the whole surface
+ * for full-size photos (TextureMapLoadJob::processImages), and CVPixelBufferCreate puts a header of 16 bytes there: every photo of Run 255 was
+ * read 16 pixels too far left.  Made like VectorKit's own (createIOSurface).  0, or what failed; *out belongs to the caller. */
+static void sp_put(sp_ref d, const char *key, unsigned v)
+{
+    sp_ref k = d ? sp_str(0, key, 0x600) : 0, n = d ? sp_num(0, 3, &v) : 0;
+    if (k && n) sp_set(d, k, n);
+    if (k) sp_free(k);
+    if (n) sp_free(n);
+}
+static int sp_whole(sp_ref s, unsigned w, unsigned h)
+{
+    unsigned char *b = sp_swhole(s);
+    return b && sp_splanes(s) == 2 && sp_sbase(s, 0) == b && sp_sbase(s, 1) == b + (unsigned long)w * h && sp_sbpr(s, 0) == w && sp_sbpr(s, 1) == w;
+}
+static unsigned sp_old, sp_why;          /* pictures made the old way after all, and what failed last */
+static int sp_make420(unsigned w, unsigned h, sp_ref *out)
+{
+    sp_ref d = sp_dict(0, 0, sp_kcb, sp_vcb), pl[2], a = 0, k = sp_str(0, "IOSurfacePlaneInfo", 0x600), s = 0;
+    unsigned i;
+    int e = 1;
+    *out = 0;
+    for (i = 0; i < 2; i++) {
+        pl[i] = sp_dict(0, 0, sp_kcb, sp_vcb);
+        sp_put(pl[i], "IOSurfacePlaneWidth", w >> i);
+        sp_put(pl[i], "IOSurfacePlaneHeight", h >> i);
+        sp_put(pl[i], "IOSurfacePlaneBytesPerElement", i + 1u);
+    }
+    if (!w || !h || ((w | h) & 1u) || !d || !k || !pl[0] || !pl[1] || !(a = sp_array(0, pl, 2, sp_acb)))
+        goto end;
+    sp_put(d, "IOSurfaceWidth", w);
+    sp_put(d, "IOSurfaceHeight", h);
+    sp_put(d, "IOSurfaceBytesPerRow", w);
+    sp_put(d, "IOSurfacePixelFormat", SP_420F);
+    sp_set(d, k, a);
+    e = 2;
+    if (!(s = sp_screate(d)))
+        goto end;
+    e = 3;
+    if (sp_slock(s, 0, 0))
+        goto end;
+    e = sp_whole(s, w, h) ? 0 : 4;
+    sp_sunlock(s, 0, 0);
+    if (!e && (sp_pbwrap(0, s, 0, out) || !*out))
+        e = 5;
+end:
+    if (s) sp_free(s);
+    if (a) sp_free(a);
+    if (k) sp_free(k);
+    for (i = 0; i < 2; i++) if (pl[i]) sp_free(pl[i]);
+    if (d) sp_free(d);
+    if (e) {
+        sp_ref attr = sp_dict(0, 0, sp_kcb, sp_vcb), none = sp_dict(0, 0, sp_kcb, sp_vcb);
+        *out = 0;
+        sp_why = (unsigned)e;
+        (void)__sync_add_and_fetch(&sp_old, 1);
+        if (attr && none) {
+            sp_set(attr, *sp_surfkey, none);
+            if (!sp_pbmake(0, w, h, SP_420F, attr, out) && *out)
+                e = 0;
+        }
+        if (attr) sp_free(attr);
+        if (none) sp_free(none);
+    }
+    return e;
+}
+
 /* A JPEG as a picture the graphics chip can use; 0, or what failed.  *out belongs to the caller. */
 static int sp_decode(sp_ref data, unsigned fmt, sp_ref *out)
 {
@@ -127,7 +199,7 @@ static int sp_decode(sp_ref data, unsigned fmt, sp_ref *out)
     if (!(attr = sp_dict(0, 0, sp_kcb, sp_vcb)) || !(none = sp_dict(0, 0, sp_kcb, sp_vcb)))
         goto end;
     sp_set(attr, *sp_surfkey, none);
-    if (sp_pbmake(0, w, h, fmt, attr, &pb) || !pb)
+    if (fmt == SP_420F ? sp_make420(w, h, &pb) : sp_pbmake(0, w, h, fmt, attr, &pb) || !pb)
         goto end;
     err = 5;
     if (sp_pblock(pb, 0))

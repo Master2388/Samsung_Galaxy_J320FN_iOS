@@ -259,7 +259,7 @@ static unsigned fig_fmt(sp_ref options)
 static unsigned tiles_3d, photos_3d, heics, heics_bad;
 static int heic_decode(const unsigned char *f, unsigned n, unsigned fmt, sp_ref *out)
 {
-    sp_ref attr = 0, none = 0, pb = 0;
+    sp_ref pb = 0;
     const unsigned char *pic;
     unsigned char *mem = 0, *bits = 0;
     unsigned len, x, y;
@@ -279,11 +279,12 @@ static int heic_decode(const unsigned char *f, unsigned n, unsigned fmt, sp_ref 
         goto end;
     if ((e = hp_decode(d, pic, len, mem, bits)))
         goto end;
-    e = 92;
-    if (!(attr = sp_dict(0, 0, sp_kcb, sp_vcb)) || !(none = sp_dict(0, 0, sp_kcb, sp_vcb)))
+    if ((e = sp_make420((unsigned)d->w, (unsigned)d->h, &pb))) {
+        e += 92;
         goto end;
-    sp_set(attr, *sp_surfkey, none);
-    if (sp_pbmake(0, (unsigned long)d->w, (unsigned long)d->h, fmt, attr, &pb) || !pb || sp_pblock(pb, 0))
+    }
+    e = 92;
+    if (sp_pblock(pb, 0))
         goto end;
     {
         unsigned char *q = sp_pbase(pb, 0), *c = sp_pbase(pb, 1);
@@ -305,8 +306,6 @@ static int heic_decode(const unsigned char *f, unsigned n, unsigned fmt, sp_ref 
     e = 0;
 end:
     if (pb) sp_free(pb);
-    if (none) sp_free(none);
-    if (attr) sp_free(attr);
     if (bits) sp_mfree(bits);
     if (mem) sp_mfree(mem);
     sp_mfree(d);
@@ -1036,7 +1035,7 @@ static void *watch(void *arg)
             put("tiles read, refused, big"); hex(tiles_read); hex(tiles_bad); hex(big_tiles); put("\n");
             put("reading, unpacking, scaling us"); hex(work_us[0]); hex(work_us[1]); hex(work_us[2]); put(" most on the way"); hex(most_on_way); put("\n");
             if (soft) {
-                put("3D tiles, photos, made, failed, us"); hex(tiles_3d); hex(photos_3d); hex(heics); hex(heics_bad); hex(work_us[3]); put("\n");
+                put("3D tiles, photos, made, failed, us, old way, why"); hex(tiles_3d); hex(photos_3d); hex(heics); hex(heics_bad); hex(work_us[3]); hex(sp_old); hex(sp_why); put("\n");
                 put("pictures made, failed, scaled, not"); hex(pics); hex(pics_bad); hex(scaled); hex(scaled_bad); put("\n");
             }
         }

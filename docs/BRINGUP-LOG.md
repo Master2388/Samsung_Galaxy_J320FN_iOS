@@ -5960,3 +5960,12 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Still open:** why some surfaces show the wrong piece. Ruled out so far: photos unpacked wrongly, photos stored in the order in which they finish, and only one photo being used. Texture numbers in our log are used again after a texture is deleted, so they cannot prove which photo a group had.
 - **Next:** draw one tile on the Mac with its two photos. If the same mistakes appear there, the tile's data is read wrongly; if not, the mistake is on the phone.
 - **Storage:** 39 blocks in the list of free blocks were wrong in this pull (19 used blocks not marked, 20 marked without an owner); no block belongs to two files. The pull before was clean. This is the same effect as described earlier: going into TWRP cuts iOS off while it writes. To be checked again in the next pull.
+
+## Run 256 (built 27 Dec, not flashed yet): photos of 3D cities 16 pixels off
+
+- **Cause found:** every full-size photo was read 16 pixels too far to the left. Tiles from the phone's cache were drawn on the Mac with the shapes and photos in them: without a mistake they look perfect, and with the photos shifted by exactly 16 of 512 pixels they show the same strips and wrong pieces, in the same places, as the user's picture of the phone. Large surfaces hide such a shift; trees and narrow strips are made of tiny pieces of the photo and get their neighbour's picture.
+- **Why:** `TextureMapLoadJob::processImages` in VectorKit takes `IOSurfaceGetBaseAddress` for the brightness and that address + width x height for the colour. A picture from `CVPixelBufferCreate` has a header of 16 bytes there. VectorKit's own surfaces (used for the small previews) have none.
+- **Fix:** `sp_make420` in `tools/iosbin/softpic.h` makes the picture like VectorKit's own `createIOSurface`, checks that brightness and colour are where VectorKit reads them, and only then wraps it as a pixel buffer. If iOS refuses, the old way is used and counted in `j3app.log` ("old way, why").
+- The tile's revision number (7, where the open-source reader knows only 3) is not the cause: read as revision 3, all 76 tiles of the cache come out right.
+- This corrects Run 255's guesses: the choice between the two photos was right.
+- Proven on the Mac: `tests/softpic_test.c` reads a picture the way VectorKit does and finds every byte in place. Not proven yet: that iOS makes the surface with the same layout, and how it looks on the phone.

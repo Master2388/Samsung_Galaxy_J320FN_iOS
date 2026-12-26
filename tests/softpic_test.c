@@ -53,6 +53,24 @@ int main(void)
     int e1 = sp_decode(d, SP_420F, &a), e2 = sp_decode(d, SP_L565, &b);
     if (e2 == 4) e2 = 0;                /* macOS has no such CVPixelBuffer; iOS 9 does */
     if (e1 || e2) { printf("decode %d %d\n", e1, e2); return 1; }
+    {   /* as VectorKit reads a full-size photo: brightness from the start of the surface, colour directly behind it */
+        sp_ref p = 0;
+        unsigned x, y, bad = 0;
+        assert(!sp_make420(512, 512, &p) && p && !sp_old && !sp_pblock(p, 0));
+        for (y = 0; y < 512; y++) for (x = 0; x < 512; x++) ((unsigned char *)sp_pbase(p, 0))[y * sp_pbpr(p, 0) + x] = (unsigned char)(x * 7 + y * 13);
+        for (y = 0; y < 256; y++) for (x = 0; x < 512; x++) ((unsigned char *)sp_pbase(p, 1))[y * sp_pbpr(p, 1) + x] = (unsigned char)(x * 11 + y * 3);
+        sp_pbunlock(p, 0);
+        IOSurfaceRef s = CVPixelBufferGetIOSurface((CVPixelBufferRef)p);
+        assert(s && !IOSurfaceLock(s, 1, 0) && IOSurfaceGetWidth(s) == 512 && IOSurfaceGetHeight(s) == 512);
+        const unsigned char *m = IOSurfaceGetBaseAddress(s);
+        for (y = 0; y < 512; y++) for (x = 0; x < 512; x++) bad += m[y * 512 + x] != (unsigned char)(x * 7 + y * 13);
+        for (y = 0; y < 256; y++) for (x = 0; x < 512; x++) bad += m[512 * 512 + y * 512 + x] != (unsigned char)(x * 11 + y * 3);
+        IOSurfaceUnlock(s, 1, 0);
+        assert(!bad);
+        CFRelease(p);
+        assert(!sp_make420(255, 100, &p) && p && sp_old == 1);     /* odd sizes: the old way */
+        CFRelease(p);
+    }
     sp_ref no; assert(sp_decode(d, SP_BGRA, &no) == 9 && !no);
     CFDataRef junk = CFDataCreate(0, (const UInt8 *)"not a picture", 13);
     sp_ref n = (sp_ref)1; assert(sp_decode(junk, SP_420F, &n) == 1 && !n); assert(sp_decode(0, SP_420F, &n) == 1 && !n);
