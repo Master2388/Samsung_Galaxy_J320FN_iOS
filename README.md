@@ -58,7 +58,7 @@ As of Run 231 (25 December 2026). Every run is described in
 | Wi-Fi (2.4 GHz): on and off, list of networks (Run 196), connecting to a WPA2 network with a password, "incorrect password" (Run 202), internet in apps (Run 204), tick and IP address in Settings, web pages (Run 205), a connection that lasts (Run 206) | Networks without a password or with WPA3 only |
 | Saved Wi-Fi passwords in iOS's keychain (Run 200) | |
 | Settings > General > About: model, serial number, Wi-Fi address (Run 198) | |
-| Ringtones in Settings and key clicks through the speaker, clear (Run 237), volume buttons with their display (Run 238), louder (Runs 239, 242 and 243), volume slider in Control Center (Run 240), lock click and charging sound (Run 243), vibration for ringtones and alerts (Run 244), volume display says "Ringer" (Run 245) | Headphones, microphone; charger noticed late and its sound with small gaps while locked (fix built) |
+| Ringtones in Settings and key clicks through the speaker, clear (Run 237), volume buttons with their display (Run 238), louder (Runs 239, 242 and 243), volume slider in Control Center (Run 240), lock click and charging sound (Run 243), vibration for ringtones and alerts (Run 244), volume display says "Ringer" (Run 245), alarm, charger noticed at once while locked (Run 246) | Headphones, microphone; a whole song in Music is untested |
 | | Bluetooth, GPS, mobile network, sensors |
 
 ## Build and install iOS

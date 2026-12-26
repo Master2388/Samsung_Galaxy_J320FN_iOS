@@ -5820,10 +5820,20 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 
 **Not known:** what holds iOS up at that moment (guess: waking the screen); whether the black screen with only the time came back, how loud ringtones are compared with before, and whether a whole song plays (none of this was reported).
 
-## Run 246 (flashed 26 Dec, KERNEL and SYSTEM, started 21:40:34, result pending): charger while locked
+## Run 246 (flashed 26 Dec, KERNEL and SYSTEM, started 21:40:34; everything works): charger while locked
 
 - **Charger:** the battery code looked only every 5 s with the screen off. Now every second, as with the screen on.
 - **Reserve:** 6144 samples of silence before the first sound instead of 2048, only while the screen is off or came on less than 3 s ago. That sound comes 0.09 s later; key clicks stay as they are.
 - **Recorded:** gaps and the longest time between two pieces of sound, at each stop.
 - **Tests on the Mac:** one late moment of 0.09 s makes a gap with the small reserve; one of 0.13 s makes none with the big one.
 - **Not proven yet:** that the big reserve is enough on the phone.
+
+**Result (user):** all tests successful: charger noticed at once and clean sound while locked, key clicks, the alarm (wakes the screen, rings, buzzes). The black screen with only the time did not come back.
+
+**Proven by the logs (var247):**
+
+- No gap and no lost piece in any of the 9 stretches of sound.
+- In two charging sounds iOS was 183 ms late. The old reserve of about 90 ms would have run empty; the new one of about 185 ms was just enough.
+- `/var` has no errors in the list of free blocks.
+
+**Not known:** if iOS is ever later than about 185 ms, a gap comes back. Nothing in the logs shows that Music was opened, so a whole song is still untested. The black screen seen in Run 244 is unexplained.
