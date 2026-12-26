@@ -57,5 +57,5 @@ af1b6c89c418ff78014991ac4cf3e02a132e78c1
 a3e70211eb882d44e8dedd2925f8738377eb10dd
 # /usr/sbin/mediaserverd (Run232: Apple's, loads libj3media.dylib)
 b28956e779ba8c3a085193b8fe219874cdf3b4fe
-# /Library/Audio/Plug-Ins/HAL/J3Codec.pdev/J3Codec (Run246: our sound device, records gaps)
-5c786ed0ef3e6b6fe8f7d8b49c4b1cb57d72612a
+# /Library/Audio/Plug-Ins/HAL/J3Codec.pdev/J3Codec (Run247: our sound device, gives iOS the microphone)
+41de92956f0db3b3a63c1b98829630d387e74b29

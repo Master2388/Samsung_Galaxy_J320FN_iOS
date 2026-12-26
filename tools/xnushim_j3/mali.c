@@ -719,6 +719,7 @@ extern int j3_torch_set(uint32_t want);
 extern void j3_bright_set(uint32_t level);
 extern void j3_power_read(uint64_t *out);
 extern int j3_motor_call(const uint32_t *w, uint32_t words);
+extern int j3_mic_call(int16_t *pcm, uint32_t n, uint64_t *out);
 extern int j3_sound_call(uint32_t op, const int16_t *pcm, uint32_t bytes, uint64_t *out);
 static void *torch_uc, *sound_uc, *motor_uc;
 
@@ -1049,6 +1050,13 @@ uint32_t exy_mali_external_method(void *self, uint32_t sel, struct ext_args *a, 
             motor_uc = self;
             a->scalar_out_cnt = 0;
             return j3_motor_call((const uint32_t *)a->struct_in, n / 4u) ? KR_IO : KR_OK;
+        }
+        if (op == 5u) {                 /* microphone: samples out */
+            if (!a->struct_out || a->struct_out_cnt < 4u || a->struct_out_cnt > 2048u || a->struct_out_cnt & 3u)
+                return KR_BAD_ARG;
+            sound_uc = self;
+            a->scalar_out_cnt = 4;
+            return j3_mic_call(a->struct_out, a->struct_out_cnt / 2u, a->scalar_out) ? KR_IO : KR_OK;
         }
         if (op > 2u || (op == 2u && (!a->struct_in || !a->struct_in_cnt || a->struct_in_cnt > 2048u || a->struct_in_cnt & 3u)))
             return KR_BAD_ARG;

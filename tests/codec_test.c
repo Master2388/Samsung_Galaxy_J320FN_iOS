@@ -61,6 +61,16 @@ int main(void)
         s.what = CC('m','u','t','e'); assert(!cc_set(40, &s, 4, &one) && !get(40, s.what, CC_OUT, &v, 4, &n) && v == 1 && !get(40, s.what, CC_IN, &v, 4, &n) && v == 0);
     }
     assert(!get(40, CC('j','a','c','k'), CC_OUT, &v, 4, &n) && v == 0 && get(40, CC('j','a','c','k'), CC_IN, &v, 4, &n) == CC_UNKNOWN);   /* no headphones */
+    {   /* microphone: offset gone, tone stays, both sides the same, no overflow */
+        int16_t in[1024]; uint32_t o[1024], k, n; int32_t mean = 0; int lo = 0, hi = 0;
+        for (n = 0; n < 20; n++) {
+            for (k = 0; k < 1024; k++) in[k] = (int16_t)(500 + (k & 32 ? 1000 : -1000));
+            cc_mic(o, in, 1024, &mean);
+        }
+        for (k = 0; k < 1024; k++) { int v = (int16_t)o[k]; assert((o[k] >> 16) == (o[k] & 0xffff)); if (v < lo) lo = v; if (v > hi) hi = v; }
+        assert(abs(hi - 1000) < 20 && abs(lo + 1000) < 20);
+        for (n = 0; n < 40; n++) { for (k = 0; k < 1024; k++) in[k] = n & 8 ? 32767 : -32768; cc_mic(o, in, 1024, &mean); assert((int16_t)o[0] == (n & 8 ? 32767 : -32768) || n % 8 || !n); }
+    }
     assert(text_asked & 4 && cc_div(1000000007ull * 12345, 12345) == 1000000007ull && cc_div(7, 8) == 0);
     {
         const uint32_t some[3] = { 0, 0x0005fffdu, 0x80000001u };

@@ -126,6 +126,18 @@ static uint32_t cc_settable(uint32_t what)      /* the names that Apple's dummy 
     }
     return 0;
 }
+/* From the microphone to iOS's stream: its constant offset taken away (mean: 14 bits after the point), the same on both sides. */
+static void cc_mic(uint32_t *to, const int16_t *s, uint32_t n, int32_t *mean)
+{
+    uint32_t i;
+    for (i = 0; i < n; i++) {
+        int32_t v;
+        *mean += (s[i] * 16384 - *mean) >> 11;
+        v = s[i] - (*mean >> 14);
+        v = v > 32767 ? 32767 : v < -32768 ? -32768 : v;
+        to[i] = ((uint32_t)v & 0xffffu) | (uint32_t)v << 16;
+    }
+}
 /* Remembers what iOS sets, for its next question: running, volume in dB (a float) and mute. */
 static uint32_t cc_set(uint32_t id, const struct cc_addr *a, uint32_t n, const void *v)
 {

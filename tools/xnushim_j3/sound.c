@@ -28,9 +28,12 @@ extern int j3_pmic_write(uint32_t off, uint32_t v);
 #define DMA_EB   (1u << 5)              /* AHB + 0 */
 #define CH       24u                    /* the first of the channels with all registers; 24 left, 25 right */
 #define UID_DA0  29u
+#define UID_AD0  31u                    /* microphone, left converter */
+#define USE_SPEAKER 1u
+#define USE_MIC     2u
 
 static uintptr_t aon, ahb, dma, dig, vbc;
-static uint32_t dma_was;
+static uint32_t dma_was, users;
 static volatile uint32_t playing;
 
 static uint32_t rd(uintptr_t a) { return *(volatile uint32_t *)a; }
@@ -73,56 +76,22 @@ static int main_on(void)
     return 0;
 }
 
-static void data_on(void)
+static void chan_off(uint32_t i, uint32_t uid)
 {
-    uint32_t i;
-    dma_was = rd(ahb) & DMA_EB;
-    wr(ahb + REG_SET, DMA_EB);
-    for (i = 0; i < 2u; i++) {
-        uintptr_t c = chan(i);
+    uintptr_t c = chan(i);
+    uint32_t k;
+    wr(dma + 0x2000u + 4u * (uid - 1u), 0);
+    if (rd(c + 0x08u) & 1u) {
+        wr(c, 1u);
+        for (k = 0; k < 20u && !(rd(c) & 1u << 16); k++)
+            iosleep(1);
+        wr(c + 0x08u, 0);
         wr(c, 0);
-        wr(c + 0x04u, 0);
-        wr(c + 0x08u, 1u << 12);                /* priority, no list */
-        wr(c + 0x0cu, 0);                       /* no interrupts */
-        wr(c + 0x10u, BUF_PA);
-        wr(c + 0x14u, VBC_PA + 4u * i);
-        wr(c + 0x18u, 1u << 30 | 1u << 28 | 1u << 21 | 1u << 20 | 320u);     /* 16 bit; the target stays; 160 samples a request */
-        wr(c + 0x1cu, SND_SAMPLES * 2u);
-        wr(c + 0x20u, SND_SAMPLES * 2u);
-        wr(c + 0x24u, 2u);
-        wr(c + 0x28u, 0);
-        wr(c + 0x2cu, 0);
-        wr(c + 0x30u, 0);
-        wr(c + 0x34u, 0);
-        wr(c + 0x38u, 0);
-        wr(c + 0x3cu, 0);
-        wr(dma + 0x2000u + 4u * (UID_DA0 + i - 1u), CH + i + 1u);
-        wr(c + 0x08u, 1u << 12 | 1u);
     }
-    upd(vbc + 0x18u, 3u << 13 | 1u << 15, 3u << 13 | 1u << 15);
 }
 
-static void data_off(void)
-{
-    uint32_t i, k;
-    upd(vbc + 0x18u, 3u << 13 | 1u << 15, 0);
-    for (i = 0; i < 2u; i++) {
-        uintptr_t c = chan(i);
-        wr(dma + 0x2000u + 4u * (UID_DA0 + i - 1u), 0);
-        if (rd(c + 0x08u) & 1u) {
-            wr(c, 1u);
-            for (k = 0; k < 20u && !(rd(c) & 1u << 16); k++)
-                iosleep(1);
-            wr(c + 0x08u, 0);
-            wr(c, 0);
-        }
-    }
-    if (!dma_was)
-        wr(ahb + REG_CLR, DMA_EB);
-}
-
-/* 0 = on, amplifier too; else the part that failed: 1 no registers, 2 supplies, 3 main chip, 4 way to the speaker, 5 amplifier */
-static uint32_t power_on(void)
+/* Supplies and main chip, shared by speaker and microphone (users); every change holds the power lock. */
+static uint32_t base_on(uint32_t who)
 {
     if (!aon) aon = ml_io_map(AON_PA, 0x4000u);
     if (!ahb) ahb = ml_io_map(AHB_PA, 0x3000u);
@@ -131,11 +100,38 @@ static uint32_t power_on(void)
     if (!vbc) vbc = ml_io_map(VBC_PA, 0x1000u);
     if (!aon || !ahb || !dma || !dig || !vbc)
         return 1u;
-    playing = 1;
+    if (users) {
+        users |= who;
+        return 0;
+    }
+    users = who;
+    dma_was = rd(ahb) & DMA_EB;
     if (snd_run(snd_supply, SND_N(snd_supply), 1))
         return 2u;
-    if (main_on())
-        return 3u;
+    return main_on() ? 3u : 0;
+}
+static uint32_t base_off(uint32_t who)
+{
+    uint32_t bad;
+    users &= ~who;
+    if (users)
+        return 0;
+    bad = snd_run(snd_base_off, SND_N(snd_base_off), 0);
+    if ((rd(aon) & (EB_AUD | EB_VBC)) == (EB_AUD | EB_VBC))
+        upd(dig, 1u, 0);
+    wr(aon + REG_CLR, EB_AUD | EB_VBC);
+    if (!dma_was)
+        wr(ahb + REG_CLR, DMA_EB);
+    return bad;
+}
+
+/* 0 = on, amplifier too; else the part that failed: 1 no registers, 2 supplies, 3 main chip, 4 way to the speaker, 5 amplifier */
+static uint32_t power_on(void)
+{
+    uint32_t r = base_on(USE_SPEAKER);
+    if (r)
+        return r;
+    playing = 1;
     if (snd_run(snd_path, SND_N(snd_path), 1))
         return 4u;
     return snd_run(snd_amp_on, SND_N(snd_amp_on), 1) ? 5u : 0;
@@ -149,40 +145,12 @@ static uint32_t power_off(uint32_t r)
         return 0;
     bad = snd_run(snd_off, SND_N(snd_off), 0);
     playing = 0;
-    if (!r)
-        data_off();
-    if (r != 2u) {
-        if ((rd(aon) & (EB_AUD | EB_VBC)) == (EB_AUD | EB_VBC))
-            upd(dig, 1u, 0);
-        wr(aon + REG_CLR, EB_AUD | EB_VBC);
-    }
-    return bad;
-}
-
-/*
- * Result for the log.  Bits 0-3: power_on.  Bit 4: steps for switching off failed.  Bit 5: the mixer's counter ran.
- * Bits 6, 7: left, right channel took all samples.
- */
-uint32_t j3_sound_beep(void)
-{
-    uint32_t r, i, c;
-    snd_tone((volatile uint32_t *)BUF_PA);
-    r = power_on();
     if (!r) {
-        data_on();
-        c = rd(vbc + 0x20u);
-        for (i = 0; i < 60u; i++) {             /* 0.6 s: the tone and a little more */
-            iosleep(10);
-            if (rd(vbc + 0x20u) != c)
-                r |= 1u << 5;
-        }
-        for (i = 0; i < 2u; i++)                /* the address moves on, or the channel has switched itself off */
-            if (rd(chan(i) + 0x10u) >= BUF_PA + SND_SAMPLES * 2u - 640u || !(rd(chan(i) + 0x08u) & 1u))
-                r |= 1u << (6u + i);
+        upd(vbc + 0x18u, 3u << 13 | (users & USE_MIC ? 0 : 1u << 15), 0);
+        chan_off(0, UID_DA0);
+        chan_off(1, UID_DA0 + 1u);
     }
-    if (power_off(r & 0xfu))
-        r |= 1u << 4;
-    return r;
+    return bad + base_off(USE_SPEAKER);
 }
 
 /*
@@ -205,14 +173,13 @@ _Static_assert(RING_LEN * 2u <= 0xa000u && RING_LEN % 320u == 0, "ring");
 extern int j3_just_lit(void);                   /* disp.c */
 enum { OFF, STARTING, ON, STOPPING };
 static struct snd_ring ring;
-static void *lock;
+static void *lock, *power;             /* power: held while something is switched on or off */
 static volatile uint32_t state, want, quiet, fails, last_err, starts;
 
 /* As Samsung's driver: the channel itself only knows where the list is. */
 static void ring_on(void)
 {
     uint32_t i, k, m;
-    dma_was = rd(ahb) & DMA_EB;
     wr(ahb + REG_SET, DMA_EB);
     for (i = 0; i < 2u; i++) {
         uintptr_t c = chan(i);
@@ -254,13 +221,16 @@ static void speaker(void *arg, int x)
         state = STARTING;
         starts++;
         mtx_unlock(lock);
+        mtx_lock(power);
         r = power_on();
+        if (!r)
+            ring_on();
+        mtx_unlock(power);
         mtx_lock(lock);
         if (r) {
             last_err = r;
             fails++;
         } else {
-            ring_on();
             state = ON;
             while (quiet++ < QUIET_OFF) {
                 mtx_unlock(lock);
@@ -271,32 +241,185 @@ static void speaker(void *arg, int x)
         }
         state = STOPPING;
         mtx_unlock(lock);
+        mtx_lock(power);
         if (power_off(r))
             last_err |= 1u << 4;
+        mtx_unlock(power);
         mtx_lock(lock);
         state = OFF;
     }
 }
 
+/*
+ * Microphone.  On only while iOS takes samples from it (an app records), off half a second after the last time.
+ */
+#define REC_PA        (BUF_PA + 0xb000u)        /* behind the speaker's list */
+#define REC_NODE_PA   (REC_PA + REC_LEN * 2u)
+#define MIC_QUIET_OFF 25u
+_Static_assert(REC_LEN % 320u == 0 && 0xb000u + REC_LEN * 2u + 0x80u <= 0x60000u, "microphone ring");
+static struct rec_ring rec;
+static volatile uint32_t mic_state, mic_want, mic_quiet, mic_fails, mic_err, mic_starts;
+
+static uint32_t mic_on(void)
+{
+    uint32_t r = base_on(USE_MIC), i, k;
+    uintptr_t c;
+    if (r)
+        return r;
+    if (snd_run(mic_path, SND_N(mic_path), 1))
+        return 4u;
+    upd(dig + 0x18u, 0xfu, 8u);                 /* the converter works at 32 kHz ... */
+    upd(dig, 0xau, 0xau);
+    upd(vbc + 0x10u, 0xffu, 159u);              /* blocks of 160 */
+    upd(vbc + 0x90u, 2u, 2u);
+    iosleep(1);
+    upd(vbc + 0x90u, 2u, 0);
+    upd(vbc + 0x90u, 0x19u, 0x11u);             /* ... and the mixer makes 44.1 kHz of it */
+    wr(ahb + REG_SET, DMA_EB);
+    for (i = 0; i < REC_LEN / 2u; i++)
+        ((volatile uint32_t *)REC_PA)[i] = 0;
+    for (k = 0; k < 2u; k++) {
+        volatile uint32_t *n = (volatile uint32_t *)(REC_NODE_PA + k * 0x40u);
+        for (i = 0; i < 16u; i++)
+            n[i] = 0;
+        n[2] = 1u << 12 | 1u << 4;
+        n[4] = VBC_PA + 8u;
+        n[5] = REC_PA + k * REC_LEN;
+        n[6] = 1u << 30 | 1u << 28 | 1u << 20 | 320u;       /* 16 bit; the source stays */
+        n[7] = REC_LEN;
+        n[8] = REC_LEN;
+        n[9] = 2u << 16;
+        n[12] = REC_NODE_PA + (k ^ 1u) * 0x40u + 0x10u;
+    }
+    c = chan(2);
+    for (i = 0; i < 0x40u; i += 4u)
+        wr(c + i, 0);
+    wr(c + 0x08u, 1u << 12 | 1u << 4);
+    wr(c + 0x10u, VBC_PA + 8u);
+    wr(c + 0x14u, REC_PA);
+    wr(c + 0x30u, REC_NODE_PA + 0x10u);
+    wr(dma + 0x2000u + 4u * (UID_AD0 - 1u), CH + 3u);
+    wr(c + 0x08u, 1u << 12 | 1u << 4 | 1u);
+    upd(vbc + 0xc8u, 1u << 2, 1u << 2);
+    upd(vbc + 0x18u, 1u << 11 | 1u << 15, 1u << 11 | 1u << 15);
+    return 0;
+}
+static uint32_t mic_power_off(uint32_t r)
+{
+    uint32_t bad;
+    if (r == 1u)
+        return 0;
+    bad = snd_run(mic_off, SND_N(mic_off), 0);
+    if (!r) {
+        upd(vbc + 0x18u, 1u << 11 | (users & USE_SPEAKER ? 0 : 1u << 15), 0);
+        upd(vbc + 0xc8u, 1u << 2, 0);
+        upd(vbc + 0x90u, 0x11u, 0);
+        upd(dig, 0xau, 0);
+        chan_off(2, UID_AD0);
+    }
+    return bad + base_off(USE_MIC);
+}
+static uint32_t mic_at(void) { return (rd(chan(2) + 0x14u) - REC_PA) / 2u; }
+static void microphone(void *arg, int x)
+{
+    uint32_t r, i;
+    (void)arg; (void)x;
+    mtx_lock(lock);
+    for (;;) {
+        while (!mic_want)
+            mtx_sleep(lock, 0, (void *)&mic_want, 0);
+        mic_want = mic_quiet = 0;
+        mic_state = STARTING;
+        mic_starts++;
+        mtx_unlock(lock);
+        mtx_lock(power);
+        r = mic_on();
+        mtx_unlock(power);
+        mtx_lock(lock);
+        if (r) {
+            mic_err = r;
+            mic_fails++;
+        } else {
+            rec = (struct rec_ring) { .buf = (const volatile uint32_t *)REC_PA };
+            mic_state = ON;
+            while (mic_quiet++ < MIC_QUIET_OFF) {
+                mtx_unlock(lock);
+                iosleep(TICK_MS);
+                mtx_lock(lock);
+                rec_track(&rec, mic_at());
+            }
+        }
+        mic_state = STOPPING;
+        mtx_unlock(lock);
+        mtx_lock(power);
+        if (mic_power_off(r))
+            mic_err |= 1u << 4;
+        mtx_unlock(power);
+        for (i = 0; !r && i < REC_LEN / 2u; i++)        /* nothing of it stays in memory */
+            ((volatile uint32_t *)REC_PA)[i] = 0;
+        mtx_lock(lock);
+        mic_state = OFF;
+    }
+}
+
+static int sound_threads(void)
+{
+    static void *th, *th2;
+    void *l = iolock_alloc(), *p = iolock_alloc();
+    if (!l || !p)
+        return -1;
+    power = iolock_mach(p);
+    lock = iolock_mach(l);
+    if (thread_start(speaker, 0, &th)) {
+        fails = MAX_FAILS;
+        last_err = 0xfu;
+    }
+    if (thread_start(microphone, 0, &th2)) {
+        mic_fails = MAX_FAILS;
+        mic_err = 0xfu;
+    }
+    return 0;
+}
+
+/* n samples from the microphone, silence while there are none.  out as below: state and errors, samples ahead, holes and lost, starts. */
+int j3_mic_call(int16_t *pcm, uint32_t n, uint64_t *out)
+{
+    uint32_t i;
+    if (!lock && sound_threads())
+        return -1;
+    mtx_lock(lock);
+    mic_quiet = 0;
+    if (mic_state == ON) {
+        rec_track(&rec, mic_at());
+        rec_get(&rec, pcm, n);
+    } else {
+        for (i = 0; i < n; i++)
+            pcm[i] = 0;
+        if (mic_fails < MAX_FAILS && mic_state != STARTING) {
+            mic_want = 1;
+            wakeup((void *)&mic_want, 0, 0);
+        }
+    }
+    out[0] = mic_state | mic_err << 8 | mic_fails << 16;
+    out[1] = rec.lag;
+    out[2] = rec.holes << 16 | (rec.lost & 0xffffu);
+    out[3] = mic_starts;
+    mtx_unlock(lock);
+    return 0;
+}
+
 /* op: 0 iOS stops playing, 1 it starts, 2 samples.  out (4): state and errors, samples ahead, holes and lost pieces, starts and corrections. */
 int j3_sound_call(uint32_t op, const int16_t *pcm, uint32_t bytes, uint64_t *out)
 {
-    static void *th;
     int e = 0;
-    if (!lock) {
-        void *l = op == 1u ? iolock_alloc() : 0;
-        if (!l)
-            return -1;
-        lock = iolock_mach(l);
-        if (thread_start(speaker, 0, &th)) {
-            fails = MAX_FAILS;
-            last_err = 0xfu;
-        }
-    }
+    if (!lock && (op != 1u || sound_threads()))
+        return -1;
     mtx_lock(lock);
     if (!op) {
         if (quiet < QUIET_OFF - 25u)
             quiet = QUIET_OFF - 25u;            /* what is in the ring is still played */
+        mic_quiet = MIC_QUIET_OFF;
+        mic_want = 0;
     } else if (fails < MAX_FAILS) {
         quiet = 0;
         if (state == OFF || state == STOPPING) {

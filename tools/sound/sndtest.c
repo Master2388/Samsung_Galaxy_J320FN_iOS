@@ -4,7 +4,8 @@
  *   sndtest play "name=value" ...     sets the controls, plays a quiet 1 kHz tone for one second, prints the registers seen while it
  *                                     played, puts the controls back
  *   sndtest record "name=value" ...   sets the controls, listens for 4 seconds and prints only how loud it was, every quarter of a second
- *                                     (left and right: mean, peak, zero crossings), then the registers.  The sound itself is not kept.
+ *                                     (left and right: average, noise around it, strength of 1 kHz in tenths), then the
+ *                                     registers.  The sound itself is not kept.
  * arm-none-eabi-gcc -marm -mcpu=cortex-a7 -mfloat-abi=soft -Os -nostdlib -static -ffreestanding -Ttext=0x10000 ... -lgcc */
 typedef unsigned int u32;
 static long sc(long n, long a, long b, long c, long d, long e, long f)
@@ -188,13 +189,12 @@ static int play(int ctl, int argc, char **argv)
     return bad || r < 0;
 }
 
-static u32 udiv(u32 a, u32 b) { return a / b; }
 static int record(int ctl, int argc, char **argv)
 {
     static struct value old[24], v;
     static char cap[] = "/dev/snd/pcmC2D0c";
     struct xfer x; int i, k, n, c, f, set = 0, bad = 0, mem; long val, r = 0;
-    u32 mean[2] = { 0, 0 }, peak[2] = { 0, 0 }, cross[2] = { 0, 0 }, frames = 0; short last[2] = { 0, 0 };
+    long long sum[2] = { 0, 0 }, dev[2] = { 0, 0 }, si[2] = { 0, 0 }, co[2] = { 0, 0 }; u32 frames = 0, at = 0; long avg[2] = { 0, 0 };
     cap[13] = pcmdev[13];
     f = (int)OPEN(cap, 0);
     if (f < 0) { say("no recording device "); dec(f); say("\n"); return 1; }
@@ -223,15 +223,24 @@ static int record(int ctl, int argc, char **argv)
             x.result = 0; x.buf = pcm; x.frames = 1280;
             r = IOCTL(f, P_READ, &x);
             if (r < 0) break;
-            for (i = 0; i < (int)x.result && i < 1280; i++, frames++) for (c = 0; c < 2; c++) {
-                int s = pcm[2 * i + c]; u32 a = (u32)(s < 0 ? -s : s);
-                mean[c] += a; if (a > peak[c]) peak[c] = a;
-                if ((s < 0) != (last[c] < 0)) cross[c]++;
-                last[c] = (short)s;
-            }
-            if (frames >= 11025u || k == 137) {
-                for (c = 0; c < 2; c++) { say(c ? "  R " : "L "); dec((long)udiv(mean[c], frames)); say(" "); dec((long)peak[c]); say(" "); dec((long)cross[c]); mean[c] = peak[c] = cross[c] = 0; }
-                say("\n"); frames = 0;
+            for (i = 0; i < (int)x.result && i < 1280; i++) {
+                for (c = 0; c < 2; c++) {
+                    long s = pcm[2 * i + c], d = s - avg[c];
+                    sum[c] += s; dev[c] += d < 0 ? -d : d;
+                    si[c] += s * wave[at]; co[c] += s * wave[(at + 110u) % 441u];
+                }
+                at = (at + 10u) % 441u;
+                if (++frames == 11025u) {               /* a quarter of a second, 250 whole waves; the average of the last quarter is taken off */
+                    frames = 0;
+                    for (c = 0; c < 2; c++) {
+                        long long a = si[c] < 0 ? -si[c] : si[c], b = co[c] < 0 ? -co[c] : co[c];
+                        avg[c] = (long)(sum[c] / 11025);
+                        say(c ? "  R " : "L "); dec(avg[c]); say(" "); dec((long)(dev[c] / 11025)); say(" ");
+                        dec((long)(((a > b ? a + b / 2 : b + a / 2) / 11025) * 20 / 2000));
+                        sum[c] = dev[c] = si[c] = co[c] = 0;
+                    }
+                    say("\n");
+                }
             }
             if (k == 20) {
                 slurp("/proc/asound/sprdphone/sprd-codec", 0);

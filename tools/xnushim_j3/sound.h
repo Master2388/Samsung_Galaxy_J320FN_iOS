@@ -6,6 +6,7 @@
 #define SND_SAMPLES 22080u              /* half a second at 44.1 kHz, 138 blocks of 160 */
 #define SND_PEAK    8000                /* 12 dB below full: the level that was heard in TWRP; do not raise */
 #define SND_QUIET   800u                /* silence at the end: the mixer repeats its last blocks when no more data comes */
+#define MIC_GAIN    48u                 /* 0 to 63, nearly 1 dB each: 12 and 40 were tried in TWRP; 40 heard the beep 33 dB below full */
 #define A(r)        (0x600u + (r))      /* codec, analog half */
 #define G(r)        (0x800u + (r))      /* power chip, general */
 
@@ -58,7 +59,35 @@ static const struct snd_step snd_off[] = {
     { A(0x24), 1u << 15 | 1u << 4, 0, 0 },
     { A(0x8c), 1u << 9, 0, 0 },
     { A(0x1c), 1u << 11 | 1u << 8, 0, 0 },
-    { A(0x00), 1u << 11 | 1u << 8, 0, 20 },
+    { A(0x00), 1u << 11, 0, 0 },
+};
+/* Main microphone (Run 247): values read in TWRP while Samsung's driver recorded a beep (docs/SOUND.md).  The other input heard nothing. */
+static const struct snd_step mic_path[] = {
+    { A(0x5c), 0xff06, 0xee06, 0 },
+    { A(0x04), 0x0c01, 0x0c01, 0 },
+    { A(0x08), 3u << 11, 2u << 11, 0 }, /* the microphone's supply: voltage, on */
+    { A(0x04), 1u << 9, 1u << 9, 0 },
+    { A(0x00), 1u << 4, 1u << 4, 0 },
+    { A(0x1c), 1u << 15, 1u << 15, 0 }, /* converter clock, with a reset */
+    { A(0x1c), 1u << 14, 1u << 14, 0 },
+    { A(0x1c), 1u << 14, 0, 0 },
+    { A(0x30), 0xffc0, 0x8400, 0 },     /* main microphone to both converters, nothing else */
+    { A(0x3c), 0xc000, 0xc000, 0 },     /* first amplifier: highest */
+    { A(0x40), 0xfff0, MIC_GAIN << 10 | MIC_GAIN << 4, 0 },
+    { A(0x20), 0xffe8, 0x6640, 0 },     /* amplifiers and converters on */
+    { A(0x8c), 1u << 12 | 1u << 10, 1u << 12 | 1u << 10, 100 },     /* data to the main chip; then let it settle */
+};
+static const struct snd_step mic_off[] = {
+    { A(0x8c), 1u << 12 | 1u << 10, 0, 0 },
+    { A(0x20), 0x33a8, 0x00a8, 0 },
+    { A(0x40), 0xfff0, 0, 0 },
+    { A(0x3c), 0xc000, 0, 0 },
+    { A(0x30), 0xffc0, 0, 0 },
+    { A(0x1c), 1u << 15, 0, 0 },
+    { A(0x04), 1u << 9, 0, 0 },
+};
+static const struct snd_step snd_base_off[] = {     /* when neither speaker nor microphone is on any more */
+    { A(0x00), 1u << 8, 0, 20 },
     { A(0x04), 1u << 12, 0, 0 },
     { A(0x04), 1u << 13, 0, 0 },
     { A(0x04), 1u << 14, 0, 0 },
@@ -91,7 +120,7 @@ static uint32_t snd_run(const struct snd_step *s, uint32_t n, int stop)
 }
 
 /* 1 kHz, one value for both sides, two in a word; soft at both ends (10 ms) */
-static void snd_tone(volatile uint32_t *out)
+static __attribute__((unused)) void snd_tone(volatile uint32_t *out)
 {
     const int64_t c2 = 2125724211;      /* 2 cos(w), Q30 */
     int64_t a = 0, b = 74445917, t;     /* sin(0), sin(w): peak 8000, Q16 */
@@ -202,4 +231,52 @@ static int ring_put(struct snd_ring *r, const int16_t *s, uint32_t n)
     }
     r->lead += n;
     return 0;
+}
+
+/*
+ * Microphone (Run 247): the DMA writes one side into a ring without end, this takes it out.  lag = samples written but not yet taken.
+ */
+#define REC_LEN    15360u               /* 0.35 s */
+#define REC_GAP    5120u                /* collected before the first sample is given: iOS takes up to 4096 at once */
+#define REC_HIGH   11264u               /* the clocks differ a little: above HIGH one sample is left out, below LOW one is given twice */
+#define REC_LOW    320u
+#define REC_ROOM   2048u                /* a reader that is later than this loses what is old */
+struct rec_ring { const volatile uint32_t *buf; uint32_t at, lag, flow, holes, lost; };
+
+static __attribute__((unused)) void rec_track(struct rec_ring *r, uint32_t at)
+{
+    if (at > REC_LEN)
+        return;
+    at = at == REC_LEN ? 0 : at;
+    r->lag += (at + REC_LEN - r->at) % REC_LEN;
+    r->at = at;
+    if (r->lag > REC_LEN - REC_ROOM) {
+        r->lag = REC_GAP;
+        r->lost++;
+    }
+}
+static __attribute__((unused)) void rec_get(struct rec_ring *r, int16_t *out, uint32_t n)
+{
+    uint32_t i, k, take = n;
+    if (!r->flow && r->lag >= REC_GAP)
+        r->flow = 1;
+    if (r->flow && r->lag < n + 1u) {
+        r->flow = 0;
+        r->holes++;
+    }
+    if (!r->flow || !n) {
+        for (i = 0; i < n; i++)
+            out[i] = 0;
+        return;
+    }
+    if (r->lag > REC_HIGH)
+        take = n + 1u;
+    else if (r->lag - n < REC_LOW)
+        take = n - 1u;
+    for (i = 0; i < n; i++) {
+        k = i < take ? i : take - 1u;
+        k = (r->at + REC_LEN - r->lag + k) % REC_LEN;
+        out[i] = (int16_t)(r->buf[k >> 1] >> (k & 1u ? 16 : 0));
+    }
+    r->lag -= take;
 }

@@ -5837,3 +5837,20 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - `/var` has no errors in the list of free blocks.
 
 **Not known:** if iOS is ever later than about 185 ms, a gap comes back. Nothing in the logs shows that Music was opened, so a whole song is still untested. The black screen seen in Run 244 is unexplained.
+
+## Microphone test in TWRP, 26 December (Samsung's driver, nothing flashed)
+
+- Headphones wait: no wired pair at hand. So the microphone comes first.
+- `sndtest record` listens for 4 s and prints only the loudness; the phone beeps with 1 kHz through its speaker meanwhile. The first try, with the lowest gain and a coarse measure, did not find the beep.
+- **Proven:** the main microphone works. At gain 40 the strength of 1 kHz went from about 2 to 720 (of 32767) during the beep. The second input heard nothing: not connected, or not a microphone.
+- The converter works at 32 kHz and the mixer makes 44.1 kHz of it (read from the registers, and in Samsung's source).
+
+## Run 247 (built 26 Dec, all tests passed, not flashed yet): microphone for iOS
+
+- **Kernel (`sound.c`):** main microphone with the registers read in TWRP, one DMA channel (26, request 31) into a ring of 0.35 s. Supplies and main chip are now shared by speaker and microphone, with a lock, so that one does not switch the other off.
+- **When it is on:** only while iOS asks for samples, that is while a program records; off half a second after the last question. The ring is wiped afterwards.
+- **Sound device (`J3Codec`):** gives iOS these samples instead of silence, without their constant offset. The log gets the loudness and counters, never the sound.
+- **Gain:** 48 of 63, a guess between the tested 40 and the highest.
+- **Tests on the Mac:** the register steps end at the values read in TWRP, alone and with the speaker on; the ring gives every sample in order.
+- **Not proven yet:** that our kernel records, that iOS takes the samples, how good speech sounds, and that the speaker still works as before, because its switching on and off was rearranged.
+- **To watch:** the kernel part's data area ends 1308 bytes before its limit.

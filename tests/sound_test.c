@@ -36,14 +36,60 @@ int main(void)
         for (i = 0; i < sizeof(twrp) / sizeof(twrp[0]); i++)
             assert((reg[(0x600 + twrp[i][0]) / 4] & twrp[i][2]) == (twrp[i][1] & twrp[i][2]));
         assert(!(reg[0x80c / 4] & 0xe00) && reg[0x8a4 / 4] == 0);
-        assert(!snd_run(snd_off, SND_N(snd_off), 0));
+        assert(!snd_run(snd_off, SND_N(snd_off), 0) && !snd_run(snd_base_off, SND_N(snd_base_off), 0));
         assert(!(reg[0x600 / 4] & 0xab00) && !(reg[0x604 / 4] & 0xf000) && !(reg[0x800 / 4] & 0x10) && !(reg[0x804 / 4] & 3) && !(reg[0x808 / 4] & 0x10));
         assert((reg[0x808 / 4] & ~0x10u) == (before[0x808 / 4] & ~0x10u) && (reg[0x800 / 4] & ~0x10u) == (before[0x800 / 4] & ~0x10u));
     }
     memset(reg, 0, sizeof(reg));                /* a step that fails stops switching on, but not switching off */
     fail_at = 0x614; assert(snd_run(snd_path, SND_N(snd_path), 1) == 1 && !(reg[0x600 / 4] & 1u << 15));
     reg[0x600 / 4] = 0xffff; fail_at = 0x648; reg[0x648 / 4] = 0xffff;
-    assert(snd_run(snd_off, SND_N(snd_off), 0) == 1 && !(reg[0x600 / 4] & 0xab00));
+    assert(snd_run(snd_off, SND_N(snd_off), 0) + snd_run(snd_base_off, SND_N(snd_base_off), 0) == 1 && !(reg[0x600 / 4] & 0xab00));
+    fail_at = ~0u;
+    {   /* microphone: the values read in TWRP, alone and while the speaker plays; switching it off leaves the speaker's bits as they were */
+        static const uint16_t mic[][3] = { { 0x00, 0x0b10, 0x0310 }, { 0x04, 0xfe81, 0xfe01 }, { 0x08, 0xb400, 0xf800 }, { 0x1c, 0x8000, 0xc000 }, { 0x20, 0x6640, 0xffe8 },
+            { 0x30, 0x8400, 0xffc0 }, { 0x3c, 0xc000, 0xc000 }, { 0x5c, 0xee1e, 0xff06 }, { 0x8c, 0x3400, 0x1400 } };
+        uint32_t with, was[0x400];
+        for (with = 0; with < 2; with++) {
+            memset(reg, with ? 0 : 0xff, sizeof(reg));
+            for (i = 0; i < 0x400; i++) reg[i] &= 0xffff;
+            assert(!snd_run(snd_supply, SND_N(snd_supply), 1) && (!with || !snd_run(snd_path, SND_N(snd_path), 1)));
+            memcpy(was, reg, sizeof(reg));
+            assert(!snd_run(mic_path, SND_N(mic_path), 1));
+            for (i = 0; i < sizeof(mic) / sizeof(mic[0]); i++) assert((reg[(0x600 + mic[i][0]) / 4] & mic[i][2]) == (mic[i][1] & mic[i][2]));
+            assert(reg[0x640 / 4] >> 10 == MIC_GAIN && (reg[0x640 / 4] >> 4 & 63) == MIC_GAIN);
+            assert(!snd_run(mic_off, SND_N(mic_off), 0) && !(reg[0x604 / 4] & 1u << 9) && (reg[0x620 / 4] & 0xa8) == 0xa8 && !(reg[0x61c / 4] & 1u << 15));
+            if (with) for (i = 0; i < sizeof(twrp) / sizeof(twrp[0]); i++) assert(((reg[(0x600 + twrp[i][0]) / 4] ^ was[(0x600 + twrp[i][0]) / 4]) & twrp[i][2]) == 0);
+        }
+    }
+    {   /* its ring: a reader with pieces of 1024 or 4096 and a clock that differs by up to 0.02 % gets every sample in order */
+        static uint32_t mem[REC_LEN / 2];
+        int ppm; uint32_t piece, k, t;
+        for (piece = 1024; piece <= 4096; piece *= 4) for (ppm = -200; ppm <= 200; ppm += 50) {
+            struct rec_ring r = { .buf = mem };
+            uint32_t made = 0, jumps = 0, heard = 0; int last = 0; double due = 0;
+            for (t = 0; t < 4000; t++) {
+                for (due += piece * (1 + ppm / 1e6); due >= 160; due -= 160)
+                    for (k = 0; k < 160; k++, made++) {
+                        uint32_t p = made % REC_LEN, v = 1 + made % 30000;
+                        mem[p / 2] = p & 1 ? (mem[p / 2] & 0xffff) | v << 16 : (mem[p / 2] & 0xffff0000u) | v;
+                    }
+                rec_track(&r, made % REC_LEN);
+                for (k = 0; k < piece; k += 1024) {
+                    int16_t o[1024]; uint32_t i;
+                    rec_get(&r, o, 1024);
+                    for (i = 0; i < 1024; i++) {
+                        if (!o[i]) { assert(!heard); continue; }
+                        if (heard && o[i] != last % 30000 + 1) { jumps++; assert(o[i] == last || o[i] == (last + 1) % 30000 + 1); }
+                        last = o[i]; heard++;
+                    }
+                }
+            }
+            assert(!r.holes && !r.lost && heard > 3900u * piece && jumps <= 4000u * piece / 400);
+            r.lag = 100; { int16_t o[1024]; rec_get(&r, o, 1024); assert(r.holes == 1 && !o[0] && !o[1023]); }
+            r.lag = REC_LEN - REC_ROOM; rec_track(&r, (r.at + 100) % REC_LEN); assert(r.lost == 1 && r.lag == REC_GAP);
+            k = r.at; rec_track(&r, REC_LEN + 5); assert(r.at == k);
+        }
+    }
     snd_tone(pcm);
     for (i = 0; i < SND_SAMPLES; i++) {
         int s = (int16_t)(pcm[i / 2] >> (i & 1 ? 16 : 0));

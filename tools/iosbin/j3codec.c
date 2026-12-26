@@ -193,6 +193,35 @@ int PhysicalDevicePlugIn_EndIOCycle(void) { return 0; }
 int PhysicalDevicePlugIn_AcquireIOBufferForStream(void) { return (int)CC('u', 'n', 'o', 'p'); }
 int PhysicalDevicePlugIn_ReleaseIOBufferForStream(void) { return 0; }
 
+/* Microphone: operation 5 of the same selector.  The log gets the loudness and the kernel's counters, never the sound. */
+static void listen(uint32_t *buf, uint32_t frames)
+{
+    static int32_t mean;
+    static uint32_t lines, peak, errors;
+    uint32_t i, k, j;
+    uint64_t in = 5, out[4] = { 0, 0, 0, 0 };
+    speaker_open();
+    for (i = 0; i < frames; i += k) {
+        int16_t one[1024];
+        uint32_t size, n = 4, e = 1;
+        k = frames - i > 1024 ? 1024 : frames - i;
+        size = ((k + 1) & ~1u) * 2;
+        if (speaker) e = (uint32_t)k_call(speaker, 53, &in, 1, 0, 0, out, &n, one, &size);
+        if (e) {
+            if (errors++ < 8) say("J3C microphone error", &e, 1, 0);
+            for (j = 0; j < 1024; j++) one[j] = 0;
+        }
+        cc_mic(buf + i, one, k, &mean);
+    }
+    i = cc_loudest(buf, frames);
+    if (i > peak) peak = i;
+    if (calls[1] % 64 == 1 && lines++ < 200) {
+        uint32_t w[8] = { (uint32_t)p_now(), calls[1], frames, peak, (uint32_t)out[0], (uint32_t)out[1], (uint32_t)out[2], (uint32_t)out[3] };
+        say("J3C microphone", w, 8, 0);
+        peak = 0;
+    }
+}
+
 /* Is this really a buffer?  The kernel tries to copy it, once for every new address, so that a wrong guess is a line in the log and not a crash. */
 static int readable(uint32_t in, const void *buf, uint32_t frames)
 {
@@ -227,8 +256,7 @@ static int transfer(uint32_t in, uint32_t id, uint32_t stream, uint32_t frames, 
     }
     taken[in] += frames;
     if (in) {
-        for (i = 0; i < frames; i++)
-            ((volatile uint32_t *)buf)[i] = 0;
+        listen(buf, frames);
         return 0;
     }
     for (i = 0; speaker && i + 2 <= frames; i += 1024) {
