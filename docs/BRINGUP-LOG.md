@@ -5979,9 +5979,16 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Storage:** clean again (0 wrong blocks), so the 39 of the last pull were repaired at the start.
 - **Found by the user:** the torch stays on when it was on while going into TWRP.
 
-## Run 257 (flashed 27 Dec, KERNEL and SYSTEM, started 01:35:43, result pending): cancelled map photos, torch off before TWRP
+## Run 257 (flashed 27 Dec, KERNEL and SYSTEM, started 01:35:43; Maps stayed open, torch goes off): cancelled map photos, torch off before TWRP
 
 - `tools/iosbin/figjobs.h`: every photo being unpacked is on a list. A cancel at any moment before the hand-over turns the answer into "cancelled"; a cancel during the hand-over waits for it (10 ms at most). `j3app.log` counts both ("cancelled, late").
 - Proven on the Mac: `tests/figjobs_test.c`, 9,000 jobs cancelled at random moments with the owner's memory freed at once, clean with the address and the thread checker.
 - `buttons.c`: holding volume up + home switches the torch off when the shortcut is recognised (after 3 s), before the restart.
-- Not proven yet: both on the phone. The crash happened once, so one session without it is not proof; the counter "cancelled" shows whether the dangerous case occurred.
+
+### Result of Run 257: Maps stayed open, the torch goes off
+
+- **Confirmed by the user:** Maps stayed open while satellite photos were loading in 2D and 3D; the torch went off when the TWRP shortcut was held.
+- **Proven in the log:** no crash note from any app. 115 3D tiles with 230 photos, 633 unpackings, none failed. Maps cancelled 29 photos before they were handed over; all 29 were answered "cancelled". No cancel had to stop waiting ("late" 0).
+- **Not known:** how many of the 29 the old code would have caught too (a cancel before unpacking starts was already seen), so how many would have been dangerous. The crash had happened only once, so it needs more days of use to be called gone.
+- **Speed:** every photo is unpacked almost three times (633 for 230) at about 0.4 s each. Keeping the finished photo for the next request would save up to two thirds of that work: for the speed batch.
+- **Storage:** clean (0 wrong blocks).
