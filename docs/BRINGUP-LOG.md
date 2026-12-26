@@ -5782,7 +5782,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 
 **Not done:** vibration for alerts, headphones, microphone, alarms, a whole song in Music.
 
-## Run 244 (flashed 26 Dec, KERNEL and SYSTEM, started 21:08:29, result pending): vibration from iOS
+## Run 244 (flashed 26 Dec, KERNEL and SYSTEM, started 21:08:29; iOS vibrates): vibration from iOS
 
 - **How iOS does it (read in CoreMedia):** the sound service looks for a device named "vibrator" and hands it a list of pairs, on or off with milliseconds, and whether to repeat. A number instead of the list means stop. Our kernel has no such device.
 - **Sound service (`j3media.c`):** three of CoreMedia's import pointers lead to our library, only if they are the ones read on the Mac. It answers for the "vibrator" and passes the pattern on; everything else goes to IOKit as before. Up to 80 lines about patterns go to the log.
@@ -5791,3 +5791,21 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Tests on the Mac:** the limits (`motor_test.c`) and the translation with real CoreFoundation objects (`vib_test.c`).
 - **Not proven yet:** that iOS asks for the vibrator and that anything is felt. Alarms and a whole song in Music are to be tested in the same run.
 - **To watch:** the kernel part's data area has about 1.3 KB left (39588 bytes from 0x8126e000, the end is 0x81278000).
+
+**Result (user):** vibration works, sounds work. While going into TWRP the screen was black except for the time, as in Run 241. Separately: the volume display says "Headphones" instead of "Volume".
+
+**Proven by the logs (var245):**
+
+- All three pointers were the ones read on the Mac. iOS asked for the vibrator, and "vibrator there" is yes.
+- 12 patterns came through, among them one that repeats (as for an alarm or timer). Every one was accepted by our kernel and followed by iOS's stop.
+- The sound service did not end. No graphics or memory error up to the last lines.
+- **Storage:** 24 blocks in the list of free blocks were wrong; 11 of them belong to three settings files and two cached pictures. Going into TWRP cuts iOS off while it writes, and `/var` has no journal. iOS does not mount such a storage; our start-up code then runs `fsck_hfs`, which repairs it.
+
+**Not known:** why the screen was black except for the time. The log ends a few seconds after the screen was switched on again. A song in Music was not reported.
+
+**"Headphones", found:** our sound device answered 1 to the question `jack` ("is something plugged in?") since Run 233. Apple's sound driver makes a "Wired Headphones" output from that.
+
+## Run 245 (built 26 Dec, not flashed yet): speaker instead of "Headphones"
+
+- `jack` is now 0. iOS should play to its speaker output, with Apple's speaker rules for this iPhone.
+- **Not proven yet:** that sound still plays on that route, how loud it is, and that the volume display says "Volume" or "Ringer".

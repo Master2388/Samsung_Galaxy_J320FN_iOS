@@ -75,7 +75,8 @@ static uint32_t cc_answer(uint32_t id, const struct cc_addr *a, uint32_t room, v
     case CC('v', 'd', 'b', '#'): return cc_words(to, room, size, in ? db_in : db, 4);
     /* yes, or the first and only choice */
     case CC('l', 'i', 'v', 'n'): case CC('s', 'a', 'c', 't'): case CC('s', 'c', 'h', 'n'): return cc_one(to, room, size, 1);
-    case CC('j', 'a', 'c', 'k'): return a->scope == CC_OUT ? cc_one(to, room, size, 1) : CC_UNKNOWN;
+    /* 1 = something is plugged in.  It was 1 up to Run 244, so iOS played to "Headphones" and its volume display said so. */
+    case CC('j', 'a', 'c', 'k'): return a->scope == CC_OUT ? cc_one(to, room, size, 0) : CC_UNKNOWN;
     case CC('g', 'o', 'i', 'n'): case CC('g', 'o', 'n', 'e'): return cc_one(to, room, size, cc_now.running);
     case CC('v', 'o', 'l', 'd'): return cc_one(to, room, size, in ? 0 : cc_now.volume);
     case CC('m', 'u', 't', 'e'): return cc_one(to, room, size, in ? 0 : cc_now.mute);

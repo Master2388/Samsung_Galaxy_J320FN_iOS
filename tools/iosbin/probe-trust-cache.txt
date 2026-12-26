@@ -57,5 +57,5 @@ af1b6c89c418ff78014991ac4cf3e02a132e78c1
 a3e70211eb882d44e8dedd2925f8738377eb10dd
 # /usr/sbin/mediaserverd (Run232: Apple's, loads libj3media.dylib)
 b28956e779ba8c3a085193b8fe219874cdf3b4fe
-# /Library/Audio/Plug-Ins/HAL/J3Codec.pdev/J3Codec (Run243: our sound device, up to +6 dB with a limit)
-be09c210cab3c8682620d5b3d6f7f45032d120f6
+# /Library/Audio/Plug-Ins/HAL/J3Codec.pdev/J3Codec (Run245: our sound device, no headphones plugged in)
+41284040959c8ddd0ec31715098b771bde6f0a12

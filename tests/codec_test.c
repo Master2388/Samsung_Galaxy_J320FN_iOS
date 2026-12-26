@@ -60,6 +60,7 @@ int main(void)
         s.what = CC('v','o','l','d'); s.scope = CC_OUT; assert(!cc_set(40, &s, 4, &db) && !get(40, s.what, CC_OUT, &v, 4, &n) && v == db);
         s.what = CC('m','u','t','e'); assert(!cc_set(40, &s, 4, &one) && !get(40, s.what, CC_OUT, &v, 4, &n) && v == 1 && !get(40, s.what, CC_IN, &v, 4, &n) && v == 0);
     }
+    assert(!get(40, CC('j','a','c','k'), CC_OUT, &v, 4, &n) && v == 0 && get(40, CC('j','a','c','k'), CC_IN, &v, 4, &n) == CC_UNKNOWN);   /* no headphones */
     assert(text_asked & 4 && cc_div(1000000007ull * 12345, 12345) == 1000000007ull && cc_div(7, 8) == 0);
     {
         const uint32_t some[3] = { 0, 0x0005fffdu, 0x80000001u };
