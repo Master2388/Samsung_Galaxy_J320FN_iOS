@@ -5845,7 +5845,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Proven:** the main microphone works. At gain 40 the strength of 1 kHz went from about 2 to 720 (of 32767) during the beep. The second input heard nothing: not connected, or not a microphone.
 - The converter works at 32 kHz and the mixer makes 44.1 kHz of it (read from the registers, and in Samsung's source).
 
-## Run 247 (flashed 26 Dec, KERNEL and SYSTEM, started 22:04:45, result pending): microphone for iOS
+## Run 247 (flashed 26 Dec, KERNEL and SYSTEM, started 22:04:45, speaker fine, recording not possible yet): microphone for iOS
 
 - **Kernel (`sound.c`):** main microphone with the registers read in TWRP, one DMA channel (26, request 31) into a ring of 0.35 s. Supplies and main chip are now shared by speaker and microphone, with a lock, so that one does not switch the other off.
 - **When it is on:** only while iOS asks for samples, that is while a program records; off half a second after the last question. The ring is wiped afterwards.
@@ -5855,6 +5855,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Not proven yet:** that our kernel records, that iOS takes the samples, how good speech sounds, and that the speaker still works as before, because its switching on and off was rearranged.
 - **To watch:** the kernel part's data area ends 1308 bytes before its limit.
 - **Seen on the phone:** the record button in Voice Memos is greyed out. So nothing has been recorded yet; the rest of the test is still open.
+- **Proven:** the speaker works as before with the rearranged power code: the user heard no difference, and the log has six sounds without gaps or errors. The microphone was never switched on. Storage has no errors.
 - **Cause (read in iOS's code):** the button needs `AVCaptureDevice` to find a recorder. The sound service makes one list for cameras and microphone together (`FigCaptureSourceCreateAndStashSourceInfoDictionaries` in Celestial) and gives up when it gets no camera, before it reaches the microphone.
 
 ## Run 248 (built 26 Dec, all tests passed, not flashed yet): iOS is told about the microphone
