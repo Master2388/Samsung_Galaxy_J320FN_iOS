@@ -5969,3 +5969,19 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - The tile's revision number (7, where the open-source reader knows only 3) is not the cause: read as revision 3, all 76 tiles of the cache come out right.
 - This corrects Run 255's guesses: the choice between the two photos was right.
 - Proven on the Mac: `tests/softpic_test.c` reads a picture the way VectorKit does and finds every byte in place. Not proven yet: that iOS makes the surface with the same layout, and how it looks on the phone.
+
+### Result of Run 256: 3D cities look right; Maps ended once
+
+- **Confirmed by the user:** satellite view works well in 2D and in 3D. Loading everything takes a while.
+- **Proven in the log:** all photos were unpacked, none failed. Only two small pictures were made the old way ("why 4": the parts were not directly behind each other); they are not from 3D tiles.
+- **Maps ended once** (2D, about a minute after opening, straight to the Home Screen; it worked again when reopened). Our own note in the log: signal 11 in `TextureMapLoadJob::startAsyncDecodes`'s completion block, called from our unpacking thread, while it stored the finished photo.
+- **Cause (read in VectorKit, fits the crash exactly):** VectorKit throws a loading job away right after cancelling it; only the answer "cancelled" (-16072) leaves the job alone. Our code looked for a cancel only before unpacking, which takes about 0.4 s, and remembered just the last 64. A photo cancelled in between was handed to a job that was gone. Run 255 had the same mistake.
+- **Storage:** clean again (0 wrong blocks), so the 39 of the last pull were repaired at the start.
+- **Found by the user:** the torch stays on when it was on while going into TWRP.
+
+## Run 257 (built 27 Dec, not flashed yet): cancelled map photos, torch off before TWRP
+
+- `tools/iosbin/figjobs.h`: every photo being unpacked is on a list. A cancel at any moment before the hand-over turns the answer into "cancelled"; a cancel during the hand-over waits for it (10 ms at most). `j3app.log` counts both ("cancelled, late").
+- Proven on the Mac: `tests/figjobs_test.c`, 9,000 jobs cancelled at random moments with the owner's memory freed at once, clean with the address and the thread checker.
+- `buttons.c`: holding volume up + home switches the torch off when the shortcut is recognised (after 3 s), before the restart.
+- Not proven yet: both on the phone. The crash happened once, so one session without it is not proof; the counter "cancelled" shows whether the dangerous case occurred.

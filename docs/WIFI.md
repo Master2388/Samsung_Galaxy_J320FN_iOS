@@ -1,6 +1,8 @@
 # Wi-Fi: what we know and the plan
 
-Started 23 December 2026. **The chip runs its main firmware and signals that it is ready** (from TWRP, see below). It has been sent the radio settings, too. iOS's kernel can switch the chip on, load its first program (Run 187) talk to it over SDIO with our own driver (Run 188), start its main firmware with this phone's radio settings (Run 189), and scan for networks (Run 193); there is no network yet.
+State: 27 December 2026. **Wi-Fi works in iOS:** list of networks (Run 196), WPA2 with password (Run 202), IP address and internet in apps (Runs 203 to 205), a connection that lasts (Run 206), strength in the status bar (Run 216). **Not yet:** networks without a password or with WPA3 only; Wi-Fi was lost once after about 37 minutes with the screen off (Run 227); the effect of power saving (Run 228) is not measured. The rest of this page is the plan and the findings as they were written on the way.
+
+Started 23 December 2026. **The chip runs its main firmware and signals that it is ready** (from TWRP, see below). It has been sent the radio settings, too. iOS's kernel can switch the chip on, load its first program (Run 187) talk to it over SDIO with our own driver (Run 188), start its main firmware with this phone's radio settings (Run 189), and scan for networks (Run 193) (state of Run 193).
 
 ## Hardware
 

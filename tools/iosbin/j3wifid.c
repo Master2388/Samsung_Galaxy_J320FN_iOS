@@ -238,14 +238,15 @@ static void my_done(id self, SEL cmd, id conn)
 #define FIG_CANCELLED (-16072)
 static void *(*real_dlsym)(void *, const char *);
 static sp_ref *fig_format;              /* the option's name in Celestial */
-static unsigned pics, pics_bad, scaled, scaled_bad, fig_seq, fig_off[64], fig_offs;
+static unsigned pics, pics_bad, scaled, scaled_bad, fig_seq;
 static int soft;
 static sp_ref (*p_retain)(sp_ref), (*p_source)(sp_ref, long, void *);
 static void *(*p_block_copy)(const void *);
 static void (*p_block_drop)(const void *), (*p_async)(void *, void *, void (*)(void *));
 static void *(*p_queue)(long, unsigned long);
 struct fig_block { void *isa; int flags, res; void (*call)(struct fig_block *, sp_ref, unsigned long, long, sp_ref); };
-struct fig_job { sp_ref session, data; struct fig_block *done; unsigned fmt, seq; };
+#include "figjobs.h"
+struct fig_job { struct fj j; sp_ref session, data; struct fig_block *done; unsigned fmt; };
 
 static unsigned fig_fmt(sp_ref options)
 {
@@ -343,14 +344,14 @@ static void fig_run(void *a)
 {
     struct fig_job *j = a;
     sp_ref pb = 0;
-    unsigned i;
     long e = 0;
-    for (i = 0; i < 64; i++)
-        if (__sync_fetch_and_add(&fig_off[i], 0) == j->seq)
-            e = FIG_CANCELLED;
-    if (!e)
+    if (!fj_off(&j->j))
         e = fig_decode(j->data, j->fmt, &pb);
-    j->done->call(j->done, j->session, j->seq, e, pb);  /* keeps the picture itself if it wants it */
+    if (fj_give(&j->j))
+        j->done->call(j->done, j->session, j->j.seq, e, pb);    /* keeps the picture itself if it wants it */
+    else
+        j->done->call(j->done, j->session, j->j.seq, FIG_CANCELLED, 0);
+    fj_done(&j->j);
     if (pb)
         sp_free(pb);
     p_block_drop(j->done);
@@ -370,15 +371,15 @@ static unsigned long fig_async(sp_ref session, sp_ref data, sp_ref options, stru
     j->session = p_retain(session);
     j->data = p_retain(data);
     j->fmt = fig_fmt(options);
-    j->seq = seq;
     j->done = p_block_copy(done);
+    fj_add(&j->j, seq);
     p_async(p_queue(0, 0), j, fig_run);
     return seq;
 }
 static int fig_cancel(sp_ref session, unsigned long seq)
 {
     (void)session;
-    (void)__sync_lock_test_and_set(&fig_off[__sync_fetch_and_add(&fig_offs, 1) & 63u], (unsigned)seq);
+    fj_cancel((unsigned)seq);
     return 0;
 }
 
@@ -1035,7 +1036,7 @@ static void *watch(void *arg)
             put("tiles read, refused, big"); hex(tiles_read); hex(tiles_bad); hex(big_tiles); put("\n");
             put("reading, unpacking, scaling us"); hex(work_us[0]); hex(work_us[1]); hex(work_us[2]); put(" most on the way"); hex(most_on_way); put("\n");
             if (soft) {
-                put("3D tiles, photos, made, failed, us, old way, why"); hex(tiles_3d); hex(photos_3d); hex(heics); hex(heics_bad); hex(work_us[3]); hex(sp_old); hex(sp_why); put("\n");
+                put("3D tiles, photos, made, failed, us, old way, why, cancelled, late"); hex(tiles_3d); hex(photos_3d); hex(heics); hex(heics_bad); hex(work_us[3]); hex(sp_old); hex(sp_why); hex(fj_cancelled); hex(fj_late); put("\n");
                 put("pictures made, failed, scaled, not"); hex(pics); hex(pics_bad); hex(scaled); hex(scaled_bad); put("\n");
             }
         }

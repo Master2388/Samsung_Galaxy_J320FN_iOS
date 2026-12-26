@@ -117,6 +117,7 @@ static struct btn_share *bs;
 static uint32_t keypad_held, eic_held, eic_ok, setup_done, combo_since, combo_on;
 static uint32_t recovery_req;
 extern volatile uint32_t j3_restarting;      /* shim_hw.c */
+extern int j3_torch_set(uint32_t want);     /* battery.c */
 extern void (*volatile j3_halt_fn)(void);
 extern uintptr_t gpt0;
 static struct btn_log blog = { 0, 1 };
@@ -232,6 +233,8 @@ static void btn_step(void *p0, void *p1)
             } else if (now - combo_since >= COMBO_FORCE) {
                 restart_recovery();
             } else if (now - combo_since >= COMBO_HOLD) {
+                if (!recovery_req)
+                    j3_torch_set(0);    /* its chip keeps shining through the restart (Run 256) */
                 recovery_req = 1;
             }
         }
