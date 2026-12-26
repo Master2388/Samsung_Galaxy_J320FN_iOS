@@ -5940,7 +5940,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - Safari played a three-minute AAC track (served by the Mac) without gaps. Pause and play work from Control Center and from the Lock Screen (confirmed by the user). No sound errors in the log. The user found the quality a little poor; it was a synthetic melody, and the speaker path adds gain and a limiter, so the cause is open. Headphones will help to tell.
 - The storage check of the pull was clean, and no app crashed.
 
-## Run 255 (built 27 Dec, all tests passed, not flashed yet): photos on the 3D cities in Maps
+## Run 255 (flashed 27 Dec, KERNEL and SYSTEM, started 00:43:37, result pending): photos on the 3D cities in Maps
 
 - Checked in Apple's code: the table of each 3D tile names the format of its photos. VectorKit knows the numbers 0 to 8 (0 is JPEG); today's tiles say 13, which ends at "C3M3 Unknown material type." So the guess of Run 254 is confirmed by the code.
 - All 90 photos in 45 tiles of the phone's cache have the same settings: HEVC still picture, 512x512, 8 bits, 4:2:0, full range, one slice, a separate piece for each row of blocks.
