@@ -5876,6 +5876,6 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Read in Apple's code:** the app gives up quietly when it gets no microphone device, when the device is "not connected", when the permission check says no, or when the session cannot be made. The permission service (`tccd`) runs.
 - **Not known:** which of these it is, or whether the app stops even earlier.
 
-## Run 250 (built 26 Dec, all tests passed, not flashed yet): log the steps inside Voice Memos
+## Run 250 (flashed 26 Dec, KERNEL and SYSTEM, started 23:03:30, result pending): log the steps inside Voice Memos
 
 - Diagnosis only, no repair expected. `memostep.h` logs 31 steps of the app and of AVFoundation: when each was called, what came back, and error numbers with Apple's name for them. No sound, no names of recordings. Test: `tests/memostep_test.c`.
