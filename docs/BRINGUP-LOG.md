@@ -6127,3 +6127,11 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Read on the Mac:** `backboardd` takes this event on its port `PurpleSystemEventPort` and hands it to `updateDeviceOrientation:`. iOS normally asks CoreMotion, which finds no sensor here and might answer "unknown" at times; `j3touchd` therefore compares about every 1.6 s and repeats itself only if iOS believes something else.
 - **Tests on the Mac:** the positions measured above, between two positions, falling and shaking, the turning of the axes; all other host tests.
 - **Not proven yet:** everything on the phone. Apps that read the motion sensor themselves (compass, level, games) still get nothing: only the turning is passed on.
+
+### Result of Run 264: the screen turns with the phone
+
+- **User:** every test on the list worked: Safari or Notes turning, the scientific calculator, touch while sideways, rotation lock, turning after the screen was off, smooth swiping.
+- **Log:** the sensor answered at once. iOS was told 21 times: 14 times upright, 5 times top to the left, twice flat. No crash reports from this run.
+- **The repeating was needed:** in 13 of the 21 cases iOS had gone back to "unknown". Guess: CoreMotion's own empty answer when an app asks for turning; not traced. `j3touchd` put it right each time.
+- **Not seen in the log:** top to the right and upside down. Top to the right was on the test list, but iOS was never told about it in this run, so that direction rests on the values measured in TWRP and the host test.
+- Storage clean (0 wrong blocks).

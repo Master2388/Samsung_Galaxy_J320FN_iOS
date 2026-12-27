@@ -20,7 +20,7 @@ analysis and differences from those Qualcomm/Exynos ports.
 | M2 SPRD sdhost eMMC driver, partition/rootfs layout | **validated on SM-J320FN** (Runs 3–5): CID/CSD/EXT_CSD, 7456 MB eMMC, full 27-partition GPT map, 24 MHz SDR12, CMD18 multi-block reads, KERNEL header + ext4 SYSTEM superblock verified, CMD24 write + non-destructive CACHE save/restore PASS |
 | M3 patched iOS 9.3.5 iPhone4,1 kernelcache + SC9830 shim boots | **done (Run 149)**. **M3a done** (`docs/M3A-FIRMWARE.md`); **M3b done (Run 24)**: XNU boots with console, timers/FIQ, IOKit kexts (corecrypto POST, AppleKeyStore, AIC, AppleS5L8940XIO, AppleFSCompression) and waits for HFS root media (`docs/M3B-XNU-SHIM.md`, `docs/BRINGUP-LOG.md`); **M3c done (Run 26)**: eMMC md0 rootfs + md1 /private/var mounted, launchd runs; **M3d done (Run 149)**: iOS starts through to the Home Screen, 1 to 2 minutes after a reboot. Setup and activation are skipped (`docs/BRINGUP-LOG.md`) |
 | M4 framebuffer/HID/storage + launchd/backboardd/Lock Screen | **done (Run 154)**: display, eMMC storage, touch, home and volume buttons, launchd, backboardd and the Lock Screen all work. The power button switches the screen off and on (Run 160) |
-| M5 SpringBoard/Home Screen, Mali-400 MP2 GPU (Mesa Lima), daily drivers | **in progress**. Done: Home Screen and several apps (Run 149 on), two CPU cores (Run 152), battery level and charging symbol (Run 155), date and time from the phone's own clock (Run 159), flashlight (Run 160), 4.9 GB of storage (Run 161), the screen put together by the GPU (Run 162), wallpaper (Run 167), app switcher (Run 172), stopwatch and timers (Run 177), apps with OpenGL drawing on the GPU, up to 56 pictures a second (Runs 178 to 184), Settings > About (Run 198), web pages in Safari over a lasting Wi-Fi connection (Run 206), Maps with streets and Satellite (Run 215) and 3D cities (Run 256), sound through the speaker (Runs 237 to 243), vibration (Run 244), microphone (Run 251), earpiece (Run 252), playback controls (Run 254). To do: sensors and GPS, faster app opening, charging control, real sleep |
+| M5 SpringBoard/Home Screen, Mali-400 MP2 GPU (Mesa Lima), daily drivers | **in progress**. Done: Home Screen and several apps (Run 149 on), two CPU cores (Run 152), battery level and charging symbol (Run 155), date and time from the phone's own clock (Run 159), flashlight (Run 160), 4.9 GB of storage (Run 161), the screen put together by the GPU (Run 162), wallpaper (Run 167), app switcher (Run 172), stopwatch and timers (Run 177), apps with OpenGL drawing on the GPU, up to 56 pictures a second (Runs 178 to 184), Settings > About (Run 198), web pages in Safari over a lasting Wi-Fi connection (Run 206), Maps with streets and Satellite (Run 215) and 3D cities (Run 256), sound through the speaker (Runs 237 to 243), vibration (Run 244), microphone (Run 251), earpiece (Run 252), playback controls (Run 254), the screen turns with the phone (Run 264). To do: proximity sensor and GPS, faster app opening, charging control, real sleep |
 | M6 Camera, mobile network and the remaining hardware | **future plans, not started**: rear and front camera, video, calls, SMS and mobile data, Bluetooth, GPS, NFC, cores 3 and 4 (`docs/MILESTONES.md`) |
 
 There is **no UART cable** requirement: M1 uses the AMOLED as its console,
@@ -39,7 +39,7 @@ supply your own legal iOS 9.3.5 IPSW and stock firmware/backups.
 
 ## What works and what does not
 
-As of Run 263 (27 December 2026). Every run is described in
+As of Run 264 (28 December 2026). Every run is described in
 [`docs/BRINGUP-LOG.md`](docs/BRINGUP-LOG.md).
 
 | Works | Not yet |
@@ -59,7 +59,8 @@ As of Run 263 (27 December 2026). Every run is described in
 | Saved Wi-Fi passwords in iOS's keychain (Run 200) | |
 | Settings > General > About: model, serial number, Wi-Fi address (Run 198) | |
 | Ringtones in Settings and key clicks through the speaker, clear (Run 237), volume buttons with their display (Run 238), louder (Runs 239, 242 and 243), volume slider in Control Center (Run 240), lock click and charging sound (Run 243), vibration for ringtones and alerts (Run 244), volume display says "Ringer" (Run 245), alarm, charger noticed at once while locked (Run 246), microphone: recording and playing back in Voice Memos (Run 251), headphones: plug noticed, left and right, volume, Voice Memos stops when they are pulled out (Run 258), ringtones through speaker and headphones together (Run 259), the microphone of a headset in Voice Memos (Run 260), a whole song in Music without gaps, with pause on the middle button of a headset (Run 263), earpiece: Voice Memos plays through it by itself (Run 252), with speaker button (Run 253), sound from a web page in Safari with pause and play in Control Center and on the Lock Screen (Run 254) | Plus and minus on Apple headphones (a signal of Apple's own that this sound chip cannot hear; the phone's volume buttons work); songs can only be put on the phone with a build, one so far |
-| | Bluetooth, GPS, mobile network, sensors |
+| The screen turns with the phone, and the rotation lock works (Run 264) | Apps that read the motion sensor themselves (level, games) |
+| | Bluetooth, GPS, mobile network, proximity sensor (screen off at the ear) |
 
 ## Build and install iOS
 
