@@ -6020,7 +6020,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Pops, a guess:** the driver lost nothing and the loudest samples of the memos are at full scale (0x8000), so the recordings were probably too loud for the format. Not compared with the speaker yet.
 - **Open:** why the volume display did not appear at first.
 
-## Run 259 (built 27 Dec, not flashed yet): speaker and headphones together
+## Run 259 (flashed 27 Dec, KERNEL and SYSTEM, started 14:57:07, result pending): speaker and headphones together
 
 - **Why:** for ringtones iOS takes the mute off speaker and headphones (Run 258); our driver had only one output at a time.
 - **How:** the left converter feeds the speaker, the right one both sides of the headphones (`both_path` in `sound.h`), so each keeps its own volume. In this mode the headphones get left and right mixed; music, which goes to the headphones alone, stays stereo. The headphones stay silent while the wiring changes.
