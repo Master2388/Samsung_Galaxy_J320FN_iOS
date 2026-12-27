@@ -6088,7 +6088,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Button:** not tried, so nothing in the log. It will be tried while a memo or the song plays.
 - Storage clean (0 wrong blocks).
 
-## Run 263 (built 28 Dec, not flashed yet): the song without the checksum
+## Run 263 (flashed 28 Dec, KERNEL and SYSTEM, started 01:19:13, result pending): the song without the checksum
 
 - **For this one song** (by its number in the library) Music leaves iOS's check of the entry out. This replaces "no check is switched off" of Run 262. Every other song is still checked, and copy protection is not touched; the file has none.
 - **Log:** whether iOS knows a number for this phone (only its length, never the number), the length of the checksum after iOS wrote it, and each time Music asks for the file.
