@@ -6041,7 +6041,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Microphone:** speech reached a loudness of 1663 on the headset's microphone, 167 on the phone's own (separate recordings, same gain), silence 11 to 20. Only loudness numbers were kept.
 - **Two tries before that said nothing:** the user could not know when to speak. The Mac now says the steps aloud. "Recognised as a set with a microphone" (Run 258) was too strong: the reading was at its upper end, which an open contact would give too.
 
-## Run 260 (flashed 28 Dec, KERNEL and SYSTEM, started 00:26:26, result pending): headset microphone and button, a song in Music
+## Run 260 (flashed 28 Dec, KERNEL and SYSTEM, started 00:26:26; headset microphone works, song not added): headset microphone and button, a song in Music
 
 - **Read in Apple's code:** `backboardd` and SpringBoard take a wired headset's button as telephone page 0x0B, key 0x21; SpringBoard counts the clicks itself.
 - **Kernel:** as long as something is plugged in, the headset's supply stays on (`hs_on` in `sound.h`), also when no sound plays; the button is only seen then. A set counts as one with a microphone when its contact was seen free; plain headphones ground it all the time, so they never "press". The button is looked at every 20 ms with the others; `j3touchd` passes it on.
@@ -6050,3 +6050,17 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Tests on the Mac:** supplies stay on or go off as they should, both microphone paths, wrong single looks at the button, a sound that starts while it is held, plain headphones; the song's entries on a copy of the phone's library, twice, with SQLite's own check.
 - **Gaps in playback:** the driver counted gaps in Runs 252 to 255, none since, in 27 stretches of sound. A whole song will show whether that is enough.
 - **Not proven yet:** everything on the phone: button, microphone, that Music shows and plays the song, and what the headset's supply costs in battery while it is plugged in.
+
+### Result of Run 260: the headset's microphone works, the song did not get in
+
+- **Proven in the log:** plugged in, the set was seen as one with a microphone; a recording took the headset's microphone and went over to the phone's own when the plug was pulled out during it. No driver error. Storage clean (0 wrong blocks).
+- **Song:** the file was copied, but the library refused the entries ("no such column: SONG_MS"): the names of two numbers were not replaced by the numbers. The test on the Mac used plain numbers and missed it. SQLite took everything back; the library had no song and no damage afterwards.
+- **Button:** no press arrived in the log. Whether it was pressed is not known; the inputs themselves were not logged.
+- **The gaps of Runs 252 to 255 were mostly none:** the driver counted one whenever a sound began within a second after another had ended, because its memory had run empty in between. Two such in this run. Only one, in Run 255, came with iOS being late (about 0.14 s).
+- **User's report:** still to come.
+
+## Run 261 (built 28 Dec, not flashed yet): the song again, true gap counter, button inputs in the log
+
+- `SONG_SQL` in two steps, so that names become numbers; the test now uses names too. Tried on a copy of the library as it is after Run 260.
+- An empty memory after iOS ended a sound by itself is no gap any more.
+- `j3touchd` writes down every change of the two headset inputs (at most 100).

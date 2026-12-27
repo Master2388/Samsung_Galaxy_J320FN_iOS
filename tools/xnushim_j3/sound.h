@@ -289,7 +289,7 @@ static __attribute__((unused)) void snd_tone(volatile uint32_t *out)
 #define RING_LOW   1536u                /* the two clocks differ a little: below LOW a pair is played twice, above HIGH one is left out */
 #define RING_HIGH(r) ((r)->gap + 6144u)
 #define RING_ROOM  4096u                /* stays free: played, but maybe not wiped yet */
-struct snd_ring { volatile uint32_t *buf, *buf2; uint32_t play, put, lead, dirty, holes, lost, nudged, gap; };
+struct snd_ring { volatile uint32_t *buf, *buf2; uint32_t play, put, lead, dirty, holes, lost, nudged, gap, ended; };        /* ended: iOS stopped by itself, so an empty ring is no gap (Run 261) */
 
 static void ring_reset(struct snd_ring *r, volatile uint32_t *buf, uint32_t gap)
 {
@@ -348,10 +348,12 @@ static int ring_put_sides(struct snd_ring *r, const int16_t *s, uint32_t n, uint
 {
     uint32_t i;
     if (!r->lead) {
-        r->holes++;
+        if (!r->ended)
+            r->holes++;
         r->lead = r->gap;
         r->put = (r->play + r->gap) % RING_LEN;
     }
+    r->ended = 0;
     if (n & 1u || r->lead + n + 2u > RING_LEN - RING_ROOM) {
         r->lost++;
         return -1;

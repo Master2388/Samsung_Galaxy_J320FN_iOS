@@ -5,14 +5,17 @@
 #include <stdio.h>
 #include <string.h>
 #include "../tools/iosbin/songsql.h"
+#define SONG_MS 180000
+#define SONG_BYTES 2152257
 static char got[4096];
 static int row(void *p, int n, char **v, char **c) { (void)p; (void)c; for (int i = 0; i < n; i++) { strcat(got, v[i] ? v[i] : "-"); strcat(got, "|"); } return 0; }
 static const char *ask(sqlite3 *d, const char *q) { char *e = 0; got[0] = 0; if (sqlite3_exec(d, q, row, 0, &e)) { puts(e); assert(0); } return got; }
 int main(int argc, char **argv)
 {
-    static const char sql[] = SONG_SQL(180000, 2152257);
+    static const char sql[] = SONG_SQL(SONG_MS, SONG_BYTES);      /* names, as j3mediad.c gives them */
     sqlite3 *d;
     assert(!strncmp(sql, "BEGIN IMMEDIATE;", 16) && !strcmp(sql + sizeof(sql) - 8, "COMMIT;"));
+    assert(!strstr(sql, "SONG_") && strstr(sql, "180000/1000*44100") && strstr(sql, "2152257"));
     if (argc > 1) {
         assert(!sqlite3_open_v2(argv[1], &d, SQLITE_OPEN_READWRITE, 0));
         for (int k = 0; k < 2; k++) {

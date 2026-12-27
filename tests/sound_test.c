@@ -249,6 +249,16 @@ int main(void)
             { int16_t in[4] = { 1000, 2000, 3000, 4000 }; uint32_t k = r.put; assert(!ring_put(&r, in, 4) && mem[k / 2] == right[k / 2] && mem[k / 2]); }
             r.buf2 = 0;
         }
+        {   /* a second sound after the first one has ended: no gap; the same without an end: one */
+            int16_t in[64] = { 0 }; uint32_t k;
+            for (k = 0; k < 2; k++) {
+                ring_reset(&r, mem, RING_GAP); r.holes = 0;
+                assert(!ring_put(&r, in, 64)); r.ended = !k;
+                ring_track(&r, r.lead + 100u); assert(!r.lead);
+                assert(!ring_put(&r, in, 64) && r.holes == k && !r.ended);
+            }
+            r.holes = 0;
+        }
         ring_reset(&r, mem, RING_GAP);          /* nobody plays: full, not overwritten */
         { int16_t in[1024]; for (pass = 0; pass < 1024; pass++) in[pass] = -32768; for (pass = 0; pass < 20; pass++) (void)ring_put(&r, in, 1024); }
         assert(r.lost && (int16_t)mem[RING_GAP / 2] == -IOS_PEAK && !mem[0]);

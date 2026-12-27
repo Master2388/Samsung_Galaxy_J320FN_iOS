@@ -335,7 +335,7 @@ int main(void)
     struct rep r[RING];
     /* time-constraint thread, in 32.768 kHz ticks: 2 ms of work every 16 ms, within 6 ms */
     static const uint32_t rt[4] = { 524u, 66u, 197u, 1u };
-    uint32_t held = 0, hs_held = 0, btn_seen = 0, combo = 0, seen = 0, ticks = 0, logged = 0, i, k;
+    uint32_t held = 0, hs_held = 0, hs_raw = 0, hs_lines = 0, btn_seen = 0, combo = 0, seen = 0, ticks = 0, logged = 0, i, k;
     void *dev, *client = 0;
     int have_seen = 0, rc;
 
@@ -380,6 +380,11 @@ int main(void)
                 }
                 btn_seen = c;
             }
+        }
+        if (btn[0] == 0x4a33424eu && ((btn[4] ^ hs_raw) & 0x108u) && hs_lines < 100u) {
+            hs_raw = btn[4];
+            hs_lines++;
+            LOG("headset inputs %x\n", hs_raw);         /* 100 plugged in, 8 microphone contact grounded, 80000000 counted as pressed */
         }
         if (btn[0] == 0x4a33424eu && btn[4] >> 31 != hs_held) {
             hs_held ^= 1u;

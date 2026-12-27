@@ -21,8 +21,8 @@ ed671ffbc3a2280892f64a503157246d2ef33a96
 a884c943e9723e97fea7f09e6977aca6c814143a
 # /usr/lib/libj3probe.dylib (Run141: log the touch contact test and CPU speed)
 923c5e44a6a03c4a324f348a5629235b1f671daf
-# /usr/libexec/j3touchd (Run260: headset button)
-16eab3eec1e16a12dd666765402dc882acab4d4b
+# /usr/libexec/j3touchd (Run261: headset button)
+6c08e4ee1b0e7329829f9ce6f3bfd5623c3ca2e6
 # /usr/lib/libj3probe.dylib (Run248: logs whether iOS has a sound input)
 86b1f247dc972f6e028216ed7d4d60d999bda177
 # /usr/libexec/j3gltest (Run161: OpenGL ES test, speed breakdown)
@@ -53,8 +53,8 @@ fba2b81ae5c78205ffe4b6dd530ff66ae220ea29
 af1b6c89c418ff78014991ac4cf3e02a132e78c1
 # /usr/lib/libj3media.dylib (Run249: also logs each step on the way to the microphone)
 152514390a10b8a9754d69965be56df63a591dcf
-# /usr/libexec/j3mediad (Run260: also puts the test song into Music, once)
-05b334246bbafd2e882a6f4828dae79b728ca30c
+# /usr/libexec/j3mediad (Run261: also puts the test song into Music, once)
+0cdb75179acb69a6de91c674f4a8829acc9056d0
 # /usr/sbin/mediaserverd (Run232: Apple's, loads libj3media.dylib)
 b28956e779ba8c3a085193b8fe219874cdf3b4fe
 # /Library/Audio/Plug-Ins/HAL/J3Codec.pdev/J3Codec (Run260: also logs the headset)

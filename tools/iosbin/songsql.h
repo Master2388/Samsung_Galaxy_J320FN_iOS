@@ -3,7 +3,9 @@
  * each letter as in the entries that iOS made itself, then the lengths.  The triggers of item_store set in_my_library.  All or nothing. */
 #define SONG_FOLDER "iTunes_Control/Music/F00"
 #define SONG_FILE   "J3TT.m4a"
-#define SONG_SQL(ms, bytes) \
+/* two steps, so that names given for the numbers are replaced before they become text (Run 260 failed there) */
+#define SONG_SQL(ms, bytes) SONG_SQL_(ms, bytes)
+#define SONG_SQL_(ms, bytes) \
     "BEGIN IMMEDIATE;" \
     "INSERT OR IGNORE INTO sort_map VALUES('Test',26306674688,19,X'304F314D4F010801DC0800')," \
     "('Test Album',26843545600,19,X'304F314D4F04293F2B5141010E01DCC1DC0900'),('Test Artist',27380416512,19,X'304F314D4F04294B4F394D4F010F01DCC1DC0900')," \

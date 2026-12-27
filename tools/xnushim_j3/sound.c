@@ -515,6 +515,7 @@ int j3_sound_call(uint32_t op, const int16_t *pcm, uint32_t bytes, uint64_t *out
     if (op)
         out_want = to;
     if (!op) {
+        ring.ended = 1;
         if (quiet < QUIET_OFF - 25u)
             quiet = QUIET_OFF - 25u;            /* what is in the ring is still played */
         mic_quiet = MIC_QUIET_OFF;
