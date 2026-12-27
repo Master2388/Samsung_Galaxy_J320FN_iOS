@@ -6088,10 +6088,18 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Button:** not tried, so nothing in the log. It will be tried while a memo or the song plays.
 - Storage clean (0 wrong blocks).
 
-## Run 263 (flashed 28 Dec, KERNEL and SYSTEM, started 01:19:13, result pending): the song without the checksum
+## Run 263 (flashed 28 Dec, KERNEL and SYSTEM, started 01:19:13): the song without the checksum
 
 - **For this one song** (by its number in the library) Music leaves iOS's check of the entry out. This replaces "no check is switched off" of Run 262. Every other song is still checked, and copy protection is not touched; the file has none.
 - **Log:** whether iOS knows a number for this phone (only its length, never the number), the length of the checksum after iOS wrote it, and each time Music asks for the file.
 - `j3mediad` writes the entries afresh and copies the file again, once.
 - **Tests on the Mac:** entries on a copy of the library from Run 262, twice; all host tests.
 - **Not proven yet:** that nothing else stands in the way of playing, a whole song without gaps, the button.
+
+### Result of Run 263: a whole song plays, the middle button works; sound is done
+
+- **Song (user, log):** plays from start to end (4:14) on headphones without a gap; the driver counted none either. Music asked for the file four times and got it each time.
+- **Middle button (user, log):** pauses and goes on. Two presses arrived in SpringBoard, each became media command 2 (play or pause). So nothing was wrong with it in Run 261 either: there was nothing to pause.
+- **Checksum:** iOS does know a number for this phone (20 bytes), so the guess of Run 262 was wrong; the checksum still comes out empty. Why is open. Songs that arrive another way later (USB, store) will meet the same check.
+- **Plus and minus of Apple's headphones:** do nothing, and none of the inputs we watch changed. Apple's patents describe them as tones on the microphone wire, typically 75 to 300 kHz. The sound chip samples at 96 kHz at most, so it hears up to 48 kHz. Taken as not possible with this hardware (from the patents and the chip's limits, not measured). The phone's own volume buttons work with headphones. Headsets made for Android use resistors instead; Samsung's driver can tell those apart, ours does not yet, and there is none here to try.
+- Storage clean (0 wrong blocks).
