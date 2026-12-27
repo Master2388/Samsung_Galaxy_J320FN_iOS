@@ -53,7 +53,7 @@ static int same(const char *a, const char *b);
 unsigned __udivsi3(unsigned n, unsigned d);
 unsigned __udivsi3(unsigned n, unsigned d) { return sp_div(n, d); }        /* the compiler calls this for every division */
 static unsigned skipped[4];
-static int is_app, is_accounts, is_geo, is_maps, is_memo;        /* Safari or Notes; accountsd; geod */
+static int is_app, is_accounts, is_geo, is_maps, is_memo, is_music;        /* Safari or Notes; accountsd; geod */
 static void no_mc(id self, SEL cmd) { (void)self; (void)cmd; skipped[0]++; }
 static void no_mc_pub(id self, SEL cmd) { (void)self; (void)cmd; skipped[1]++; }
 static void no_ids(id self, SEL cmd, BOOL launch, id services, id commands, unsigned caps)
@@ -612,6 +612,42 @@ static void tile_hook(void)
     }
 }
 
+/* Music (Run 262).  iOS keeps a checksum with every song in the library (item_extra.integrity, made with this phone's own number) and forgets where the
+ * file is when it is missing: in Run 261 our song could be seen but not played.  iTunes or the store would write it.  The song that j3mediad adds is the
+ * user's own file without copy protection, so ask iOS's library code to write the checksum, in Music itself, where it is checked too. */
+#define SONG_PID 320300000101LL
+#define SONG_CHECK "ML3TrackIntegrityVerify(item_extra.integrity, item.item_pid, item.media_type, item_extra.location, item_extra.file_size)"
+static void *song_sign(void *arg)
+{
+    id (*send)(id, SEL) = (id (*)(id, SEL))objc_msgSend, pool, lib, song, raw, text, good;
+    unsigned i, had;
+    BOOL done = 0;
+    for (i = 0; i < 6; i++) {
+        usleep(i ? 2000000 : 700000);
+        pool = send(send((id)objc_getClass("NSAutoreleasePool"), sel_registerName("alloc")), sel_registerName("init"));
+        lib = send((id)objc_getClass("ML3MusicLibrary"), sel_registerName("sharedLibrary"));
+        song = lib ? send((id)objc_getClass("ML3Track"), sel_registerName("alloc")) : 0;
+        song = song ? ((id (*)(id, SEL, long long, id))objc_msgSend)(song, sel_registerName("initWithPersistentID:inLibrary:"), SONG_PID, lib) : 0;
+        if (!song || !((BOOL (*)(id, SEL))objc_msgSend)(song, sel_registerName("existsInLibrary"))) {
+            put(song ? "song: not in the library\n" : "song: no library\n");
+            continue;                           /* the pool stays: only a few times, and a little */
+        }
+        raw = send(song, sel_registerName("rawIntegrity"));
+        had = raw && ((BOOL (*)(id, SEL, SEL))objc_msgSend)(raw, sel_registerName("respondsToSelector:"), sel_registerName("bytes")) ? (unsigned)ask(raw, "length") : 0;
+        if (!had)
+            done = ((BOOL (*)(id, SEL))objc_msgSend)(song, sel_registerName("updateIntegrity"));
+        text = ((id (*)(id, SEL, const char *))objc_msgSend)((id)objc_getClass("NSString"), sel_registerName("stringWithUTF8String:"), SONG_CHECK);
+        good = ((id (*)(id, SEL, id))objc_msgSend)(song, sel_registerName("valueForProperty:"), text);
+        put("song: had, wrote, good"); hex(had); hex((unsigned)done & 0xff);
+        hex(good && ((BOOL (*)(id, SEL, SEL))objc_msgSend)(good, sel_registerName("respondsToSelector:"), sel_registerName("boolValue")) ? (unsigned)ask(good, "boolValue") & 0xff : 0xee);
+        put("\n");
+        send(pool, sel_registerName("drain"));
+        if (had || done)
+            break;
+    }
+    return arg;
+}
+
 static BOOL yes_vib(id self, SEL cmd) { (void)self; (void)cmd; return 1; }
 static void hooks(void)
 {
@@ -1078,6 +1114,7 @@ __attribute__((constructor)) static void start(void)
         is_accounts = n && same(n, "accountsd");
         is_geo = n && same(n, "geod");
         is_maps = n && same(n, "Maps");     /* also is_app */
+        is_music = n && same(n, "Music");           /* also is_app */
         is_memo = n && same(n, "VoiceMemos");      /* Run 249, also is_app: looks at every thread, because this one waits */
         is_app = n && !is_accounts && !is_geo && !same(n, "wifid") && !same(n, "Preferences");
         if (is_accounts)
@@ -1132,5 +1169,7 @@ __attribute__((constructor)) static void start(void)
         return;
     { unsigned (*slide)(unsigned); *(void **)&slide = dlsym(d, "_dyld_get_image_vmaddr_slide");
       put("slide"); hex(slide ? slide(0) : 0); put(" task_threads"); hex((unsigned)(unsigned long)p_threads); put("\n"); }
+    if (is_music)
+        (void)make(&t, 0, song_sign, 0);
     (void)make(&t, 0, watch, 0);
 }

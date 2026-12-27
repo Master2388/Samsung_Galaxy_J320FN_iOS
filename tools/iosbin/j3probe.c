@@ -1042,6 +1042,14 @@ static void rep_menu_held(id self, SEL cmd)
     wtime("HOME held");
     orig_menu_held(self, cmd);
 }
+/* The button of a headset (Run 262): only logged, to see how far a press gets. */
+ORIG(hs_down, menu_fn_t);
+ORIG(hs_up, menu_fn_t);
+typedef void (*media_cmd_fn_t)(id, SEL, unsigned);
+ORIG(media_cmd, media_cmd_fn_t);
+static void rep_hs_down(id self, SEL cmd, void *ev) { wtime("HEADSET down"); orig_hs_down(self, cmd, ev); }
+static void rep_hs_up(id self, SEL cmd, void *ev) { wtime("HEADSET up"); orig_hs_up(self, cmd, ev); }
+static void rep_media_cmd(id self, SEL cmd, unsigned what) { wkv("HEADSET", "command", what); orig_media_cmd(self, cmd, what); }
 /* Control Center opens from the lock screen but not from the home screen: log every condition iOS checks. */
 typedef BOOL (*cc_begin_fn_t)(id, SEL, id);
 ORIG(cc_begin, cc_begin_fn_t);
@@ -1712,6 +1720,9 @@ __attribute__((constructor)) static void probe_init(void)
     install_inst("SpringBoard", "_handleMenuButtonEvent", (IMP)rep_menu_action, (IMP *)&orig_menu_action);
     install_inst("SpringBoard", "handleMenuDoubleTap", (IMP)rep_menu_double, (IMP *)&orig_menu_double);
     install_inst("SpringBoard", "_menuButtonWasHeld", (IMP)rep_menu_held, (IMP *)&orig_menu_held);
+    install_inst("SpringBoard", "_headsetButtonDown:", (IMP)rep_hs_down, (IMP *)&orig_hs_down);
+    install_inst("SpringBoard", "_headsetButtonUp:", (IMP)rep_hs_up, (IMP *)&orig_hs_up);
+    install_inst("UIApplication", "_sendHeadsetOriginatedMediaRemoteCommand:", (IMP)rep_media_cmd, (IMP *)&orig_media_cmd);
     {
         IMP old;
         install_class("AVFlashlight", "hasFlashlight", (IMP)rep_fl_yes, &old);

@@ -13,8 +13,7 @@ extern int mkdir(const char *, unsigned short);
 extern int chown(const char *, unsigned, unsigned);
 extern void *dlopen(const char *, int);
 #include "media_names.h"
-#include "song_size.h"
-#include "songsql.h"
+#include "song_sql.h"             /* made by tools/sound/songsql.py */
 #define WAIT_S  25                       /* Run 251; 120 before: the helper starts with SpringBoard, whose Lock Screen is there after about 12 s */
 #define WATCH_S 0x7ffffff0              /* looks, not seconds: no end */
 #define UP_S    10
@@ -97,12 +96,12 @@ static int submit(void)
     return send(job, "SubmitJob");
 }
 
-/* The test song for Music, once (Run 260): the file into iTunes's folder, then its entries into the library.  Before the sound service starts, so that
+/* One song for Music, once (Run 260 a test song, Run 262 a real one in its place): the file into iTunes's folder, then its entries into the library.  Before the sound service starts, so that
  * nobody plays from it yet; other users of the library are respected by SQLite's own locks.  A note says that it was done: a song that was deleted in
  * Music does not come back. */
 #define MEDIA     "/var/mobile/Media/"
-#define SONG_FROM "/usr/share/J3TT.m4a"
-#define SONG_NOTE "/var/log/j3song.done"
+#define SONG_FROM "/usr/share/J3S1.mp3"
+#define SONG_NOTE "/var/log/j3song2.done"
 static int song(void)
 {
     static char buf[32768];
@@ -133,12 +132,13 @@ static int song(void)
     e = q_open(MEDIA "iTunes_Control/iTunes/MediaLibrary.sqlitedb", &db, 2, 0);         /* read and write, never create */
     if (!e) {
         q_wait(db, 8000);
-        e = q_exec(db, SONG_SQL(SONG_MS, SONG_BYTES), 0, 0, &why);
+        e = q_exec(db, SONG_TEXT, 0, 0, &why);
         if (e && why) { put("song: "); put(why); put("\n"); }
         if (e) (void)q_exec(db, "ROLLBACK", 0, 0, 0);
     }
     if (db) (void)q_close(db);
     if (e) return -100 - e;
+    (void)unlink(MEDIA SONG_FOLDER "/J3TT.m4a");                  /* the test song */
     if ((f = open(SONG_NOTE, 0x0601, 0644)) >= 0) (void)close(f);
     return 0;
 }

@@ -6059,8 +6059,24 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **The gaps of Runs 252 to 255 were mostly none:** the driver counted one whenever a sound began within a second after another had ended, because its memory had run empty in between. Two such in this run. Only one, in Run 255, came with iOS being late (about 0.14 s).
 - **User's report:** still to come.
 
-## Run 261 (flashed 28 Dec, KERNEL and SYSTEM, started 00:39:50, result pending): the song again, true gap counter, button inputs in the log
+## Run 261 (flashed 28 Dec, KERNEL and SYSTEM, started 00:39:50): the song again, true gap counter, button inputs in the log
 
 - `SONG_SQL` in two steps, so that names become numbers; the test now uses names too. Tried on a copy of the library as it is after Run 260.
 - An empty memory after iOS ended a sound by itself is no gap any more.
 - `j3touchd` writes down every change of the two headset inputs (at most 100).
+
+### Result of Run 261: the song is in the list but does not play; every button press is seen
+
+- **Song:** the entries went in and Music showed the track. Tapped, it turned grey and "cannot be played". In the library afterwards the place of the file was empty (`location` and `base_location_id`), the file itself was still there: iOS had cleared the entry.
+- **Reason, read in Apple's code:** before playing, Music asks for the song's file "with integrity check". `item_extra.integrity` holds a checksum over number, kind, place and size of the song, made with the phone's own number; ours was empty. iTunes or the store writes it. That this is the only obstacle is a guess until the song plays.
+- **Button:** the kernel saw every press and `j3touchd` passed each on. "Did nothing" is no proof against it: in this run nothing was played, only recorded, so there was nothing to pause. Whether iOS answers is open.
+- **No gap** counted. Storage clean (0 wrong blocks).
+
+## Run 262 (built 28 Dec, not flashed yet): a real song, its checksum written by iOS, button presses logged in SpringBoard
+
+- **Song:** the user's own file (MP3, 4:14) takes the place of the test track; file and names stay out of this repository. `tools/sound/songsql.py` reads length and rate from the file, works out the places in Music's sort list from a copy of the library, and writes the entries as a header in `out/`. `j3mediad` applies them once, removes the test track's entries and file, and leaves a new note.
+- **Sort keys:** the rule was worked out again from iOS's own entries and agrees with all that are made of letters; three of the four keys of the test track were off by one in the last byte (harmless).
+- **Checksum:** Music now loads `libj3wifid.dylib` as Safari and Notes do. In Music it asks iOS's own library code (`-[ML3Track updateIntegrity]`) to write the checksum for this one song, then has iOS check it and logs the answer. No check is switched off, and the file has no copy protection.
+- **Button:** `libj3probe.dylib` logs each press that reaches SpringBoard and each command it sends to the playing app.
+- **Tests on the Mac:** entries on a copy of the library from Run 261, twice, SQLite's own check; all host tests.
+- **Not proven yet:** everything on the phone, first of all that iOS can make the checksum here, and that Music still starts with the extra library.

@@ -39,7 +39,7 @@ supply your own legal iOS 9.3.5 IPSW and stock firmware/backups.
 
 ## What works and what does not
 
-As of Run 259 (27 December 2026). Every run is described in
+As of Run 261 (27 December 2026). Every run is described in
 [`docs/BRINGUP-LOG.md`](docs/BRINGUP-LOG.md).
 
 | Works | Not yet |
@@ -58,7 +58,7 @@ As of Run 259 (27 December 2026). Every run is described in
 | Wi-Fi (2.4 GHz): on and off, list of networks (Run 196), connecting to a WPA2 network with a password, "incorrect password" (Run 202), internet in apps (Run 204), tick and IP address in Settings, web pages (Run 205), a connection that lasts (Run 206) | Networks without a password or with WPA3 only. Wi-Fi was lost once after about 37 minutes with the screen off (Run 227) |
 | Saved Wi-Fi passwords in iOS's keychain (Run 200) | |
 | Settings > General > About: model, serial number, Wi-Fi address (Run 198) | |
-| Ringtones in Settings and key clicks through the speaker, clear (Run 237), volume buttons with their display (Run 238), louder (Runs 239, 242 and 243), volume slider in Control Center (Run 240), lock click and charging sound (Run 243), vibration for ringtones and alerts (Run 244), volume display says "Ringer" (Run 245), alarm, charger noticed at once while locked (Run 246), microphone: recording and playing back in Voice Memos (Run 251), headphones: plug noticed, left and right, volume, Voice Memos stops when they are pulled out (Run 258), ringtones through speaker and headphones together (Run 259), earpiece: Voice Memos plays through it by itself (Run 252), with speaker button (Run 253), sound from a web page in Safari with pause and play in Control Center and on the Lock Screen (Run 254) | Headphones; a whole song in Music is untested (no music on the phone) |
+| Ringtones in Settings and key clicks through the speaker, clear (Run 237), volume buttons with their display (Run 238), louder (Runs 239, 242 and 243), volume slider in Control Center (Run 240), lock click and charging sound (Run 243), vibration for ringtones and alerts (Run 244), volume display says "Ringer" (Run 245), alarm, charger noticed at once while locked (Run 246), microphone: recording and playing back in Voice Memos (Run 251), headphones: plug noticed, left and right, volume, Voice Memos stops when they are pulled out (Run 258), ringtones through speaker and headphones together (Run 259), the microphone of a headset in Voice Memos (Run 260), earpiece: Voice Memos plays through it by itself (Run 252), with speaker button (Run 253), sound from a web page in Safari with pause and play in Control Center and on the Lock Screen (Run 254) | The middle button of a headset does nothing yet; a song in Music shows up but does not play (Run 261) |
 | | Bluetooth, GPS, mobile network, sensors |
 
 ## Build and install iOS
