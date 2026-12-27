@@ -6072,7 +6072,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Button:** the kernel saw every press and `j3touchd` passed each on. "Did nothing" is no proof against it: in this run nothing was played, only recorded, so there was nothing to pause. Whether iOS answers is open.
 - **No gap** counted. Storage clean (0 wrong blocks).
 
-## Run 262 (built 28 Dec, not flashed yet): a real song, its checksum written by iOS, button presses logged in SpringBoard
+## Run 262 (flashed 28 Dec, KERNEL and SYSTEM, started 01:00:08, result pending): a real song, its checksum written by iOS, button presses logged in SpringBoard
 
 - **Song:** the user's own file (MP3, 4:14) takes the place of the test track; file and names stay out of this repository. `tools/sound/songsql.py` reads length and rate from the file, works out the places in Music's sort list from a copy of the library, and writes the entries as a header in `out/`. `j3mediad` applies them once, removes the test track's entries and file, and leaves a new note.
 - **Sort keys:** the rule was worked out again from iOS's own entries and agrees with all that are made of letters; three of the four keys of the test track were off by one in the last byte (harmless).
