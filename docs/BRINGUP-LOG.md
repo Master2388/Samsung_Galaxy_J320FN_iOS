@@ -6120,7 +6120,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Proximity sensor:** Capella CM36672P on a bus of its own made from two GPIO lines, address 0x60. Read 0 even with a hand over it. Guess: it only measures once switched on.
 - There is no light sensor.
 
-## Run 264 (built 28 Dec, not flashed yet): the screen turns with the phone
+## Run 264 (flashed 28 Dec, KERNEL and SYSTEM, started 01:45:48): the screen turns with the phone
 
 - **Kernel** (`accel.h`, `battery.c`): reads the motion sensor five times a second while the screen is lit and suspends it when the screen is dark. This is the first time we write to this chip: working mode, range and filter, three registers as in Samsung's public driver. After five failures in a row it is left alone. Battery and charger are still read once a second.
 - **`j3touchd`:** works out how the phone is held (two readings in a row must agree; between two positions nothing changes) and tells `backboardd` with the system event iOS has for this (type 0x32). `backboardd` itself is not changed, and the rotation lock should keep working, because the event goes through iOS's own check of it.
