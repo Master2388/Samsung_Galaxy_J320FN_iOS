@@ -101,7 +101,7 @@ static int submit(void)
  * Music does not come back. */
 #define MEDIA     "/var/mobile/Media/"
 #define SONG_FROM "/usr/share/J3S1.mp3"
-#define SONG_NOTE "/var/log/j3song2.done"
+#define SONG_NOTE "/var/log/j3song3.done"
 static int song(void)
 {
     static char buf[32768];

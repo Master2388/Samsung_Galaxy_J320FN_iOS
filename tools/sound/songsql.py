@@ -7,7 +7,7 @@ A place in sort_map is a number between those of the two neighbours; sections ar
 4 + n for the last n, 0.  All of iOS's own entries made of letters agree with this (tests/songsql_test.py checks them)."""
 import sqlite3, struct, sys
 
-NEW, OLD = 320300000101, 320300000001           # our song; the test track of Runs 260 and 261, which goes
+NEW, OLD = 320300000101, 320300000001           # our song, written afresh; the test track of Runs 260 and 261, which goes
 FOLDER, FILE, GENRE = "iTunes_Control/Music/F00", "J3S1.mp3", 3203002
 
 
@@ -64,11 +64,11 @@ def sql(data, db, title, artist, album, genre):
     sec = {n: ord(sorted_name(n)[0].upper()) - 65 for n in place}
     pair = lambda n: "%d,%d" % (place[n], sec[n])
     out = ["BEGIN IMMEDIATE"]
-    out += ["DELETE FROM %s WHERE %s=%d" % (t, c, OLD + d) for t, c, d in (
+    out += ["DELETE FROM %s WHERE %s=%d" % (t, c, song + d) for song in (OLD, NEW) for t, c, d in (
         ("item", "item_pid", 0), ("item_extra", "item_pid", 0), ("item_playback", "item_pid", 0), ("item_stats", "item_pid", 0), ("item_video", "item_pid", 0),
         ("item_search", "item_pid", 0), ("item_store", "item_pid", 0), ("item_artist", "item_artist_pid", 1), ("album_artist", "album_artist_pid", 2),
         ("album", "album_pid", 3))]
-    out += ["DELETE FROM genre WHERE genre_id=3203001", "DELETE FROM sort_map WHERE name IN('Test','Test Album','Test Artist','Test Track')"]
+    out += ["DELETE FROM genre WHERE genre_id IN(3203001,%d)" % GENRE, "DELETE FROM sort_map WHERE name IN('Test','Test Album','Test Artist','Test Track')"]
     out += ["INSERT OR IGNORE INTO sort_map VALUES(%s,%s,X'%s')" % (q(n), pair(n), key(sorted_name(n)).hex().upper()) for n in place]
     out += [
         "INSERT OR IGNORE INTO base_location VALUES(3840,'%s')" % FOLDER,

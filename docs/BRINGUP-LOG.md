@@ -6067,12 +6067,12 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 
 ### Result of Run 261: the song is in the list but does not play; every button press is seen
 
-- **Song:** the entries went in and Music showed the track. Tapped, it turned grey and "cannot be played". In the library afterwards the place of the file was empty (`location` and `base_location_id`), the file itself was still there: iOS had cleared the entry.
+- **Song:** the entries went in and Music showed the track. Tapped, it turned grey and "cannot be played". In the library afterwards the place of the file was empty (`location` and `base_location_id`) and the copied file was gone: iOS had cleared the entry and deleted the file (the file was first noted here as still there; corrected after Run 262).
 - **Reason, read in Apple's code:** before playing, Music asks for the song's file "with integrity check". `item_extra.integrity` holds a checksum over number, kind, place and size of the song, made with the phone's own number; ours was empty. iTunes or the store writes it. That this is the only obstacle is a guess until the song plays.
 - **Button:** the kernel saw every press and `j3touchd` passed each on. "Did nothing" is no proof against it: in this run nothing was played, only recorded, so there was nothing to pause. Whether iOS answers is open.
 - **No gap** counted. Storage clean (0 wrong blocks).
 
-## Run 262 (flashed 28 Dec, KERNEL and SYSTEM, started 01:00:08, result pending): a real song, its checksum written by iOS, button presses logged in SpringBoard
+## Run 262 (flashed 28 Dec, KERNEL and SYSTEM, started 01:00:08): a real song, its checksum written by iOS, button presses logged in SpringBoard
 
 - **Song:** the user's own file (MP3, 4:14) takes the place of the test track; file and names stay out of this repository. `tools/sound/songsql.py` reads length and rate from the file, works out the places in Music's sort list from a copy of the library, and writes the entries as a header in `out/`. `j3mediad` applies them once, removes the test track's entries and file, and leaves a new note.
 - **Sort keys:** the rule was worked out again from iOS's own entries and agrees with all that are made of letters; three of the four keys of the test track were off by one in the last byte (harmless).
@@ -6080,3 +6080,18 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Button:** `libj3probe.dylib` logs each press that reaches SpringBoard and each command it sends to the playing app.
 - **Tests on the Mac:** entries on a copy of the library from Run 261, twice, SQLite's own check; all host tests.
 - **Not proven yet:** everything on the phone, first of all that iOS can make the checksum here, and that Music still starts with the extra library.
+
+### Result of Run 262: Music starts with the extra library, but iOS makes no checksum
+
+- **Song:** entries added, Music opened and showed it; tapped, "cannot be played". The log: no checksum before, iOS's own function reported success, but the check still said no, and the library holds none. Afterwards the place was empty and the copied file deleted.
+- **Read in Apple's code:** when the check fails, `_cachedLocalPlaybackAssetFilePathWithIntegrityCheck:...` empties the entry and removes the file. The checksum is made from the entry and `UniqueDeviceIDData`; if making it fails, iOS writes "nothing" and still reports success. That the phone's number is missing here is a guess.
+- **Button:** not tried, so nothing in the log. It will be tried while a memo or the song plays.
+- Storage clean (0 wrong blocks).
+
+## Run 263 (built 28 Dec, not flashed yet): the song without the checksum
+
+- **For this one song** (by its number in the library) Music leaves iOS's check of the entry out. This replaces "no check is switched off" of Run 262. Every other song is still checked, and copy protection is not touched; the file has none.
+- **Log:** whether iOS knows a number for this phone (only its length, never the number), the length of the checksum after iOS wrote it, and each time Music asks for the file.
+- `j3mediad` writes the entries afresh and copies the file again, once.
+- **Tests on the Mac:** entries on a copy of the library from Run 262, twice; all host tests.
+- **Not proven yet:** that nothing else stands in the way of playing, a whole song without gaps, the button.

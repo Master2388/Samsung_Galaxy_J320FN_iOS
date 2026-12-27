@@ -614,11 +614,32 @@ static void tile_hook(void)
 
 /* Music (Run 262).  iOS keeps a checksum with every song in the library (item_extra.integrity, made with this phone's own number) and forgets where the
  * file is when it is missing: in Run 261 our song could be seen but not played.  iTunes or the store would write it.  The song that j3mediad adds is the
- * user's own file without copy protection, so ask iOS's library code to write the checksum, in Music itself, where it is checked too. */
+ * user's own file without copy protection, so ask iOS's library code to write the checksum, in Music itself, where it is checked too.
+ * In Run 262 none came out, and iOS then deleted its copy of the file.  So log whether iOS knows this phone's number at all (only its length), and for
+ * this one song leave the check out (my_path): every other song is still checked, and so is copy protection. */
 #define SONG_PID 320300000101LL
+#define SONG_FILE_SEL "_cachedLocalPlaybackAssetFilePathWithIntegrityCheck:returningAssetQuality:protectionType:usesPurchaseBundle:"
 #define SONG_CHECK "ML3TrackIntegrityVerify(item_extra.integrity, item.item_pid, item.media_type, item_extra.location, item_extra.file_size)"
+static unsigned paths[2];                               /* asked for our song; answered with a file */
+static id (*real_path)(id, SEL, BOOL, unsigned *, unsigned *, BOOL *);
+static id my_path(id self, SEL cmd, BOOL check, unsigned *quality, unsigned *protection, BOOL *bundle)
+{
+    id item = ((id (*)(id, SEL))objc_msgSend)(self, sel_registerName("mediaItem")), r;
+    BOOL ours = item && ((unsigned long long (*)(id, SEL))objc_msgSend)(item, sel_registerName("persistentID")) == SONG_PID;
+    r = real_path(self, cmd, ours ? 0 : check, quality, protection, bundle);
+    if (ours && paths[0]++ < 20) {
+        paths[1] += r != 0;
+        put("song: file asked, check, found"); hex(paths[0]); hex((unsigned)check & 0xff); hex(paths[1]); put("\n");
+    }
+    return r;
+}
 static void *song_sign(void *arg)
 {
+    { id (*gestalt)(id), n;             /* the number itself is never written down */
+      *(void **)&gestalt = dlsym((void *)-2, "MGCopyAnswer");
+      n = ((id (*)(id, SEL, const char *))objc_msgSend)((id)objc_getClass("NSString"), sel_registerName("stringWithUTF8String:"), "UniqueDeviceIDData");
+      n = gestalt && n ? gestalt(n) : 0;
+      put("song: length of the phone's number"); hex(n ? (unsigned)ask(n, "length") : 0); put("\n"); }
     id (*send)(id, SEL) = (id (*)(id, SEL))objc_msgSend, pool, lib, song, raw, text, good;
     unsigned i, had;
     BOOL done = 0;
@@ -636,6 +657,8 @@ static void *song_sign(void *arg)
         had = raw && ((BOOL (*)(id, SEL, SEL))objc_msgSend)(raw, sel_registerName("respondsToSelector:"), sel_registerName("bytes")) ? (unsigned)ask(raw, "length") : 0;
         if (!had)
             done = ((BOOL (*)(id, SEL))objc_msgSend)(song, sel_registerName("updateIntegrity"));
+        raw = send(song, sel_registerName("rawIntegrity"));
+        put("song: length now"); hex(raw && ((BOOL (*)(id, SEL, SEL))objc_msgSend)(raw, sel_registerName("respondsToSelector:"), sel_registerName("bytes")) ? (unsigned)ask(raw, "length") : 0); put("\n");
         text = ((id (*)(id, SEL, const char *))objc_msgSend)((id)objc_getClass("NSString"), sel_registerName("stringWithUTF8String:"), SONG_CHECK);
         good = ((id (*)(id, SEL, id))objc_msgSend)(song, sel_registerName("valueForProperty:"), text);
         put("song: had, wrote, good"); hex(had); hex((unsigned)done & 0xff);
@@ -1169,7 +1192,9 @@ __attribute__((constructor)) static void start(void)
         return;
     { unsigned (*slide)(unsigned); *(void **)&slide = dlsym(d, "_dyld_get_image_vmaddr_slide");
       put("slide"); hex(slide ? slide(0) : 0); put(" task_threads"); hex((unsigned)(unsigned long)p_threads); put("\n"); }
-    if (is_music)
+    if (is_music) {
+        put(swap("MPMediaLibraryPlaybackItemMetadata", SONG_FILE_SEL, (IMP)my_path, &real_path) ? "hook song\n" : "no hook for the song\n");
         (void)make(&t, 0, song_sign, 0);
+    }
     (void)make(&t, 0, watch, 0);
 }
