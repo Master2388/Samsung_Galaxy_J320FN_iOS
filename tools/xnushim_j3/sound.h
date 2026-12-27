@@ -121,6 +121,23 @@ static const struct snd_step hp_path[] = {
     { A(0x38), 3u << 10, 3u << 10, 0 },
     { A(0x4c), 0x0ff0, HP_GAIN << 8 | HP_GAIN << 4, 0 },
 };
+/* Speaker and headphones together, as iOS wants it for ringtones and alarms (Run 259): after hp_path.  The left converter then feeds the speaker, the
+ * right one both sides of the headphones, so that each has its own volume.  The speaker's values are those of snd_path; snd_amp_on follows. */
+static const struct snd_step both_path[] = {
+    { A(0x4c), 0x0ff0, 0, 0 },          /* headphones silent while they change over */
+    { A(0x38), 0x03fc, 1u << 6 | 1u << 2, 0 },
+    { A(0x24), 1u << 4, 1u << 4, 0 },
+    { A(0x34), 0xff00, 1u << 13, 0 },
+    { A(0x48), 0xf000, 10u << 12, 0 },
+    { A(0x0c), 7u << 11, 0, 0 },
+    { A(0x0c), 7u << 8, 7u << 8, 0 },
+    { A(0x14), 7u << 13, 7u << 13, 0 },
+    { A(0x00), 1u << 11, 1u << 11, 0 },
+    { A(0x2c), 0xf000, 1u << 13, 0 },
+    { A(0x00), 1u << 14, 0, 0 },
+    { A(0x00), 1u << 15, 1u << 15, 20 },
+    { A(0x4c), 0x0ff0, HP_GAIN << 8 | HP_GAIN << 4, 0 },
+};
 static const struct snd_step hp_off[] = {       /* before snd_off */
     { A(0x4c), 0x0ff0, 0, 2 },
     { A(0x38), 3u << 10, 0, 0 },

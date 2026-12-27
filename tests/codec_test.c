@@ -73,7 +73,8 @@ int main(void)
             PUT(MUTE, 3, &one); assert(cc_out() == CC_SPK && !cc_muted());
             PUT(MUTE, 4, &one); PUT(MUTE, 1, &zero); assert(cc_out() == CC_HP && !cc_muted());       /* 1 headphones */
             PUT(CC('v','o','l','d'), 1, &soft); assert(cc_volume(cc_out()) == soft);
-            PUT(MUTE, 4, &zero); assert(cc_out() == CC_SPK);            /* both, as for an alarm */
+            PUT(MUTE, 4, &zero); assert(cc_out() == CC_BOTH && !cc_muted());         /* both, as for ringtones: each with its own volume */
+            assert(cc_volume(cc_out()) == loud && cc_volume(CC_HP) == soft); PUT(MUTE, 0, &one); assert(cc_muted()); PUT(MUTE, 0, &zero);
             PUT(MUTE, 4, &one); PUT(MUTE, 1, &one); PUT(MUTE, 3, &zero); assert(cc_out() == CC_EAR); PUT(MUTE, 3, &one); PUT(MUTE, 4, &zero);
             PUT(MUTE, 9, &one); assert(cc_muted()); PUT(MUTE, 9, &zero); assert(!cc_muted());     /* a number that we do not know counts for all, as before */
         }
@@ -124,6 +125,12 @@ int main(void)
             assert(cc_stereo(o, s, 512, 0, 32768) == 32768 && o[1022] == 32767 && o[1023] == -32768);
             for (k = 1; k < 512; k++) assert(o[2 * k] >= o[2 * k - 2] && o[2 * k] - o[2 * k - 2] <= 65 && o[2 * k + 1] <= o[2 * k - 1]);
             assert(!cc_stereo(o, s, 512, 32768, 0) && !o[1022] && !o[1023] && !o[128]);
+            {   /* together: the speaker's samples untouched, the headphones' never above the music's */
+                int16_t m[512];
+                for (k = 0; k < 512; k++) { s[k] = 0x80008000u; m[k] = (int16_t)k; }
+                assert(cc_pair(o, m, s, 512, 0, 32768) == 32768 && o[1022] == 511 && o[1023] == -32768 && o[100] == 50);
+                assert(!cc_pair(o, m, s, 512, 32768, 0) && !o[1023] && o[1022] == 511);
+            }
             for (k = 0; k < 512; k++) s[k] = 1000;
             cc_stereo(o, s, 512, 32768, 32768); assert(o[500] == 1000 && !o[501]);
         }

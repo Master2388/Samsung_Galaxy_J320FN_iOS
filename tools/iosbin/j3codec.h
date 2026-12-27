@@ -23,11 +23,13 @@ struct cc_names { const void *in; uint32_t in_size; const void **out; uint32_t o
 #define CC_EAR 3u
 #define CC_SPK 4u
 static struct { uint32_t running, jack, volume, mute, vol[6], vol_set, mutes[6]; } cc_now = { .mutes = { 0, 1, 1, 1, 0, 1 } };
-/* Headphones and speaker together (an alarm): the speaker, because the chip plays to one of them.  Not decided by the plug: when it is pulled out, music must
+/* Headphones and speaker together: ringtones and alarms with the plug in (Run 258: iOS takes the mute off both).  Not decided by the plug: when it is pulled out, music must
  * not come from the speaker before iOS has stopped it. */
-static uint32_t cc_out(void) { return !cc_now.mutes[CC_SPK] ? CC_SPK : !cc_now.mutes[CC_HP] ? CC_HP : !cc_now.mutes[CC_EAR] ? CC_EAR : CC_SPK; }
-static uint32_t cc_muted(void) { return cc_now.mute | cc_now.mutes[cc_out()]; }
-static uint32_t cc_volume(uint32_t e) { return e && e < 6 && cc_now.vol_set >> e & 1 ? cc_now.vol[e] : cc_now.volume; }
+#define CC_BOTH 6u
+static uint32_t cc_out(void) { return !cc_now.mutes[CC_SPK] ? !cc_now.mutes[CC_HP] ? CC_BOTH : CC_SPK : !cc_now.mutes[CC_HP] ? CC_HP : !cc_now.mutes[CC_EAR] ? CC_EAR : CC_SPK; }
+static uint32_t cc_main(uint32_t out) { return out == CC_BOTH ? CC_SPK : out; }
+static uint32_t cc_muted(void) { return cc_now.mute | cc_now.mutes[cc_main(cc_out())]; }
+static uint32_t cc_volume(uint32_t e) { e = cc_main(e); return e && e < 6 && cc_now.vol_set >> e & 1 ? cc_now.vol[e] : cc_now.volume; }
 static struct { uint32_t device, stream, output, in_stream, input; } cc_id;     /* streams to and from us; output, input: the sources */
 
 static uint32_t cc_words(void *to, uint32_t room, uint32_t *size, const uint32_t *w, uint32_t n)
@@ -251,6 +253,19 @@ static uint32_t cc_stereo(int16_t *to, const uint32_t *pcm, uint32_t frames, uin
         g = i >> steps ? (int32_t)gain : (int32_t)from + (((int32_t)gain - (int32_t)from) * (int32_t)(i + 1) >> steps);
         to[2 * i] = (int16_t)((int16_t)pcm[i] * (g >> 1) / 16384);
         to[2 * i + 1] = (int16_t)((int16_t)(pcm[i] >> 16) * (g >> 1) / 16384);
+    }
+    return (uint32_t)g;
+}
+
+/* Speaker and headphones together: what cc_mono made for the speaker first, both sides of the music as one for the headphones second. */
+static uint32_t cc_pair(int16_t *to, const int16_t *speaker, const uint32_t *pcm, uint32_t frames, uint32_t from, uint32_t gain)
+{
+    uint32_t i, steps = gain < from ? 6 : 9;
+    int32_t g = (int32_t)from;
+    for (i = 0; i < frames; i++) {
+        g = i >> steps ? (int32_t)gain : (int32_t)from + (((int32_t)gain - (int32_t)from) * (int32_t)(i + 1) >> steps);
+        to[2 * i] = speaker[i];
+        to[2 * i + 1] = (int16_t)(cc_middle(pcm[i]) * (g >> 1) / 16384);
     }
     return (uint32_t)g;
 }

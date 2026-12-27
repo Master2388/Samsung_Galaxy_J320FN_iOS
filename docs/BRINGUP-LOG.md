@@ -6012,3 +6012,18 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Why the ringtone stayed on the speaker:** with the plug in, iOS takes the mute off number 1 (headphones) **and** number 4 (speaker). Our plug-in then takes the speaker only; that rule was meant for alarms, but iOS treats ringtones the same way.
 - **Not tried yet:** a sound that iOS gives to the headphones alone (Voice Memos, a web page). So whether our own headphone path plays in iOS is still open.
 - **Next:** try such a sound with this build; then let speaker and headphones play together when iOS wants both.
+
+### Result of Run 258, second session: headphones play in iOS
+
+- **User:** a Voice Memo plays on both sides, clear, the maximum is good; some pops, perhaps from the recording; the memo stops when the plug is pulled. At first no volume display with the headphones in, later it said "Headphones".
+- **Proven in the log:** iOS gave the memo to number 1 (headphones) alone and sent its volume there; with the plug out it moved to the earpiece, with the plug in back again. No gaps, no lost samples and no driver error in the whole session. Storage clean (0 wrong blocks).
+- **Pops, a guess:** the driver lost nothing and the loudest samples of the memos are at full scale (0x8000), so the recordings were probably too loud for the format. Not compared with the speaker yet.
+- **Open:** why the volume display did not appear at first.
+
+## Run 259 (built 27 Dec, not flashed yet): speaker and headphones together
+
+- **Why:** for ringtones iOS takes the mute off speaker and headphones (Run 258); our driver had only one output at a time.
+- **How:** the left converter feeds the speaker, the right one both sides of the headphones (`both_path` in `sound.h`), so each keeps its own volume. In this mode the headphones get left and right mixed; music, which goes to the headphones alone, stays stereo. The headphones stay silent while the wiring changes.
+- **Plug-in:** output 6 = both; each pair of values is speaker, headphones.
+- **Tests on the Mac:** registers of both outputs as alone (except the wiring), no headphone gain before the end, everything off afterwards, speaker alone still right after it; the speaker's samples are untouched, the headphones' never above the music's.
+- **Not proven yet:** this wiring has never played on the phone, in TWRP neither. It is Samsung's mixer with its switches in another combination.

@@ -96,6 +96,17 @@ int main(void)
             k = writes; assert(!snd_run(jack_on, SND_N(jack_on), 1) && k == writes);    /* looking at the socket changes nothing while it plays */
             assert(!snd_run(hp_off, SND_N(hp_off), 0) && !snd_run(snd_off, SND_N(snd_off), 0));
             assert(!(reg[0x624 / 4] & 0xc1f8) && !(reg[0x628 / 4] & 0xf004) && !reg[0x64c / 4] && !(reg[0x638 / 4] & 0xfffc) && !(reg[0x600 / 4] & 0xac00) && !(reg[0x604 / 4] & 0xe));
+            /* both together: the speaker as alone, the headphones from the right converter only and silent until the end; then off, all of it */
+            assert(!snd_run(hp_path, SND_N(hp_path) - 1, 1));
+            for (k = 0; k < SND_N(both_path); k++) assert(!(reg[0x64c / 4] & 0x0ff0) && !snd_run(both_path + k, 1, 1));
+            assert(!snd_run(snd_amp_on, SND_N(snd_amp_on), 1) && !amp_early && reg[0x600 / 4] & 1u << 13);
+            for (i = 0; i < sizeof(hp) / sizeof(hp[0]); i++) if (hp[i][0] != 0x00 && hp[i][0] != 0x24 && hp[i][0] != 0x34 && hp[i][0] != 0x38 && hp[i][0] != 0x48)
+                assert((reg[(0x600 + hp[i][0]) / 4] & hp[i][2]) == (hp[i][1] & hp[i][2]));
+            assert((reg[0x624 / 4] & 0xd1f8) == 0xd1d0 && (reg[0x638 / 4] & 0xfffc) == 0x0c44 && (reg[0x600 / 4] & 0xef10) == 0xaf10);
+            for (i = 0; i < sizeof(twrp) / sizeof(twrp[0]); i++) if (twrp[i][0] != 0x24 && twrp[i][0] != 0x44 && twrp[i][0] != 0x00)
+                assert((reg[(0x600 + twrp[i][0]) / 4] & twrp[i][2]) == (twrp[i][1] & twrp[i][2]));
+            assert(!snd_run(hp_off, SND_N(hp_off), 0) && !snd_run(snd_off, SND_N(snd_off), 0));
+            assert(!(reg[0x624 / 4] & 0xc1f8) && !reg[0x64c / 4] && !(reg[0x638 / 4] & 0xfffc) && !(reg[0x634 / 4] & 0xff00) && !(reg[0x648 / 4] & 0xf000) && !(reg[0x600 / 4] & 0xac00));
             assert(!snd_run(snd_path, SND_N(snd_path), 1) && !snd_run(snd_amp_on, SND_N(snd_amp_on), 1) && !amp_early);
             for (i = 0; i < sizeof(twrp) / sizeof(twrp[0]); i++) assert((reg[(0x600 + twrp[i][0]) / 4] & twrp[i][2]) == (twrp[i][1] & twrp[i][2]));
             assert(!snd_run(snd_off, SND_N(snd_off), 0) && !snd_run(snd_base_off, SND_N(snd_base_off), 0));

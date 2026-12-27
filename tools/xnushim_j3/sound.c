@@ -126,16 +126,20 @@ static uint32_t base_off(uint32_t who)
 }
 
 /* Speaker, earpiece (Run 252) or headphones (Run 258): what iOS wants, and what is on. */
-enum { TO_SPEAKER, TO_EAR, TO_HP };
+enum { TO_SPEAKER, TO_EAR, TO_HP, TO_BOTH };     /* both: speaker and headphones (Run 259) */
 static volatile uint32_t out_want, out_now;
 static uint32_t output_on(void)
 {
     out_now = out_want;
     if (out_now == TO_EAR)
         return snd_run(ear_path, SND_N(ear_path), 1) ? 6u : 0;
-    if (out_now == TO_HP) {
+    if (out_now >= TO_HP) {
         upd(dig, 1u << 2, 1u << 2);     /* right converter */
-        return snd_run(hp_path, SND_N(hp_path), 1) ? 8u : 0;
+        if (snd_run(hp_path, SND_N(hp_path) - (out_now == TO_BOTH), 1))         /* together: not even for a moment with the other wiring */
+            return 8u;
+        if (out_now == TO_BOTH && (snd_run(both_path, SND_N(both_path), 1) || snd_run(snd_amp_on, SND_N(snd_amp_on), 1)))
+            return 9u;
+        return 0;
     }
     if (snd_run(snd_path, SND_N(snd_path), 1))
         return 4u;
@@ -143,13 +147,13 @@ static uint32_t output_on(void)
 }
 static uint32_t output_off(void)
 {
-    uint32_t bad = out_now == TO_EAR ? snd_run(ear_off, SND_N(ear_off), 0) : out_now == TO_HP ? snd_run(hp_off, SND_N(hp_off), 0) : 0;
-    if (out_now == TO_HP)
+    uint32_t bad = out_now == TO_EAR ? snd_run(ear_off, SND_N(ear_off), 0) : out_now >= TO_HP ? snd_run(hp_off, SND_N(hp_off), 0) : 0;
+    if (out_now >= TO_HP)
         upd(dig, 1u << 2, 0);
     return bad + snd_run(snd_off, SND_N(snd_off), 0);   /* the amplifier in any case */
 }
 
-/* 0 = on, amplifier too; else the part that failed: 1 no registers, 2 supplies, 3 main chip, 4 way to the speaker, 5 amplifier, 6 earpiece, 8 headphones (7: changing over) */
+/* 0 = on, amplifier too; else the part that failed: 1 no registers, 2 supplies, 3 main chip, 4 way to the speaker, 5 amplifier, 6 earpiece, 8 headphones, 9 both (7: changing over) */
 static uint32_t power_on(void)
 {
     uint32_t r = base_on(USE_SPEAKER);
@@ -469,11 +473,11 @@ int j3_jack_call(uint64_t *out)
     return 0;
 }
 
-/* op: 0 iOS stops playing, 1 it starts, 2 samples; 1 and 2 with 0x100: to the earpiece, with 0x200: to the headphones, then two values (left, right) for each moment.  out (4): state and errors, samples ahead, holes and lost pieces, starts and corrections. */
+/* op: 0 iOS stops playing, 1 it starts, 2 samples; 1 and 2 with 0x100: to the earpiece, with 0x200: to the headphones, then two values (left, right) for each moment; 0x300: both, then the two values are speaker, headphones.  out (4): state and errors, samples ahead, holes and lost pieces, starts and corrections. */
 int j3_sound_call(uint32_t op, const int16_t *pcm, uint32_t bytes, uint64_t *out)
 {
     int e = 0;
-    uint32_t to = op >> 8 & 2u ? TO_HP : op >> 8 & 1u ? TO_EAR : TO_SPEAKER;
+    uint32_t to = op >> 8 & 3u;
     op &= 0xffu;
     if (!lock && (op != 1u || sound_threads()))
         return -1;
@@ -493,7 +497,7 @@ int j3_sound_call(uint32_t op, const int16_t *pcm, uint32_t bytes, uint64_t *out
         } else if (op == 2u) {
             if (state == ON)
                 ring_track(&ring, (rd(chan(0) + 0x10u) - BUF_PA) / 2u);
-            e = to == TO_HP ? ring_put_sides(&ring, pcm, bytes / 4u, 2) : ring_put(&ring, pcm, bytes / 2u);
+            e = to >= TO_HP ? ring_put_sides(&ring, pcm, bytes / 4u, 2) : ring_put(&ring, pcm, bytes / 2u);
         }
     } else {
         e = -1;

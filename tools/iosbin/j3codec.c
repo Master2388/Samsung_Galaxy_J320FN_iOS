@@ -119,7 +119,7 @@ static void *plug_watch(void *arg)
 static void speaker_call(uint32_t op, const void *pcm, uint32_t bytes)
 {
     static uint32_t errors;
-    uint64_t in = !op ? op : cc_out() == CC_EAR ? op | 0x100 : cc_out() == CC_HP ? op | 0x200 : op, out[4] = { 0, 0, 0, 0 };
+    uint64_t in = !op ? op : cc_out() == CC_EAR ? op | 0x100 : cc_out() == CC_HP ? op | 0x200 : cc_out() == CC_BOTH ? op | 0x300 : op, out[4] = { 0, 0, 0, 0 };
     uint32_t n = 4, i, e;
     if (!speaker)
         return;
@@ -222,7 +222,7 @@ int PhysicalDevicePlugIn_ObjectSetPropertyData(uint32_t id, const struct cc_addr
         if (w[4]) loudest = 0;          /* each stretch by itself */        /* on or off, how often, ticks, then calls and samples so far: played, recorded */
     } else if (said < 200) { said++; say("J3C set", w, 6, 2); }
     e = cc_set(id, a, n, v);
-    if (was != cc_out() && moves++ < 100) say("J3C output", (const uint32_t[4]) { cc_out(), cc_volume(cc_out()), cc_muted(), (uint32_t)p_now() }, 4, 0);     /* 1 headphones, 3 earpiece, 4 speaker */
+    if (was != cc_out() && moves++ < 100) say("J3C output", (const uint32_t[4]) { cc_out(), cc_volume(cc_out()), cc_muted(), (uint32_t)p_now() }, 4, 0);     /* 1 headphones, 3 earpiece, 4 speaker, 6 speaker and headphones */
     return (int)e;
 }
 int PhysicalDevicePlugIn_GetZeroTimeStamp(uint32_t id, double *samples, uint64_t *time, uint64_t *seed)
@@ -306,13 +306,14 @@ static int transfer(uint32_t in, uint32_t id, uint32_t stream, uint32_t frames, 
         return 0;
     }
     for (i = 0; speaker && i + 2 <= frames;) {
-        static uint32_t gain, room = CC_ROOM, was;
-        int16_t one[1024];
-        uint32_t to = cc_out(), most = to == CC_HP ? 512 : 1024, k = frames - i > most ? most : (frames - i) & ~1u;
-        if (to != was) { was = to; gain = 0; }  /* another output: from silence up to its own volume */
+        static uint32_t gain, gain2, room = CC_ROOM, was;
+        int16_t one[1024], mono[512];
+        uint32_t to = cc_out(), most = to == CC_HP || to == CC_BOTH ? 512 : 1024, k = frames - i > most ? most : (frames - i) & ~1u;
+        if (to != was) { was = to; gain = gain2 = 0; }  /* another output: from silence up to its own volume */
         if (to == CC_HP) gain = cc_stereo(one, buf + i, k, gain, cc_gain_to(cc_volume(to), cc_muted(), to));
-        else gain = cc_mono(one, buf + i, k, gain, cc_limit(&room, buf + i, k, cc_gain(cc_volume(cc_out()), cc_muted()) >> (cc_out() == CC_EAR)));
-        speaker_call(2, one, to == CC_HP ? k * 4 : k * 2);
+        else gain = cc_mono(to == CC_BOTH ? mono : one, buf + i, k, gain, cc_limit(&room, buf + i, k, cc_gain(cc_volume(cc_out()), cc_muted()) >> (cc_out() == CC_EAR)));
+        if (to == CC_BOTH) gain2 = cc_pair(one, mono, buf + i, k, gain2, cc_gain_to(cc_volume(CC_HP), cc_now.mute | cc_now.mutes[CC_HP], CC_HP));
+        speaker_call(2, one, most == 512 ? k * 4 : k * 2);
         i += k;
     }
     i = cc_loudest(buf, frames);
