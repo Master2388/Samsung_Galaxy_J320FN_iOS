@@ -6020,10 +6020,17 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Pops, a guess:** the driver lost nothing and the loudest samples of the memos are at full scale (0x8000), so the recordings were probably too loud for the format. Not compared with the speaker yet.
 - **Open:** why the volume display did not appear at first.
 
-## Run 259 (flashed 27 Dec, KERNEL and SYSTEM, started 14:57:07, result pending): speaker and headphones together
+## Run 259 (flashed 27 Dec, KERNEL and SYSTEM, started 14:57:07; works): speaker and headphones together
 
 - **Why:** for ringtones iOS takes the mute off speaker and headphones (Run 258); our driver had only one output at a time.
 - **How:** the left converter feeds the speaker, the right one both sides of the headphones (`both_path` in `sound.h`), so each keeps its own volume. In this mode the headphones get left and right mixed; music, which goes to the headphones alone, stays stereo. The headphones stay silent while the wiring changes.
 - **Plug-in:** output 6 = both; each pair of values is speaker, headphones.
 - **Tests on the Mac:** registers of both outputs as alone (except the wiring), no headphone gain before the end, everything off afterwards, speaker alone still right after it; the speaker's samples are untouched, the headphones' never above the music's.
 - **Not proven yet:** this wiring has never played on the phone, in TWRP neither. It is Samsung's mixer with its switches in another combination.
+
+### Result of Run 259: ringtones through speaker and headphones
+
+- **User:** everything as expected; with ringtones a very slight crackle now and then, put down to old, cheap headphones.
+- **Proven in the log:** with the plug in, iOS chose both outputs for ringtones (output 6), and our driver played them; with the plug pulled out during a ringtone the speaker went on 0.1 s after the change was accepted, and back to both when it was plugged in again. No gaps, no lost samples, no driver error. Storage clean (0 wrong blocks).
+- **The crackle, a guess:** the driver's data had no holes, so a loose contact in the old headphones is likely. Other headphones have not been tried, so the analog part of the phone is not ruled out.
+- **Headphones are done** as an output. Left: microphone and buttons of a headset.
