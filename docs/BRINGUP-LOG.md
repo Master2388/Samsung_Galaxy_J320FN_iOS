@@ -6059,7 +6059,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **The gaps of Runs 252 to 255 were mostly none:** the driver counted one whenever a sound began within a second after another had ended, because its memory had run empty in between. Two such in this run. Only one, in Run 255, came with iOS being late (about 0.14 s).
 - **User's report:** still to come.
 
-## Run 261 (built 28 Dec, not flashed yet): the song again, true gap counter, button inputs in the log
+## Run 261 (flashed 28 Dec, KERNEL and SYSTEM, started 00:39:50, result pending): the song again, true gap counter, button inputs in the log
 
 - `SONG_SQL` in two steps, so that names become numbers; the test now uses names too. Tried on a copy of the library as it is after Run 260.
 - An empty memory after iOS ended a sound by itself is no gap any more.
