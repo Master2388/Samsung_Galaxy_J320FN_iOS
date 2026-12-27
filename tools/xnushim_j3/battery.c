@@ -139,6 +139,8 @@ struct bat_share {
 };
 _Static_assert(sizeof(struct bat_share) == 0x40u, "commpage layout");
 
+#include "accel.h"
+
 #ifndef J3_HOST_TEST
 volatile uint32_t j3_bat_empty;         /* see j3_bat_guard; also in the log, err << 16 */
 void j3_battery_start(void);
@@ -309,13 +311,13 @@ static int bus_init(void)
     return 0;
 }
 
-/* One register per transfer, as Samsung does.  Registers 00-02 clear when read: leave them. */
-static int chg_read(uint32_t reg, uint32_t n, uint32_t *out)
+/* One register per transfer, as Samsung does.  Registers 00-02 of the charger clear when read: leave them. */
+static int bus_read(uint32_t chip, uint32_t reg, uint32_t n, uint32_t *out)
 {
     uint32_t i, v = 0;
     for (i = 0; i < n; i++) {
-        if (bus_put(SM5701_ADDR << 1, CMD_START) || bus_put(reg + i, 0) ||
-            bus_put(SM5701_ADDR << 1 | 1u, CMD_START) ||
+        if (bus_put(chip << 1, CMD_START) || bus_put(reg + i, 0) ||
+            bus_put(chip << 1 | 1u, CMD_START) ||
             bus_cmd(CMD_READ | CMD_STOP | CMD_TX_ACK)) {
             wr(i2c2 + I2C_CMD, CMD_STOP);
             return -1;
@@ -326,14 +328,55 @@ static int chg_read(uint32_t reg, uint32_t n, uint32_t *out)
     return 0;
 }
 
-static int chg_write(uint32_t reg, uint32_t v)
+static int bus_write(uint32_t chip, uint32_t reg, uint32_t v)
 {
     uint32_t back;
-    if (bus_put(SM5701_ADDR << 1, CMD_START) || bus_put(reg, 0) || bus_put(v & 0xffu, CMD_STOP)) {
+    if (bus_put(chip << 1, CMD_START) || bus_put(reg, 0) || bus_put(v & 0xffu, CMD_STOP)) {
         wr(i2c2 + I2C_CMD, CMD_STOP);
         return -1;
     }
-    return chg_read(reg, 1, &back) || back != (v & 0xffu) ? -1 : 0;
+    return bus_read(chip, reg, 1, &back) || back != (v & 0xffu) ? -1 : 0;
+}
+static int chg_read(uint32_t reg, uint32_t n, uint32_t *out) { return bus_read(SM5701_ADDR, reg, n, out); }
+static int chg_write(uint32_t reg, uint32_t v) { return bus_write(SM5701_ADDR, reg, v); }
+
+/* The motion sensor: five times a second while the screen is lit, else suspended.  1 = working.  After five failures in a row it is left alone. */
+extern volatile uint32_t j3_dark;       /* disp.c */
+static int acc_step(void)
+{
+    static uint32_t on, fails, n;
+    volatile uint32_t *o = (volatile uint32_t *)(commpage_ptr + ACC_SHARE_OFF);
+    uint32_t x = 0, y = 0, z = 0, id = 0;
+    if (fails >= 5u || !i2c2)
+        return 0;
+    if (j3_dark) {
+        if (on) {
+            on = 0;
+            o[1] = 0;
+            (void)bus_write(ACC_ADDR, ACC_MODE, 0x80u);
+        }
+        return 0;
+    }
+    if (!on) {
+        if (bus_read(ACC_ADDR, ACC_ID, 1, &id) || id != 0xfau || bus_write(ACC_ADDR, ACC_MODE, 0) || bus_write(ACC_ADDR, ACC_RANGE, 3u) ||
+            bus_write(ACC_ADDR, ACC_BW, 8u)) {
+            o[1] = ++fails << 28 | id;  /* for the log: no reading, but what the chip said */
+            return 0;
+        }
+        on = 1;
+        return 1;                       /* its first values are not ready yet */
+    }
+    if (bus_read(ACC_ADDR, 3u, 1, &x) || bus_read(ACC_ADDR, 5u, 1, &y) || bus_read(ACC_ADDR, 7u, 1, &z)) {
+        fails++;
+        on = 0;
+        o[1] = fails << 28;
+        return 0;
+    }
+    fails = 0;
+    o[1] = acc_word(x, y, z);
+    __asm__ volatile("dmb" ::: "memory");
+    o[0] = ACC_MARK | (++n & 0xffffu);
+    return 1;
 }
 
 /* Torch words for the log, in the commpage below the display's. */
@@ -495,6 +538,7 @@ static void bat_step(void *p0, void *p1)
     uint64_t dl = 0;
     uint32_t i;
     static uint32_t busy;
+    static int acc;
     (void)p0; (void)p1;
     if (__atomic_exchange_n(&busy, 1u, __ATOMIC_ACQUIRE)) {     /* a torch request while we are working */
         bat_deadline(50u, 1000000u, &dl);
@@ -510,10 +554,17 @@ static void bat_step(void *p0, void *p1)
         bt->magic = BAT_MAGIC;
         gauge_on();
     }
-    if (bt && !charger_same())
-        bat_poll();
+    if (bt) {                           /* charger and battery once a second, the motion sensor in between */
+        static uint32_t turn;
+        if (!acc || ++turn >= 5u || torch_want != ts.want) {
+            turn = 0;
+            if (!charger_same())
+                bat_poll();
+        }
+        acc = acc_step();
+    }
     __atomic_store_n(&busy, 0u, __ATOMIC_RELEASE);
-    bat_deadline(torch_want != ts.want && bt && !(bt->err & 12u) ? 20u : 1000u, 1000000u, &dl);
+    bat_deadline(torch_want != ts.want && bt && !(bt->err & 12u) ? 20u : acc ? 200u : 1000u, 1000000u, &dl);
     bat_tc_enter(bat_tc, 0u, 0u, 0u, (uint32_t)dl, (uint32_t)(dl >> 32), 0u, 0u, 1u);
 }
 

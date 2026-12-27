@@ -85,6 +85,29 @@ static const uint16_t button_usage[4] = { 0x40, 0x30, 0xe9, 0xea }; /* consumer 
  * port cannot resume from that.  Screen off is fine (tools/xnushim_j3/disp.c). */
 static uint32_t buttons_sent = 0xdu;
 
+/* How the phone is held (Run 264), from the motion sensor's word (tools/xnushim_j3/accel.h; 64 = 1 g), as iOS counts: 1 upright, 2 upside down,
+ * 3 top to the left, 4 top to the right, 5 screen up, 6 screen down, 0 not known yet.  Two readings in a row must agree; in between nothing changes. */
+struct turn { uint32_t now, next, same; };
+uint32_t turn_look(struct turn *t, uint32_t w)
+{
+    int x = (int8_t)w, y = (int8_t)(w >> 8), z = (int8_t)(w >> 16), ax = x < 0 ? -x : x, ay = y < 0 ? -y : y, az = z < 0 ? -z : z;
+    int sum = x * x + y * y + z * z;
+    uint32_t n = 0;
+    if (!(w >> 24 & 1u) || w >> 28 || sum < 45 * 45 || sum > 85 * 85)      /* no reading, falling or shaken */
+        return t->now;
+    if (az > 56 && ax < 24 && ay < 24)
+        n = z > 0 ? 5u : 6u;
+    else if (ax > ay + 12 && ax > 26)
+        n = x > 0 ? 3u : 4u;
+    else if (ay > ax + 12 && ay > 26)
+        n = y > 0 ? 1u : 2u;
+    t->same = n && n == t->next ? t->same + 1u : 0u;
+    t->next = n;
+    if (t->same)
+        t->now = n;
+    return t->now;
+}
+
 #ifndef J3_HOST_TEST
 typedef const void *CFTypeRef;
 extern uint32_t kIOMasterPortDefault;
@@ -119,6 +142,7 @@ extern const void *CFArrayGetValueAtIndex(CFTypeRef, long);
 extern void CFRelease(CFTypeRef);
 extern uint64_t mach_absolute_time(void);
 extern long write(int, const void *, size_t);
+extern void *dlopen(const char *, int), *dlsym(void *, const char *);
 extern int usleep(unsigned);
 extern void sync(void);
 extern int setpriority(int, unsigned, int);
@@ -288,6 +312,39 @@ static void send_headset(void *client, uint32_t down)
     CFRelease(e);
 }
 
+/* backboardd takes "the phone was turned" as a system event on its port PurpleSystemEventPort: type 0x32 with the mark 0x20000 for "from outside", the
+ * orientation is the first word after the 0x3c bytes of the record (GSEventDeviceOrientation).  It normally asks CoreMotion, which finds no sensor here.
+ * What backboardd believes is the state of a notification; it is told again only if that differs, because it passes every word on to the apps. */
+static void send_turn(uint32_t want)
+{
+    static void (*tell)(const void *);
+    static uint32_t (*state)(int, uint64_t *);
+    static int token = -1, tried;
+    static uint32_t lines;
+    uint32_t rec[16] = { 0x20032u };
+    uint64_t have = 0;
+    if (!tried) {
+        void *gs = dlopen("/System/Library/PrivateFrameworks/GraphicsServices.framework/GraphicsServices", 2), *d = (void *)-2;
+        uint32_t (*check)(const char *, int *);
+        tried = 1;
+        *(void **)&tell = gs ? dlsym(gs, "GSSendSystemEvent") : 0;
+        *(void **)&check = dlsym(d, "notify_register_check");
+        *(void **)&state = dlsym(d, "notify_get_state");
+        if (!check || check("com.apple.backboardd.rawOrientation", &token))
+            state = 0;
+        LOG("turn: event %d, state %d\n", tell != 0, state != 0);
+    }
+    if (!tell || !state || state(token, &have) || (uint32_t)have == want)
+        return;
+    rec[12] = 4u;                       /* bytes behind the record */
+    rec[15] = want;
+    tell(rec);
+    if (lines < 200u) {
+        lines++;
+        LOG("turn: iOS had %u, now %u\n", (uint32_t)have, want);
+    }
+}
+
 /* The client's server port; 0 while backboardd is not reachable (same field m0xnu checks). */
 static uint32_t client_port(void *c) { return c ? ((const uint32_t *)c)[2] : 0; }
 
@@ -331,6 +388,9 @@ int main(void)
     const volatile struct share *sh = (const volatile struct share *)0xffff4e00u;
     const volatile uint32_t *btn = (const volatile uint32_t *)0xffff4fc0u;
     const volatile uint32_t *disp = (const volatile uint32_t *)0xffff4d40u;
+    const volatile uint32_t *acc = (const volatile uint32_t *)0xffff4d78u;
+    struct turn turn = {0};
+    uint32_t acc_seen = 0, acc_said = ~0u;
     struct finger slot[TP_MAX] = {{0}}, prev[TP_MAX] = {{0}}, t[TP_MAX], one = {0};
     struct rep r[RING];
     /* time-constraint thread, in 32.768 kHz ticks: 2 ms of work every 16 ms, within 6 ms */
@@ -389,6 +449,20 @@ int main(void)
         if (btn[0] == 0x4a33424eu && btn[4] >> 31 != hs_held) {
             hs_held ^= 1u;
             send_headset(client, hs_held);
+        }
+        if (acc[0] >> 16 == 0x4143u && acc[0] != acc_seen) {     /* five times a second */
+            uint32_t was = turn.now, w = acc[1];
+            acc_seen = acc[0];
+            turn_look(&turn, w);
+            if (turn.now && (turn.now != was || acc_seen % 8u == 0))
+                send_turn(turn.now);
+            if (acc_said == ~0u) {
+                acc_said = 0;
+                LOG("motion sensor: first reading %x\n", w);
+            }
+        } else if (acc[0] >> 16 != 0x4143u && acc[1] >> 28 && acc[1] != acc_said) {
+            acc_said = acc[1];
+            LOG("motion sensor does not answer: %x\n", acc_said);
         }
         /* Volume up + home for about 3.5 s: write all files out.  The kernel sees the same hold and
          * restarts into TWRP 10 s after it began (tools/xnushim_j3/buttons.c). */

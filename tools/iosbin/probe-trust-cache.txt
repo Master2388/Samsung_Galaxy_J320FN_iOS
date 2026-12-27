@@ -21,8 +21,8 @@ ed671ffbc3a2280892f64a503157246d2ef33a96
 a884c943e9723e97fea7f09e6977aca6c814143a
 # /usr/lib/libj3probe.dylib (Run141: log the touch contact test and CPU speed)
 923c5e44a6a03c4a324f348a5629235b1f671daf
-# /usr/libexec/j3touchd (Run261: headset button)
-6c08e4ee1b0e7329829f9ce6f3bfd5623c3ca2e6
+# /usr/libexec/j3touchd (Run264: tells iOS how the phone is held)
+531a25ea3199073be96a0e1b1de3b14f2f0dbedf
 # /usr/lib/libj3probe.dylib (Run262: also logs the headset button)
 1723ff5494f0138ab3d368d021ec5af6d0e6db42
 # /usr/libexec/j3gltest (Run161: OpenGL ES test, speed breakdown)

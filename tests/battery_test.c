@@ -7,6 +7,9 @@
 int main(void)
 {
     int32_t mv, last = 0;
+    /* motion sensor: chip x -> y of the phone, chip y -> -x; -128 must not turn over */
+    assert(acc_word(64, 0, 0) == (1u << 24 | 64u << 8) && acc_word(0, (uint8_t)-64, 5) == (1u << 24 | 64u | 5u << 16));
+    assert((acc_word(0, 0x80, 0) & 0xffu) == 127 && (acc_word(0, 64, 0) & 0xffu) == (uint8_t)-64);
     /* torch: this phone's registers, chip revision 9 */
     assert(j3_torch_reg(0x09, 0xe4, 3, 1, 9, 0x1e4) == 0xe5 && j3_torch_reg(0x09, 0xe4, 3, 0, 9, 0x1e4) == 0xe1);
     assert(j3_torch_reg(0x09, 0xe4, 3, 1, 4, 0x1e4) == 0xe1 && j3_torch_reg(0x09, 0xe5, 0, 1, 9, 0x1e4) == 0xe4);

@@ -6103,3 +6103,27 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Checksum:** iOS does know a number for this phone (20 bytes), so the guess of Run 262 was wrong; the checksum still comes out empty. Why is open. Songs that arrive another way later (USB, store) will meet the same check.
 - **Plus and minus of Apple's headphones:** do nothing, and none of the inputs we watch changed. Apple's patents describe them as tones on the microphone wire, typically 75 to 300 kHz. The sound chip samples at 96 kHz at most, so it hears up to 48 kHz. Taken as not possible with this hardware (from the patents and the chip's limits, not measured). The phone's own volume buttons work with headphones. Headsets made for Android use resistors instead; Samsung's driver can tell those apart, ours does not yet, and there is none here to try.
 - Storage clean (0 wrong blocks).
+
+## Sensors, read in TWRP (28 Dec, only read, nothing written)
+
+- **Motion sensor:** Bosch BMA254 on the same bus as the charger chip (I2C2, address 0x18). Values with 1 g about 512, after Samsung's turning of the axes:
+
+  | Phone | x | y | z |
+  |---|---|---|---|
+  | flat, screen up | -10 | 73 | 507 |
+  | upright, leaning back | -37 | 168 | 470 |
+  | top to the left | 460 | 180 | 110 |
+  | top to the right | -480 | 122 | 75 |
+  | screen down | 80 | 0 | -500 |
+
+  Upside down was not measured; it follows from upright (y below 0).
+- **Proximity sensor:** Capella CM36672P on a bus of its own made from two GPIO lines, address 0x60. Read 0 even with a hand over it. Guess: it only measures once switched on.
+- There is no light sensor.
+
+## Run 264 (built 28 Dec, not flashed yet): the screen turns with the phone
+
+- **Kernel** (`accel.h`, `battery.c`): reads the motion sensor five times a second while the screen is lit and suspends it when the screen is dark. This is the first time we write to this chip: working mode, range and filter, three registers as in Samsung's public driver. After five failures in a row it is left alone. Battery and charger are still read once a second.
+- **`j3touchd`:** works out how the phone is held (two readings in a row must agree; between two positions nothing changes) and tells `backboardd` with the system event iOS has for this (type 0x32). `backboardd` itself is not changed, and the rotation lock should keep working, because the event goes through iOS's own check of it.
+- **Read on the Mac:** `backboardd` takes this event on its port `PurpleSystemEventPort` and hands it to `updateDeviceOrientation:`. iOS normally asks CoreMotion, which finds no sensor here and might answer "unknown" at times; `j3touchd` therefore compares about every 1.6 s and repeats itself only if iOS believes something else.
+- **Tests on the Mac:** the positions measured above, between two positions, falling and shaking, the turning of the axes; all other host tests.
+- **Not proven yet:** everything on the phone. Apps that read the motion sensor themselves (compass, level, games) still get nothing: only the turning is passed on.

@@ -28,6 +28,15 @@ int main(void)
     }
     CHECK(sent == 3 && !s[0].down && s[0].x == 640);
     r[0].n = 2; CHECK(replay_fingers(&r[0], &f) == -1);
+    /* how the phone is held; readings from TWRP, 512 = 1 g, brought to 64 */
+    #define W(x, y, z) ((uint32_t)(uint8_t)((x) / 8) | (uint32_t)(uint8_t)((y) / 8) << 8 | (uint32_t)(uint8_t)((z) / 8) << 16 | 1u << 24)
+    #define HOLD(w, n) do { turn_look(&u, w); CHECK(turn_look(&u, w) == (n)); } while (0)
+    struct turn u = {0};
+    CHECK(turn_look(&u, W(-10, 73, 506)) == 0); HOLD(W(-10, 73, 506), 5);                   /* one look is not enough */
+    HOLD(W(-5, 480, 160), 1); HOLD(W(459, 178, 109), 3); HOLD(W(-478, 122, 75), 4); HOLD(W(80, 0, -502), 6); HOLD(W(0, -480, 160), 2);
+    HOLD(W(5, 400, 300), 1); HOLD(W(350, 340, 80), 1);                                       /* between two: as before */
+    HOLD(W(459, 178, 109) & 0xffffffu, 1); HOLD(W(0, 100, 100), 1); HOLD(W(900, 0, 500), 1); /* no reading, falling, shaken */
+    turn_look(&u, W(459, 178, 109)); turn_look(&u, W(5, 400, 300)); CHECK(turn_look(&u, W(459, 178, 109)) == 1); /* must be in a row */
     r[0].n = ~0u; CHECK(replay_fingers(&r[0], &f) == -1);
     CHECK(ms_ticks(1000) == 32768 && ms_ticks(125) == 4096 && ms_ticks(3600000) == 117964800u);
     puts("touchd slots OK");
