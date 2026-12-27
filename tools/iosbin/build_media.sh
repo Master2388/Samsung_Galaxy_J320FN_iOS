@@ -13,6 +13,9 @@ for k, v in d.items():
     print('    { "%s", %d },' % (k, isinstance(v, dict) and bool(v)))
 print("};")
 P
+echo "/* made by build_media.sh */
+#define SONG_MS 180000
+#define SONG_BYTES $(stat -f %z "$OUT/J3TT.m4a")" > "$OUT/song_size.h"      # tools/sound/testsong.py makes the song
 CC=(clang --target=armv7-apple-ios9.0 -mthumb -Os -Wall -Wextra -Werror -Wno-incompatible-sysroot -fno-stack-protector -fno-builtin -I "$OUT")
 LD=(/usr/bin/ld -arch armv7 -ios_version_min 9.0)
 "${CC[@]}" -c "$DIR/j3media.c" -o "$OUT/j3media.o"

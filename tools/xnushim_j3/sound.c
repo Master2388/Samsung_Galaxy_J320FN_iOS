@@ -90,6 +90,10 @@ static void chan_off(uint32_t i, uint32_t uid)
     }
 }
 
+static struct hs hs;
+static volatile uint32_t mic_hs, hs_bad;       /* recording from the headset; steps that failed */
+uint32_t j3_hs_button(uint32_t eic) { return hs_look(&hs, eic); }       /* buttons.c, every 20 ms */
+
 /* Supplies and main chip, shared by speaker and microphone (users); every change holds the power lock. */
 static uint32_t base_on(uint32_t who)
 {
@@ -106,8 +110,13 @@ static uint32_t base_on(uint32_t who)
     }
     users = who;
     dma_was = rd(ahb) & DMA_EB;
+    hs.hold = 10;                               /* the reset takes the headset's supply away for a moment */
     if (snd_run(snd_supply, SND_N(snd_supply), 1))
         return 2u;
+    if (hs.on) {
+        hs_bad += snd_run(hs_on, SND_N(hs_on), 0) + snd_run(jack_on, SND_N(jack_on), 0);
+        hs.hold = 5;
+    }
     return main_on() ? 3u : 0;
 }
 static uint32_t base_off(uint32_t who)
@@ -117,6 +126,8 @@ static uint32_t base_off(uint32_t who)
     if (users)
         return 0;
     bad = snd_run(snd_base_off, SND_N(snd_base_off), 0);
+    if (!hs.on)
+        bad += snd_run(snd_ref_off, SND_N(snd_ref_off), 0);
     if ((rd(aon) & (EB_AUD | EB_VBC)) == (EB_AUD | EB_VBC))
         upd(dig, 1u, 0);
     wr(aon + REG_CLR, EB_AUD | EB_VBC);
@@ -305,7 +316,9 @@ static uint32_t mic_on(void)
     uintptr_t c;
     if (r)
         return r;
-    if (snd_run(mic_path, SND_N(mic_path), 1))
+    mic_hs = hs.on && hs.mic;
+    if (snd_run(mic_path, SND_N(mic_path) - 1u, 1) || (mic_hs && snd_run(mic_from_hs, SND_N(mic_from_hs), 1)) ||
+        snd_run(mic_path + SND_N(mic_path) - 1u, 1, 1))
         return 4u;
     upd(dig + 0x18u, 0xfu, 8u);                 /* the converter works at 32 kHz ... */
     upd(dig, 0xau, 0xau);
@@ -463,13 +476,30 @@ int j3_jack_call(uint64_t *out)
     for (i = 0; i < 6u; i++)
         if (j3_pmic_read(from[i], &v[i]))
             ready = 0;
+    /* the headset's own supply, and the microphone when it comes or goes during a recording (Run 260) */
+    if (ready && v[5] & 1u << 8 && (v[0] >> 8 & 1u) != hs.on) {
+        if (!hs.on) {
+            hs.hold = 25;
+            hs_bad += snd_run(hs_on, SND_N(hs_on), 0);
+            hs.on = 1;
+        } else {
+            hs.on = 0;
+            hs_bad += snd_run(hs_off, SND_N(hs_off), 0);
+            if (!users)
+                hs_bad += snd_run(snd_ref_off, SND_N(snd_ref_off), 0);
+        }
+    }
+    if (mic_state == ON && mic_hs != (hs.on && hs.mic)) {
+        mic_hs = !mic_hs;
+        hs_bad += mic_hs ? snd_run(mic_from_hs, SND_N(mic_from_hs), 0) : snd_run(mic_from_main, SND_N(mic_from_main), 0);
+    }
     mtx_unlock(power);
     if (!(v[5] & 1u << 8))
         ready = 0;
     out[0] = ready ? v[0] >> 8 & 1u : 2u;
     out[1] = v[0] << 16 | (v[1] & 0xffffu);
     out[2] = v[2] << 16 | (v[3] & 0xffffu);
-    out[3] = v[4] << 16 | (v[5] & 0xffffu);
+    out[3] = v[4] << 16 | (hs_bad & 0xffu) << 8 | (mic_state == ON && mic_hs) << 3 | hs.down << 2 | hs.mic << 1 | hs.on;
     return 0;
 }
 

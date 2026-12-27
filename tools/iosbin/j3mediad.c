@@ -9,7 +9,12 @@ extern int unlink(const char *);
 extern int close(int);
 extern int chmod(const char *, unsigned short);
 extern void *dlsym(void *, const char *);
+extern int mkdir(const char *, unsigned short);
+extern int chown(const char *, unsigned, unsigned);
+extern void *dlopen(const char *, int);
 #include "media_names.h"
+#include "song_size.h"
+#include "songsql.h"
 #define WAIT_S  25                       /* Run 251; 120 before: the helper starts with SpringBoard, whose Lock Screen is there after about 12 s */
 #define WATCH_S 0x7ffffff0              /* looks, not seconds: no end */
 #define UP_S    10
@@ -92,6 +97,52 @@ static int submit(void)
     return send(job, "SubmitJob");
 }
 
+/* The test song for Music, once (Run 260): the file into iTunes's folder, then its entries into the library.  Before the sound service starts, so that
+ * nobody plays from it yet; other users of the library are respected by SQLite's own locks.  A note says that it was done: a song that was deleted in
+ * Music does not come back. */
+#define MEDIA     "/var/mobile/Media/"
+#define SONG_FROM "/usr/share/J3TT.m4a"
+#define SONG_NOTE "/var/log/j3song.done"
+static int song(void)
+{
+    static char buf[32768];
+    int (*q_open)(const char *, void **, int, const char *), (*q_wait)(void *, int), (*q_exec)(void *, const char *, void *, void *, char **), (*q_close)(void *);
+    long (*read)(int, void *, unsigned long);
+    void *lib, *db = 0;
+    char *why = 0;
+    long n, all = 0;
+    int f, t, e;
+    if ((f = open(SONG_NOTE, 0)) >= 0) { (void)close(f); return 1; }
+    if ((f = open(MEDIA "iTunes_Control/iTunes/MediaLibrary.sqlitedb", 0)) < 0) return -1;      /* iOS has not made it yet: next start */
+    (void)close(f);
+    *(void **)&read = dlsym((void *)-2, "read");
+    if (!read || (f = open(SONG_FROM, 0)) < 0) return -2;
+    (void)mkdir(MEDIA "iTunes_Control/Music", 0755); (void)chown(MEDIA "iTunes_Control/Music", 501, 501);
+    (void)mkdir(MEDIA SONG_FOLDER, 0755); (void)chown(MEDIA SONG_FOLDER, 501, 501);
+    t = open(MEDIA SONG_FOLDER "/" SONG_FILE, 0x0601, 0644);
+    while (t >= 0 && (n = read(f, buf, sizeof(buf))) > 0 && write(t, buf, (unsigned long)n) == n) all += n;
+    (void)close(f);
+    if (t < 0) return -3;
+    (void)close(t);
+    if (all != SONG_BYTES) return -4;
+    (void)chown(MEDIA SONG_FOLDER "/" SONG_FILE, 501, 501);
+    if (!(lib = dlopen("/usr/lib/libsqlite3.dylib", 2))) return -5;
+    *(void **)&q_open = dlsym(lib, "sqlite3_open_v2"); *(void **)&q_wait = dlsym(lib, "sqlite3_busy_timeout");
+    *(void **)&q_exec = dlsym(lib, "sqlite3_exec"); *(void **)&q_close = dlsym(lib, "sqlite3_close");
+    if (!q_open || !q_wait || !q_exec || !q_close) return -6;
+    e = q_open(MEDIA "iTunes_Control/iTunes/MediaLibrary.sqlitedb", &db, 2, 0);         /* read and write, never create */
+    if (!e) {
+        q_wait(db, 8000);
+        e = q_exec(db, SONG_SQL(SONG_MS, SONG_BYTES), 0, 0, &why);
+        if (e && why) { put("song: "); put(why); put("\n"); }
+        if (e) (void)q_exec(db, "ROLLBACK", 0, 0, 0);
+    }
+    if (db) (void)q_close(db);
+    if (e) return -100 - e;
+    if ((f = open(SONG_NOTE, 0x0601, 0644)) >= 0) (void)close(f);
+    return 0;
+}
+
 int main(void)
 {
     void *d = (void *)-2;
@@ -109,6 +160,7 @@ int main(void)
             return 0;
         }
     usleep(WAIT_S * 1000000);
+    put("song:"); num(song()); put("\n");         /* 0 added, 1 was there */
     (void)open("/var/mobile/Library/Logs/j3media.log", 0x0209, 0666);
     (void)chmod("/var/mobile/Library/Logs/j3media.log", 0666);
     put("service before:"); num(find());

@@ -89,7 +89,7 @@ struct btn_share { uint32_t magic, held, changes, err, eic, raw, hist, both; };
 #define KPD_STATUS   0x2cu
 #define EIC_DATA     0x100u          /* PMIC */
 #define EIC_DMSK     0x104u
-#define EIC_BITS     ((1u << 2) | (1u << 10) | (1u << 8))     /* power, volume down; 8: headphones, read by sound.c */
+#define EIC_BITS     ((1u << 2) | (1u << 10) | (1u << 8) | (1u << 3))     /* power, volume down; 8: headphones, read by sound.c */
 #define PMIC_MOD_EN  0x800u          /* bit 3: EIC */
 #define PMIC_RTC_EN  0x808u          /* bit 3: EIC */
 
@@ -117,6 +117,7 @@ static struct btn_share *bs;
 static uint32_t keypad_held, eic_held, eic_ok, setup_done, combo_since, combo_on;
 static uint32_t recovery_req;
 extern volatile uint32_t j3_restarting;      /* shim_hw.c */
+extern uint32_t j3_hs_button(uint32_t eic);  /* sound.c */
 extern int j3_torch_set(uint32_t want);     /* battery.c */
 extern void (*volatile j3_halt_fn)(void);
 extern uintptr_t gpt0;
@@ -219,7 +220,7 @@ static void btn_step(void *p0, void *p1)
                 bs->both++;             /* times that polling alone would have lost a press */
         }
         if (eic_ok && !j3_pmic_read(EIC_DATA, &v)) {
-            bs->eic = v;
+            bs->eic = (v & 0xffffu) | j3_hs_button(v) << 31;   /* bit 31: button of a headset (Run 260); j3touchd passes it on */
             eic_held = j3_eic_keys(v);
         }
         log_state(&blog, keypad_held | eic_held);

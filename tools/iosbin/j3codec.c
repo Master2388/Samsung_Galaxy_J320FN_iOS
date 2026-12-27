@@ -88,7 +88,7 @@ static void *plug_watch(void *arg)
 {
     static const struct cc_addr jack = { CC('j', 'a', 'c', 'k'), CC_OUT, 0 };
     static struct cc_plug plug;
-    static uint32_t lines, chip = ~0u;
+    static uint32_t lines, chip = ~0u, set;         /* set: 1 headset supply on, 2 has a microphone, 4 button, 8 recording from it (Run 260) */
     uint32_t rounds;
     (void)arg;
     p_sleep(3000000);
@@ -106,7 +106,8 @@ static void *plug_watch(void *arg)
             }
         }
         /* now, read, what the chip said, error: at a change, at the start, and when the two signs for the plug change */
-        if (speaker && (chip ^ (uint32_t)out[1]) & 0x01000600u && lines < 200) {
+        if (speaker && ((chip ^ (uint32_t)out[1]) & 0x01000600u || (set ^ (uint32_t)out[3]) & 0xffffu) && lines < 200) {
+            set = (uint32_t)out[3];
             uint32_t w[7] = { cc_now.jack, (uint32_t)out[0], (uint32_t)out[1], (uint32_t)out[2], (uint32_t)out[3], e, (uint32_t)p_now() };
             lines++;
             chip = (uint32_t)out[1];

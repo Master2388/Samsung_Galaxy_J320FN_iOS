@@ -275,6 +275,19 @@ static void send_buttons(void *client, uint32_t prev, uint32_t cur)
     }
 }
 
+/* Button of a wired headset: telephone page, "flash" (0x21); so in backboardd and in SpringBoard, which count the clicks and hand them to calls, music or
+ * Voice Control.  The kernel tells a real button from plain headphones (bit 31 of the word with the inputs, Run 260). */
+static void send_headset(void *client, uint32_t down)
+{
+    CFTypeRef e = IOHIDEventCreateKeyboardEvent(0, mach_absolute_time(), 0x0b, 0x21, down, 0);
+    LOG("headset button %s\n", down ? "down" : "up");
+    if (!e)
+        return;
+    IOHIDEventSetSenderID(e, sender);
+    IOHIDEventSystemClientDispatchEvent(client, e);
+    CFRelease(e);
+}
+
 /* The client's server port; 0 while backboardd is not reachable (same field m0xnu checks). */
 static uint32_t client_port(void *c) { return c ? ((const uint32_t *)c)[2] : 0; }
 
@@ -322,7 +335,7 @@ int main(void)
     struct rep r[RING];
     /* time-constraint thread, in 32.768 kHz ticks: 2 ms of work every 16 ms, within 6 ms */
     static const uint32_t rt[4] = { 524u, 66u, 197u, 1u };
-    uint32_t held = 0, btn_seen = 0, combo = 0, seen = 0, ticks = 0, logged = 0, i, k;
+    uint32_t held = 0, hs_held = 0, btn_seen = 0, combo = 0, seen = 0, ticks = 0, logged = 0, i, k;
     void *dev, *client = 0;
     int have_seen = 0, rc;
 
@@ -367,6 +380,10 @@ int main(void)
                 }
                 btn_seen = c;
             }
+        }
+        if (btn[0] == 0x4a33424eu && btn[4] >> 31 != hs_held) {
+            hs_held ^= 1u;
+            send_headset(client, hs_held);
         }
         /* Volume up + home for about 3.5 s: write all files out.  The kernel sees the same hold and
          * restarts into TWRP 10 s after it began (tools/xnushim_j3/buttons.c). */

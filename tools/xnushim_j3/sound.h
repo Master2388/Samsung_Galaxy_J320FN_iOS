@@ -182,7 +182,7 @@ static const struct snd_step mic_off[] = {
     { A(0x8c), 1u << 12 | 1u << 10, 0, 0 },
     { A(0x20), 0x33a8, 0x00a8, 0 },
     { A(0x40), 0xfff0, 0, 0 },
-    { A(0x3c), 0xc000, 0, 0 },
+    { A(0x3c), 0xcc00, 0, 0 },
     { A(0x30), 0xffc0, 0, 0 },
     { A(0x1c), 1u << 15, 0, 0 },
     { A(0x04), 1u << 9, 0, 0 },
@@ -190,12 +190,39 @@ static const struct snd_step mic_off[] = {
 static const struct snd_step snd_base_off[] = {     /* when neither speaker nor microphone is on any more */
     { A(0x00), 1u << 8, 0, 20 },
     { A(0x04), 1u << 12, 0, 0 },
+    { G(0x04), 3u, 0, 0 },              /* the crystal stays on: other parts use it */
+    { G(0x08), 1u << 4, 0, 0 },         /* G(0) bit 4 stays: the socket for the headphones is watched through it (Run 258) */
+};
+static const struct snd_step snd_ref_off[] = {      /* and no headset either */
     { A(0x04), 1u << 13, 0, 0 },
     { A(0x04), 1u << 14, 0, 0 },
     { A(0x04), 1u << 15, 0, 0 },
     { A(0x00), 1u << 9, 0, 0 },
-    { G(0x04), 3u, 0, 0 },              /* the crystal stays on: other parts use it */
-    { G(0x08), 1u << 4, 0, 0 },         /* G(0) bit 4 stays: the socket for the headphones is watched through it (Run 258) */
+};
+/* Headset (Run 260; microphone and button tried in TWRP on 28 December with Samsung's driver).  Its microphone needs a supply, and the button is only
+ * seen while that is on, so it stays on as long as something is plugged in, playing or not.  The order is that of Samsung's supplies. */
+#define HS_MIC_GAIN 40u                 /* as in the test, where speech was clear; 8 dB less than for the phone's own microphone */
+static const struct snd_step hs_on[] = {
+    { G(0xa4), 0xffff, 0, 0 },
+    { A(0x00), 1u << 9, 1u << 9, 1 },
+    { A(0x04), 1u << 15, 1u << 15, 1 },
+    { A(0x04), 1u << 14, 1u << 14, 1 },
+    { A(0x04), 1u << 13, 1u << 13, 0 },
+    { A(0x08), 7u << 13, 5u << 13, 2 },
+    { A(0x08), 3u << 11, 2u << 11, 0 },
+    { A(0x68), 0xfu << 1, 4u << 1, 0 }, /* below this voltage the button counts as pressed */
+    { A(0x00), 3u << 6, 1u << 7, 0 },   /* the microphone's supply, not in its saving mode */
+};
+static const struct snd_step hs_off[] = { { A(0x00), 3u << 6, 0, 0 } };
+static const struct snd_step mic_from_hs[] = {      /* both converters listen to the headset ... */
+    { A(0x30), 0xffc0, 0x2100, 0 },
+    { A(0x3c), 0xcc00, 0x0c00, 0 },
+    { A(0x40), 0xfff0, HS_MIC_GAIN << 10 | HS_MIC_GAIN << 4, 0 },
+};
+static const struct snd_step mic_from_main[] = {    /* ... or to the phone again */
+    { A(0x30), 0xffc0, 0x8400, 0 },
+    { A(0x3c), 0xcc00, 0xc000, 0 },
+    { A(0x40), 0xfff0, MIC_GAIN << 10 | MIC_GAIN << 4, 0 },
 };
 #define SND_N(t) (sizeof(t) / sizeof((t)[0]))
 
@@ -353,6 +380,31 @@ static __attribute__((unused)) int ring_put(struct snd_ring *r, const int16_t *s
 #define REC_HIGH   11264u               /* the clocks differ a little: above HIGH one sample is left out, below LOW one is given twice */
 #define REC_LOW    320u
 #define REC_ROOM   2048u                /* a reader that is later than this loses what is old */
+/* The button of a headset, looked at every 20 ms.  eic: inputs of the power chip, bit 8 plugged in, bit 3 microphone contact pulled to ground.  Plain
+ * headphones ground it all the time: only something that was seen released has a microphone and a button.  hold: looks to leave out while the supply
+ * settles; a press goes on through them. */
+struct hs { volatile uint32_t on, hold, mic; uint32_t raw, same, down; };
+static __attribute__((unused)) uint32_t hs_look(struct hs *h, uint32_t eic)
+{
+    uint32_t b = eic >> 3 & 1u;
+    if (!h->on || !(eic & 1u << 8)) {
+        h->mic = h->down = h->same = 0;
+        return 0;
+    }
+    if (h->hold) {
+        h->hold--;
+        h->same = 0;
+        return h->down;
+    }
+    h->same = b == h->raw ? h->same + 1u : 1u;
+    h->raw = b;
+    if (!b && h->same >= 5u)
+        h->mic = 1;
+    if (h->mic && h->same >= (b ? 3u : 2u))
+        h->down = b;
+    return h->down;
+}
+
 struct rec_ring { const volatile uint32_t *buf; uint32_t at, lag, flow, holes, lost; };
 
 static __attribute__((unused)) void rec_track(struct rec_ring *r, uint32_t at)

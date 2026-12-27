@@ -6034,3 +6034,19 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Proven in the log:** with the plug in, iOS chose both outputs for ringtones (output 6), and our driver played them; with the plug pulled out during a ringtone the speaker went on 0.1 s after the change was accepted, and back to both when it was plugged in again. No gaps, no lost samples, no driver error. Storage clean (0 wrong blocks).
 - **The crackle, a guess:** the driver's data had no holes, so a loose contact in the old headphones is likely. Other headphones have not been tried, so the analog part of the phone is not ruled out.
 - **Headphones are done** as an output. Left: microphone and buttons of a headset.
+
+### Headset test in TWRP, 28 December
+
+- **Button:** the middle button of Apple's wired headphones came through 5 times out of 5, press and release (Samsung's driver, `headset_button`, input 3 of the power chip). Its plus and minus were not tried; they are thought to use a signal of Apple's own.
+- **Microphone:** speech reached a loudness of 1663 on the headset's microphone, 167 on the phone's own (separate recordings, same gain), silence 11 to 20. Only loudness numbers were kept.
+- **Two tries before that said nothing:** the user could not know when to speak. The Mac now says the steps aloud. "Recognised as a set with a microphone" (Run 258) was too strong: the reading was at its upper end, which an open contact would give too.
+
+## Run 260 (built 28 Dec, not flashed yet): headset microphone and button, a song in Music
+
+- **Read in Apple's code:** `backboardd` and SpringBoard take a wired headset's button as telephone page 0x0B, key 0x21; SpringBoard counts the clicks itself.
+- **Kernel:** as long as something is plugged in, the headset's supply stays on (`hs_on` in `sound.h`), also when no sound plays; the button is only seen then. A set counts as one with a microphone when its contact was seen free; plain headphones ground it all the time, so they never "press". The button is looked at every 20 ms with the others; `j3touchd` passes it on.
+- **Microphone:** recording takes the headset's microphone when there is one, and changes over when the plug goes in or out during a recording. iOS does not know about it, its name for the input stays the same. Gain 40, as in the test.
+- **Test song:** three minutes, made by `tools/sound/testsong.py`. `j3mediad` copies it to iTunes's folder and adds its entries to Music's library (`tools/iosbin/songsql.h`), once, before the sound service starts. The first change of this kind to the user's library: only additions, in one transaction.
+- **Tests on the Mac:** supplies stay on or go off as they should, both microphone paths, wrong single looks at the button, a sound that starts while it is held, plain headphones; the song's entries on a copy of the phone's library, twice, with SQLite's own check.
+- **Gaps in playback:** the driver counted gaps in Runs 252 to 255, none since, in 27 stretches of sound. A whole song will show whether that is enough.
+- **Not proven yet:** everything on the phone: button, microphone, that Music shows and plays the song, and what the headset's supply costs in battery while it is plugged in.

@@ -36,14 +36,14 @@ int main(void)
         for (i = 0; i < sizeof(twrp) / sizeof(twrp[0]); i++)
             assert((reg[(0x600 + twrp[i][0]) / 4] & twrp[i][2]) == (twrp[i][1] & twrp[i][2]));
         assert(!(reg[0x80c / 4] & 0xe00) && reg[0x8a4 / 4] == 0);
-        assert(!snd_run(snd_off, SND_N(snd_off), 0) && !snd_run(snd_base_off, SND_N(snd_base_off), 0));
+        assert(!snd_run(snd_off, SND_N(snd_off), 0) && !snd_run(snd_base_off, SND_N(snd_base_off), 0) && !snd_run(snd_ref_off, SND_N(snd_ref_off), 0));
         assert(!(reg[0x600 / 4] & 0xab00) && !(reg[0x604 / 4] & 0xf000) && reg[0x800 / 4] & 0x10 && !(reg[0x804 / 4] & 3) && !(reg[0x808 / 4] & 0x10));
         assert((reg[0x808 / 4] & ~0x10u) == (before[0x808 / 4] & ~0x10u) && (reg[0x800 / 4] & ~0x10u) == (before[0x800 / 4] & ~0x10u));
     }
     memset(reg, 0, sizeof(reg));                /* a step that fails stops switching on, but not switching off */
     fail_at = 0x614; assert(snd_run(snd_path, SND_N(snd_path), 1) == 1 && !(reg[0x600 / 4] & 1u << 15));
     reg[0x600 / 4] = 0xffff; fail_at = 0x648; reg[0x648 / 4] = 0xffff;
-    assert(snd_run(snd_off, SND_N(snd_off), 0) + snd_run(snd_base_off, SND_N(snd_base_off), 0) == 1 && !(reg[0x600 / 4] & 0xab00));
+    assert(snd_run(snd_off, SND_N(snd_off), 0) + snd_run(snd_base_off, SND_N(snd_base_off), 0) + snd_run(snd_ref_off, SND_N(snd_ref_off), 0) == 1 && !(reg[0x600 / 4] & 0xab00));
     fail_at = ~0u;
     {   /* microphone: the values read in TWRP, alone and while the speaker plays; switching it off leaves the speaker's bits as they were */
         static const uint16_t mic[][3] = { { 0x00, 0x0b10, 0x0310 }, { 0x04, 0xfe81, 0xfe01 }, { 0x08, 0xb400, 0xf800 }, { 0x1c, 0x8000, 0xc000 }, { 0x20, 0x6640, 0xffe8 },
@@ -109,9 +109,41 @@ int main(void)
             assert(!(reg[0x624 / 4] & 0xc1f8) && !reg[0x64c / 4] && !(reg[0x638 / 4] & 0xfffc) && !(reg[0x634 / 4] & 0xff00) && !(reg[0x648 / 4] & 0xf000) && !(reg[0x600 / 4] & 0xac00));
             assert(!snd_run(snd_path, SND_N(snd_path), 1) && !snd_run(snd_amp_on, SND_N(snd_amp_on), 1) && !amp_early);
             for (i = 0; i < sizeof(twrp) / sizeof(twrp[0]); i++) assert((reg[(0x600 + twrp[i][0]) / 4] & twrp[i][2]) == (twrp[i][1] & twrp[i][2]));
-            assert(!snd_run(snd_off, SND_N(snd_off), 0) && !snd_run(snd_base_off, SND_N(snd_base_off), 0));
+            assert(!snd_run(snd_off, SND_N(snd_off), 0) && !snd_run(snd_base_off, SND_N(snd_base_off), 0) && !snd_run(snd_ref_off, SND_N(snd_ref_off), 0));
             k = writes; assert(!snd_run(jack_on, SND_N(jack_on), 1) && k == writes);    /* switched off: the socket is still watched */
         }
+    }
+    {   /* headset: its microphone's supply survives the end of a sound, everything goes off without it; the microphone paths, both ways */
+        uint32_t k, base = 0;
+        struct hs h = { 0 };
+        memset(reg, 0, sizeof(reg));
+        assert(!snd_run(snd_supply, SND_N(snd_supply), 1) && !snd_run(hs_on, SND_N(hs_on), 1) && !snd_run(jack_on, SND_N(jack_on), 1));
+        assert((reg[0x668 / 4] & 0x07fe) == 0x0328 && (reg[0x600 / 4] & 0xc0) == 0x80);
+        assert(!snd_run(hp_path, SND_N(hp_path), 1) && (reg[0x600 / 4] & 0xc0) == 0x80 && !snd_run(hp_off, SND_N(hp_off), 0) && !snd_run(snd_off, SND_N(snd_off), 0));
+        assert(!snd_run(snd_base_off, SND_N(snd_base_off), 0) && (reg[0x600 / 4] & 0x0280) == 0x0280 && (reg[0x604 / 4] & 0xe000) == 0xe000 && (reg[0x608 / 4] & 0xf800) == 0xb000);
+        k = writes; assert(!snd_run(hs_on, SND_N(hs_on), 1) && k == writes);
+        for (base = 0; base < 2; base++) {
+            assert(!snd_run(mic_path, SND_N(mic_path) - 1, 1) && !snd_run(mic_from_hs, SND_N(mic_from_hs), 1) && !snd_run(mic_path + SND_N(mic_path) - 1, 1, 1));
+            assert((reg[0x630 / 4] & 0xffc0) == 0x2100 && (reg[0x63c / 4] & 0xcc00) == 0x0c00 && (reg[0x620 / 4] & 0xffe8) == 0x6640 && (reg[0x640 / 4] & 0xfff0) == 0xa280);
+            if (base) {
+                assert(!snd_run(mic_from_main, SND_N(mic_from_main), 1) && (reg[0x630 / 4] & 0xffc0) == 0x8400 && (reg[0x63c / 4] & 0xcc00) == 0xc000);
+                assert((reg[0x640 / 4] & 0xfff0) == (MIC_GAIN << 10 | MIC_GAIN << 4));
+            }
+            assert(!snd_run(mic_off, SND_N(mic_off), 0) && !(reg[0x630 / 4] & 0xffc0) && !(reg[0x63c / 4] & 0xcc00) && !(reg[0x620 / 4] & 0x3300));
+        }
+        assert(!snd_run(hs_off, SND_N(hs_off), 0) && !snd_run(snd_ref_off, SND_N(snd_ref_off), 0) && !(reg[0x600 / 4] & 0x03c0) && !(reg[0x604 / 4] & 0xf000));
+        /* the button.  Without the supply nothing counts; plain headphones, always grounded, never press */
+        for (k = 0; k < 50; k++) assert(!hs_look(&h, 0x108));
+        h.on = 1; h.hold = 25;
+        for (k = 0; k < 500; k++) assert(!hs_look(&h, 0x108) && !h.mic);
+        for (k = 0; k < 5; k++) assert(!hs_look(&h, 0x100));
+        assert(h.mic);
+        assert(!hs_look(&h, 0x108) && !hs_look(&h, 0x100) && !hs_look(&h, 0x108) && !hs_look(&h, 0x108) && hs_look(&h, 0x108));    /* a single wrong look is no press */
+        assert(hs_look(&h, 0x100) && hs_look(&h, 0x108) && hs_look(&h, 0x100) && !hs_look(&h, 0x100));
+        for (k = 0; k < 3; k++) hs_look(&h, 0x108);
+        for (h.hold = 5, k = 0; k < 5; k++) assert(hs_look(&h, 0x100));         /* a sound starts while it is held: no double press */
+        assert(hs_look(&h, 0x108) && hs_look(&h, 0x108));
+        assert(!hs_look(&h, 0x008) && !h.mic && !hs_look(&h, 0x108) && !hs_look(&h, 0x108) && !hs_look(&h, 0x108) && !hs_look(&h, 0x108));  /* pulled out: released at once */
     }
     {   /* its ring: a reader with pieces of 1024 or 4096 and a clock that differs by up to 0.02 % gets every sample in order */
         static uint32_t mem[REC_LEN / 2];
