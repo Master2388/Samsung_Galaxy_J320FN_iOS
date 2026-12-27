@@ -6008,7 +6008,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 ### Result of Run 258: the plug works, ringtones stay on the speaker
 
 - **User:** a ringtone does not move to the headphones, the volume display says "Ringer"; the speaker sounds normal with and without the plug.
-- **Proven in the log:** our kernel saw the plug go in 6 times and out 5 times, without a wrong reading; input 8 of the power chip and status bits 9 and 10 always agreed. CoreAudio took each message without an error and iOS changed its mutes within 0.1 s of it. No error from the sound driver. Storage clean (0 wrong blocks).
+- **Proven in the log:** our kernel saw the plug go in 5 times and out 4 times, without a wrong reading; input 8 of the power chip and status bits 9 and 10 always agreed. CoreAudio took each message without an error and iOS changed its mutes within 0.1 s of it. No error from the sound driver. Storage clean (0 wrong blocks).
 - **Why the ringtone stayed on the speaker:** with the plug in, iOS takes the mute off number 1 (headphones) **and** number 4 (speaker). Our plug-in then takes the speaker only; that rule was meant for alarms, but iOS treats ringtones the same way.
 - **Not tried yet:** a sound that iOS gives to the headphones alone (Voice Memos, a web page). So whether our own headphone path plays in iOS is still open.
 - **Next:** try such a sound with this build; then let speaker and headphones play together when iOS wants both.
