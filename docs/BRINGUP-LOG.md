@@ -5993,7 +5993,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Speed:** every photo is unpacked almost three times (633 for 230) at about 0.4 s each. Keeping the finished photo for the next request would save up to two thirds of that work: for the speed batch.
 - **Storage:** clean (0 wrong blocks).
 
-## Run 258 (flashed 27 Dec, KERNEL and SYSTEM, started 01:59:01, result pending): headphones
+## Run 258 (flashed 27 Dec, KERNEL and SYSTEM, started 01:59:01; plug seen, iOS reacts, ringtones stay on the speaker): headphones
 
 - **Test in TWRP (user):** first beep left, second right, moderate and clear. Samsung's driver saw the plug at once (`h2w` = 1) and recognised a set with a microphone. Registers in `docs/SOUND.md`.
 - **Read in Apple's code:** `VirtualAudio` makes a headphone output when the device answers `jack` for `outp`, listens for changes of it, and then chooses by the mutes as for the earpiece (number 1). CoreAudio is told through the first entry of the plug-in's host table (`HALS_PDPlugIn::Host_ObjectPropertyChanged`).
@@ -6004,3 +6004,11 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Tests on the Mac:** registers end at the values read in TWRP from every other output and back again, no gain before the end, looking at the socket writes nothing while something plays, both sides stay in step for all clock differences, a single wrong reading of the socket changes nothing.
 - **Not proven yet:** everything on the phone: that our kernel sees the plug, that iOS switches over, the sound itself, and that speaker, earpiece and microphone still work as before.
 - **Not in this build:** the microphone and the buttons of the headphones.
+
+### Result of Run 258: the plug works, ringtones stay on the speaker
+
+- **User:** a ringtone does not move to the headphones, the volume display says "Ringer"; the speaker sounds normal with and without the plug.
+- **Proven in the log:** our kernel saw the plug go in 6 times and out 5 times, without a wrong reading; input 8 of the power chip and status bits 9 and 10 always agreed. CoreAudio took each message without an error and iOS changed its mutes within 0.1 s of it. No error from the sound driver. Storage clean (0 wrong blocks).
+- **Why the ringtone stayed on the speaker:** with the plug in, iOS takes the mute off number 1 (headphones) **and** number 4 (speaker). Our plug-in then takes the speaker only; that rule was meant for alarms, but iOS treats ringtones the same way.
+- **Not tried yet:** a sound that iOS gives to the headphones alone (Voice Memos, a web page). So whether our own headphone path plays in iOS is still open.
+- **Next:** try such a sound with this build; then let speaker and headphones play together when iOS wants both.
