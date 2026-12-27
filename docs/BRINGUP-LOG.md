@@ -6041,7 +6041,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Microphone:** speech reached a loudness of 1663 on the headset's microphone, 167 on the phone's own (separate recordings, same gain), silence 11 to 20. Only loudness numbers were kept.
 - **Two tries before that said nothing:** the user could not know when to speak. The Mac now says the steps aloud. "Recognised as a set with a microphone" (Run 258) was too strong: the reading was at its upper end, which an open contact would give too.
 
-## Run 260 (built 28 Dec, not flashed yet): headset microphone and button, a song in Music
+## Run 260 (flashed 28 Dec, KERNEL and SYSTEM, started 00:26:26, result pending): headset microphone and button, a song in Music
 
 - **Read in Apple's code:** `backboardd` and SpringBoard take a wired headset's button as telephone page 0x0B, key 0x21; SpringBoard counts the clicks itself.
 - **Kernel:** as long as something is plugged in, the headset's supply stays on (`hs_on` in `sound.h`), also when no sound plays; the button is only seen then. A set counts as one with a microphone when its contact was seen free; plain headphones ground it all the time, so they never "press". The button is looked at every 20 ms with the others; `j3touchd` passes it on.
