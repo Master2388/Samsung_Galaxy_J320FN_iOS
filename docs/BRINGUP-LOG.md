@@ -6765,3 +6765,12 @@ The user asked for a game (Angry Birds 8.0.0) to be installed. iOS here has no A
 ## Back to Run 291 (flashed 29 Dec, KERNEL and SYSTEM, started 00:31): two cores
 
 - After the hang of Run 293 the phone has Run 291's kernel and system again, both read back and compared. **User:** the lock screen works. One good start with two cores after the hang with four; that fits the suspicion against four cores but does not prove it, because the helper of Run 293 went away in the same step.
+
+## Run 294 (built 29 Dec, not flashed yet): Solitaire and Blackjack
+
+- **Asked by the user:** a simple card game in place of Angry Birds, then also Blackjack. Installing a store app is on hold; the helper of Run 293 is not in this build and its two entries are out of the trust list.
+- **`tools/cards`** (new, all our own): one ordinary app with both games, without OpenGL. Every card is an image view that iOS moves. It takes the place of the cube in Tips, so the icon still says Tips.
+- **Solitaire:** Klondike, one card at a time, drag or tap, 256 steps back, saved when the app is left. Deals are random, so not every one can be won. **Blackjack:** play chips only, dealer stands on every 17, a blackjack pays 3 to 2, doubling, no splitting.
+- **Tests on the Mac** (`tests/cards_test.c`, now part of every build): 1.7 million random moves with all 52 cards checked after each, positions and touches on three screen sizes, 200,000 Blackjack hands. `tools/cards/preview.c` draws both screens with the app's own drawing code; they look right.
+- Based on Run 291, two cores. Only the Tips program and the kernel's trust list change. `tools/dev/build.sh` now takes `J3_CPUS` (2 if not given).
+- **Not proven:** the app on the phone: start, touch, animation, saving.

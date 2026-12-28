@@ -29,8 +29,8 @@ f1936ac70ebf7f1b24903567f7212c4b2a0d70ef
 f3aef2965aa300c433c398fd7a3763d484268f5b
 # Mali400GLDriverEX.bundle (Run291: also tells what waits for backboardd)
 74e74aa3e1e08b80e5fedf6de0922087fcaaf1f8
-# /Applications/Tips.app/Tips (Run269: the cube, steered by tilt, tools/cube)
-51b79dd5c1b40284a98e2427c182ad0577662094
+# /Applications/Tips.app/Tips (Run294: Solitaire and Blackjack, tools/cards)
+e980d84b7597a1f7bd6fcfbb62c9f40dad142793
 # /usr/lib/libj3wifid.dylib (Run200: also Wi-Fi passwords in memory when the keychain fails)
 e06787160a6d808194f3ebba59c194135ec15282
 # /usr/sbin/wifid (Run195: Apple's, loads libj3wifid.dylib)
@@ -67,7 +67,3 @@ f5fb141791a5c488b0f8b154a8a4020405c84d31
 a10bc892a8565dbb8be405d29d12b1f0522b6e8a
 # /Applications/MobileSlideShow.app/MobileSlideShow (Run271: Apple's, loads libj3wifid.dylib)
 2c51b629cab04f77eb4606cbdf9015d0a0adb8d8
-# /usr/libexec/j3install (Run293: installs the user's app once from CACHE, tools/iosbin)
-da5e8f53609358a568a7b2d9764f9c9a318fb74a
-# Angry Birds com.clickgamer.AngryBirds, re-signed ad-hoc, installed from CACHE (Run293); app not in repo
-3c5e6437a528ce897a1e13520b3fb15388226166
