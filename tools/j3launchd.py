@@ -58,6 +58,7 @@ KEEP = {
     "com.apple.voicememod.plist",           # Run 251: Voice Memos asks it for the file before it records
     "com.apple.mediaremoted.plist",         # Run 253: list of sound outputs, play and pause controls
     "com.apple.managedconfiguration.profiled.plist",    # Run 281: sets the passcode for Settings
+    "com.apple.timed.plist",                # Run 284: the right time over the internet
     "com.apple.assetsd.plist",              # Run 271: the photo library, for Photos and for choosing a wallpaper
     "com.apple.diagnosticd.plist",
     "com.j3.mediad.plist",                  # our own jobs

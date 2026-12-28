@@ -1001,13 +1001,20 @@ static void stop_reconnect_loops(void)
     }
 }
 
-/* Run 140, SpringBoard only.  All three are temporary.
- * rep_user_idle: there is no touch driver, so iOS sees no user activity and locks about 4.5
- * minutes after Setup appears, which stops its animation.  Every idle dim/lock path starts here.
- * Remove once touch works.
+/* Run 140, SpringBoard only.
+ * rep_user_idle: every automatic dimming and locking starts here.  It was held back until the screen had been off and on once;
+ * since Run 284 it always works, as long as the display driver can switch the screen off.
  * rep_autolaunch: do not start Mail (52 s of CPU in Run 139) and similar apps at boot.
  * rep_bb_load: do not load the notification plug-ins (Calendar, Weather, Photos and so on);
  * most of the services behind them are disabled.  Remove both when the port is fast enough. */
+/* Run 284: iOS takes every screen higher than 568 points for an iPhone 6 (667).  Ours has 640, so the passcode keypad sat about 10 points
+ * below the middle.  Title, buttons, Emergency and Delete all hang on this one number. */
+static float (*orig_pad_top)(id, SEL);
+static float rep_pad_top(id self, SEL cmd)
+{
+    float y = orig_pad_top(self, cmd);
+    return y > 10.0f ? y - 10.0f : y;
+}
 ORIG(user_idle, void0_step_fn_t);
 /* Words from tools/xnushim_j3/disp.c: magic, dark, times off, times on again, requests, empty frames. */
 #define DISP_WORDS ((const volatile unsigned *)0xffff4d40u)
@@ -1015,8 +1022,7 @@ static int disp_ok(void) { return DISP_WORDS[0] == 0x4a334453u; }
 static void rep_user_idle(id self, SEL cmd)
 {
     static unsigned long n;
-    /* Automatic lock only after the screen has come back once in this run. */
-    if (disp_ok() && DISP_WORDS[3]) { wtime("IDLE_LOCK allowed"); orig_user_idle(self, cmd); return; }
+    if (disp_ok()) { if (n++ < 40) wtime("IDLE_LOCK"); orig_user_idle(self, cmd); return; }
     if (n++ < 10) wtime("IDLE_LOCK skipped");
 }
 typedef void (*void_bool_fn_t)(id, SEL, BOOL);
@@ -1769,6 +1775,7 @@ __attribute__((constructor)) static void probe_init(void)
     install_inst("SBLockScreenManager", "lockUIFromSource:withOptions:", (IMP)rep_lock_ui, (IMP *)&orig_lock_ui);
     install_inst("FBApplicationProcessWatchdogPolicy", "watchdogIntervalForProcess:eventContext:", (IMP)rep_wd_interval, (IMP *)&orig_wd_interval);
     install_inst("SBTelephonyManager", "_serverConnectionDidError:", (IMP)rep_ct_error, (IMP *)&orig_ct_error);
+    install_inst("SBUIPasscodeLockViewWithKeypad", "_numberPadOffsetFromTopOfScreen", (IMP)rep_pad_top, (IMP *)&orig_pad_top);
     install_inst("SBBacklightController", "_userEventsDidIdle", (IMP)rep_user_idle, (IMP *)&orig_user_idle);
     install_inst("SBApplication", "autoLaunchIfNecessaryOnBootOrInstall:", (IMP)rep_autolaunch, (IMP *)&orig_autolaunch);
     install_inst("BBLocalDataProviderStore", "loadAllDataProvidersAndPerformMigration:", (IMP)rep_bb_load, (IMP *)&orig_bb_load);
