@@ -6708,3 +6708,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - KERNEL (only the list of allowed programs) and SYSTEM (two files) change. **Not proven:** everything on the phone.
 
 **On GitHub (28 December):** the scripts that build, flash and examine each run, and seven hardware tests for TWRP, existed only on the Mac. They are now in `tools/dev`, `tools/sound`, `tools/sensors` and `tests/heic_compare`. The kernel built with the script from the repository is identical to Run 291's; the hardware tests were not run again after the move. Left out on purpose: downloaded sources of others, files from Samsung, Broadcom and Apple, logs and storage images, one-off editing scripts, and everything with keys or private data. `softpic` now runs with every build.
+
+### Result of Run 291, first part (no logs yet)
+
+- Seen by the user: new satellite tiles no longer turn black, the picture looks right. The freeze has not come back so far with the same steps as last time; that does not mean it is gone, since nothing was changed about it.
