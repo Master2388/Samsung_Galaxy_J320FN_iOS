@@ -6558,7 +6558,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 **Small fault**
 - The keypad on the lock screen sits a little low (seen by the user; about 10 of 640 points in a photo), with "Emergency" and "Delete" close to the lower edge. A guess: iOS uses positions made for another screen height.
 
-## Run 284 (built 28 Dec, not flashed yet): automatic lock, internet time, keypad position
+## Run 284 (flashed 28 Dec, KERNEL and SYSTEM, started 20:57): automatic lock, internet time, keypad position
 
 - **Automatic lock:** `rep_user_idle` in `j3probe.c` held every automatic dimming and locking back until the screen had been switched off and on once. That was from the time before touch worked (Run 140); in the logs of Runs 282 and 283 it skipped the lock each time. Now it only depends on the display driver being able to switch the screen off.
 - **Internet time:** Apple's own service `timed` is switched on. It asks `time-ios.apple.com` over Wi-Fi and sets iOS's clock. It does not change the phone's clock chip, so after each start the time is a little off again until Wi-Fi is connected.
