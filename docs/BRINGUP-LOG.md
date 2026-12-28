@@ -6429,7 +6429,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **The chip is still busy for 23 to 29 s of 32 s in Maps.** What is left is mostly the map itself, drawn once by Maps and once by the screen.
 - **The interface that vanished:** open. One noted picture just before Maps was closed (15:06:01 UTC) has a single job with 4 draws and no blurred bars. So the screen's program was not given the bars to draw; they were not drawn wrongly. It fits Maps' own full-screen mode, in which a tap on the map hides the bars until the next tap. Not proven: it is one line, and nobody tapped to check. To try if it happens again: tap the map once.
 
-## Run 279 (built 28 Dec, not flashed yet): does the driver get over a hang?
+## Run 279 (flashed 28 Dec, KERNEL only, started 17:17:15): does the driver get over a hang?
 
 - **One test on purpose, once for each start** (`mali.c`, `J3_HANG_TEST`): two minutes after the chip's first job, the next full-screen picture of the screen's program is given up while the chip draws it, as if its time limit were over. Its core then counts as stuck, and the chip loses its power, gets it back and is set up again (`chip_restart`, built in Run 208). It is the hardest way of the two; the gentle one, the reset line, is skipped.
 - **What should happen:** one picture is lost, a short stop, then everything goes on. In `[J3F]`: 1 failed job, error a0 or a1, 1 restart.
