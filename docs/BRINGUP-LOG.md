@@ -6496,7 +6496,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 **Still a guess**
 - That a system key bag is all that is missing. The steps after it (change, save, load at the next start, check at the lock screen) have never run here.
 
-## Run 282 (built 28 Dec, not flashed yet): the way back in after a forgotten passcode, tested before there is one
+## Run 282 (flashed 28 Dec, KERNEL and SYSTEM, stand-in record written, started 18:18:20): the way back in after a forgotten passcode, tested before there is one
 
 - **Where a passcode will be kept:** one record of 512 bytes (`passrec.h`) in the last 4 KB of the KERNEL partition (LBA 200696), 11 MB behind the kernel image. The last 64 KB there were all zero on the phone, and flashing a kernel does not write there. Nothing of the user is encrypted with it.
 - **The way back:** in TWRP, `python3 tools/j3passcode.py remove`. It writes only this block, only if it is empty or holds our record, and reads it back. `status` only reads.
@@ -6506,3 +6506,4 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - `tests/passrec_test.c` and `tests/test_passcode.py`: every single changed bit is noticed, the kernel and the command agree on what a record is, and the command refuses a wrong partition, a foreign block and a phone that is not in TWRP.
 - **Not proven yet:** everything on the phone except `status`, which reads "no passcode". A guess: how `securityd` and `keybagd` behave when there suddenly is a key bag.
 - Kernel and SYSTEM (the graphics driver only) change.
+- Before the start, in TWRP: the first version of the command hung while sending its file (`adb shell` with a pipe never ends in this TWRP) and wrote nothing; it now uses `adb push`. Stand-in, `remove` and stand-in again were then written and read back correctly, and the kernel image was still the same.

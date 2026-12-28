@@ -15,14 +15,14 @@ class Phone:
     def __init__(self, block, state=b"recovery\n", start=b"159744"):
         self.block, self.state, self.start, self.tmp, self.writes = block, state, start, b"", 0
 
-    def __call__(self, *a, **k):
+    def __call__(self, *a):
         c = a[-1]
         if a[0] == "get-state":
             return self.state
         if "/sys/class/block" in c:
             return self.start + b"\n40960\n"
-        if c.startswith("cat > "):
-            self.tmp = k["input"]
+        if a[0] == "push":
+            self.tmp = open(a[1], "rb").read()
         elif c.startswith("cat "):
             return self.tmp
         elif " of=" in c:

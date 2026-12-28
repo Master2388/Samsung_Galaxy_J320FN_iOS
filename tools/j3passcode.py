@@ -11,6 +11,7 @@ block is only written when it is empty or holds our record.
 import struct
 import subprocess
 import sys
+import tempfile
 import zlib
 
 KERNEL = "/dev/block/platform/sdio_emmc/by-name/KERNEL"
@@ -37,8 +38,8 @@ def ours(block):
     return len(block) == BS and (not any(block) or (block[:4] == b"J3PC" and not any(block[512:])))
 
 
-def adb(*a, **k):
-    return subprocess.run(["adb", *a], check=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=30, **k).stdout
+def adb(*a):
+    return subprocess.run(["adb", *a], check=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, timeout=30).stdout
 
 
 def read():
@@ -65,7 +66,10 @@ def write(new):
     if not ours(old):
         raise SystemExit("The block holds something that is not ours. Nothing was changed.")
     if old != new:
-        adb("shell", "cat > /tmp/j3pass.bin", input=new)
+        with tempfile.NamedTemporaryFile() as f:        # push: the old adbd in TWRP never ends "cat" from a pipe
+            f.write(new)
+            f.flush()
+            adb("push", f.name, "/tmp/j3pass.bin")
         if adb("exec-out", "cat /tmp/j3pass.bin") != new:
             raise SystemExit("The copy to the phone went wrong. Nothing was changed.")
         adb("shell", f"dd if=/tmp/j3pass.bin of={KERNEL} bs={BS} seek={BLOCK} count=1 conv=notrunc 2>/dev/null; sync; "
