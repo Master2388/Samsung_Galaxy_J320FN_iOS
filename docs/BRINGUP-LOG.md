@@ -6673,7 +6673,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Satellite:** new tiles are black first, then get lighter. The finished pictures are right. Not looked into yet; whether it was so before is not known.
 - **Passcode screen, from the user's photo:** the title stands 106 points from the top as before (it hangs on the screen, not on the keypad), now close to the dots. Emergency and Cancel are 72 points below the 0.
 
-## Run 289 (built 28 Dec, not flashed yet): passcode title and buttons, a watcher for the display server
+## Run 289 (flashed 28 Dec, KERNEL and SYSTEM, started 22:08): passcode title and buttons, a watcher for the display server
 
 - `rep_title_y`: the title goes up by the same 20 points as the keys. `rep_pad_buttons`: Emergency, Cancel and Delete another 16 points up.
 - `gpu/ios-gl/bb_stuck.h`: every 1.5 s it looks at the threads of `backboardd`; one that has not moved for three looks goes to the log once, with the time. Only code addresses, no content. For finding the cause; comes out again later.
