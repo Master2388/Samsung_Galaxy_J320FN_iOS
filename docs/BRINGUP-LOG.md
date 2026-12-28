@@ -6774,3 +6774,9 @@ The user asked for a game (Angry Birds 8.0.0) to be installed. iOS here has no A
 - **Tests on the Mac** (`tests/cards_test.c`, now part of every build): 1.7 million random moves with all 52 cards checked after each, positions and touches on three screen sizes, 200,000 Blackjack hands. `tools/cards/preview.c` draws both screens with the app's own drawing code; they look right.
 - Based on Run 291, two cores. Only the Tips program and the kernel's trust list change. `tools/dev/build.sh` now takes `J3_CPUS` (2 if not given).
 - **Not proven:** the app on the phone: start, touch, animation, saving.
+
+### Result of Run 294: both games work
+
+- **User:** "it all works", asked about the lock screen and both games, after steps that covered dragging, tapping, the deck, Undo, a few Blackjack hands and the saved game after leaving the app.
+- This is the second build with two cores that starts normally after the hang of Run 293. No logs were pulled, so nothing is said about speed or longer use.
+- Next: the lost answer with four cores as its own investigation, or the GPS test at a window.

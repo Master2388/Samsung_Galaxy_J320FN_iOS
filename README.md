@@ -41,7 +41,7 @@ supply your own legal iOS 9.3.5 IPSW and stock firmware/backups.
 
 ## What works and what does not
 
-As of Run 292 (28 December 2026). The number in brackets is the test run in which it was first seen working.
+As of Run 294 (29 December 2026). The number in brackets is the test run in which it was first seen working.
 
 ### Works
 
