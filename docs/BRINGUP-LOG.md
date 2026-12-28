@@ -6275,3 +6275,16 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **User:** Photos opens and works fully, less than a minute after the lock screen. Choosing and setting a wallpaper in Settings works.
 - **So the cause was right for both:** the photo library's service `assetsd` was switched off. This also closes the wallpaper crash known since Run 165.
 - **Log:** not looked at yet (what the service costs at the start, and whether it stays alive).
+
+- **Log of Run 271 (pull 273):** Photos opened and closed normally, nothing crashed. `assetsd` started once, stayed alive and used about 2.5 seconds of processor time in all. At the start iOS's own check repaired a wrong length of our `SpringBoard.log`, as after cutting iOS off for TWRP; the pull itself is clean.
+- **App Store:** the older logs show it opening on 23 December without a crash; how it looked is not noted.
+
+## Run 272 (built 28 Dec, not flashed yet): each app gets its own graphics memory map
+
+- **Before:** all programs' drawing jobs ran on one map (page directory) of the graphics memory. The kernel checked where a job writes its picture, but not every address inside the job's own commands, so a faulty or hostile app could reach another app's pictures.
+- **Now** (`mali.c`, `chip.h`): each program has its own directory. It holds the program's own part of the memory and its own shared pictures, nothing else. A place for a shared picture that belongs to another app reads as an empty page.
+- **Change between programs:** only between two jobs. Each of the three memory units is stopped, given the new directory, told to forget the old pages and started again, the order that Linux's `lima` driver uses. A unit that does not follow is reset, which sets the directory as well.
+- **When an app ends:** its directory is emptied before its memory is wiped and given to the next one.
+- **Tests on the Mac:** every page that each of five programs can reach, twice, also after they had everything; 3,000 changes on a simulated chip that refuses a new directory while it runs, with units that do not stop, sleeps and restarts in between.
+- **Not proven yet:** everything on the phone. The danger is a wrong or frozen picture. Way back: the kernel of Run 271 from TWRP. The log counts the changes and the units that had to be reset.
+- Only the kernel changes; SYSTEM is the one of Run 271.

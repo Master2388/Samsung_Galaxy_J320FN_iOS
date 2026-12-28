@@ -64,6 +64,38 @@ int main(void)
         assert(m == SHARES * SHARE_LEN >> 12);
         t = keep; free(u);
     }
+    {   /* Run 272: what each program reaches, with backboardd, Maps with three parts, two apps and an empty place */
+        static const struct { uint32_t s, parts, mine; } who[] = { {0, 2, 0x00800009u}, {2, 3, 7u << 24}, {5, 1, 1u << 27 | 1u << 31}, {6, 1, 0}, {7, 0, 0} };
+        uint32_t *u = calloc(1, WORK_LEN), us = 0, k, w, round;
+        assert(WORK_PA + WORK_LEN <= STATUS_PA && DIR_PA(0) >= WORK_PA + (1u + PT_NUM + 1u) * 0x1000u);
+        assert(!j3_mali_share_init(u, WORK_PA, &us) && !j3_mali_map(u, WORK_PA, &us, POOL_VA, POOL_PA, POOL_LEN) && us <= PT_NUM);
+        for (k = 0; k < SHARES; k++) for (s = 0; s < SHARE_LEN; s += 0x1000u) j3_mali_share_page(u, WORK_PA, k, s, 0x80000000u + k * SHARE_LEN + s, PAGE_FLAGS);
+        for (round = 0; round < 2u; round++) {          /* second time: after everybody had everything */
+            for (w = 0; w < 5u; w++) { if (round) j3_mali_dir(u, who[w].s, 8u, ~0u); j3_mali_dir(u, who[w].s, who[w].parts, who[w].mine); }
+            for (w = 0; w < 5u; w++) {
+                uint32_t *d = u + (DIR_PA(who[w].s) - WORK_PA) / 4u, a, e, own = 0, blank = 0;
+                for (a = 0; a < 0x400u; a++) {
+                    if (!d[a]) continue;
+                    assert((d[a] & 0xfffu) == 1u && (d[a] & ~0xfffu) > WORK_PA && (d[a] & ~0xfffu) < DIR_PA(0));
+                    for (k = 0; k < 0x400u; k++) {
+                        uint32_t v = a << 22 | k << 12, at = v - SHARE_VA;
+                        e = u[((d[a] & ~0xfffu) - WORK_PA) / 4u + k];
+                        if (e == (BLANK_PA | PAGE_READ)) { assert(who[w].s && at < SHARES * SHARE_LEN && !(who[w].mine >> at / SHARE_LEN & 1u)); blank++; continue; }
+                        if (v >= POOL_VA && v - POOL_VA < POOL_LEN) {
+                            assert(e == ((POOL_PA + (v - POOL_VA)) | PAGE_FLAGS) && (v - POOL_VA) / APP_POOL - who[w].s < who[w].parts);
+                            own++;
+                        } else {
+                            assert(at < SHARES * SHARE_LEN && e == ((0x80000000u + at) | PAGE_FLAGS));
+                            assert(who[w].s ? who[w].mine >> at / SHARE_LEN & 1u && at / SHARE_LEN >= BB_SHARES : at / SHARE_LEN < BB_SHARES);
+                        }
+                    }
+                }
+                assert(own == who[w].parts * (APP_POOL >> 12));
+                assert(blank == (who[w].s && who[w].parts ? (SHARES - BB_SHARES - (uint32_t)__builtin_popcount(who[w].mine)) << 10 : 0));
+            }
+        }
+        free(u);
+    }
     s = used;                                           /* mapping again takes no new tables */
     assert(!j3_mali_map(t, WORK_PA, &used, POOL_VA, POOL_PA, APP_POOL) && used == s);
     assert(j3_mali_map(t, WORK_PA, &used, 0x1001, POOL_PA, 0x1000) && j3_mali_map(t, WORK_PA, &used, 0, POOL_PA, 0));

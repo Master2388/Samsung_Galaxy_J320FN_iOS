@@ -1,5 +1,5 @@
 /* The graphics chip itself: its parts, clock and power (mali.c; tests/chip_test.c with a simulated chip).
- * Only the worker thread of mali.c calls these, between jobs.  The user provides rd, wr, ticks, iosleep, gpu and WORK_PA. */
+ * Only the worker thread of mali.c calls these, between jobs.  The user provides rd, wr, ticks, iosleep, gpu and WORK_PA (where the first page directory is). */
 #define M_L2        0x1000u
 #define M_MMU(i)    (0x3000u + 0x1000u * (i))   /* 0 = geometry, 1 and 2 = pixel processors */
 #define M_PP(i)     (0x8000u + 0x2000u * (i))
@@ -67,6 +67,7 @@ static int l2_clear(void)
     return wait_reg(gpu + M_L2 + 0x08u, 1u, 0, MS(10));
 }
 
+static uint32_t mmu_dir = WORK_PA;      /* page directory of the program whose job runs, or ran last */
 static uint32_t stuck;                  /* a part did not take its reset: chip_restart() */
 static int mmu_on(uint32_t i)
 {
@@ -75,10 +76,41 @@ static int mmu_on(uint32_t i)
     if (wait_reg(m, ~0u, 0, MS(10)))
         return -1;
     wr(m + 0x1cu, 0);
-    wr(m, WORK_PA);
+    wr(m, mmu_dir);
     wr(m + 8u, 4u);
     wr(m + 8u, 0);
     return wait_reg(m + 4u, 1u, 1u, MS(10));
+}
+
+/* Run 272: the next job is another program's, so the chip gets that program's view of memory.  Only between jobs.  Stop the unit, new directory,
+ * forget the old pages, go on: as in Linux (lima_mmu_switch_vm).  If a unit does not follow, it is reset, which sets the directory as well. */
+#define MMU_STALL   2u
+#define MMU_GO      3u
+#define MMU_FORGET  4u
+static uint32_t mmu_switches, mmu_resets;
+static int mmu_use(uint32_t dir)
+{
+    uint32_t i;
+    int e = 0;
+    if (dir == mmu_dir)
+        return 0;
+    mmu_dir = dir;
+    mmu_switches++;
+    for (i = 0; i < 1u + PPS; i++) {
+        uintptr_t m = gpu + M_MMU(i);
+        wr(m + 8u, MMU_STALL);
+        if (!wait_reg(m + 4u, 1u << 2, 1u << 2, MS(10))) {
+            wr(m, dir);
+            wr(m + 8u, MMU_FORGET);
+            wr(m + 8u, MMU_GO);
+            if (!wait_reg(m + 4u, 5u, 1u, MS(10)) && rd(m) == dir)
+                continue;
+        }
+        mmu_resets++;
+        if (mmu_on(i))
+            e = -1;
+    }
+    return e;
 }
 
 static int pp_reset(uint32_t i)

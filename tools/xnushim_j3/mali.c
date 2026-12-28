@@ -23,7 +23,9 @@
 #define RAM_END      0xe0000000u
 #define POOL_VA      0x04000000u         /* where the chip sees the pool */
 #define PT_NUM       144u
-#define WORK_LEN     ((1u + PT_NUM) * 0x1000u)
+#define DIR_AT       (2u + PT_NUM)       /* pages: list of all tables, the tables, a blank table, then one directory for each program (Run 272) */
+#define DIR_PA(s)    (WORK_PA + (DIR_AT + (s)) * 0x1000u)
+#define WORK_LEN     ((DIR_AT + CLIENTS) * 0x1000u)
 #define APP_POOL     0x03800000u         /* 56 MiB for each program */
 #define CLIENTS      (POOL_LEN / APP_POOL)
 #define BB_SLOTS     2u                  /* backboardd: 112 MiB, parts 0 and 1 */
@@ -79,6 +81,26 @@ int j3_mali_map(volatile uint32_t *tab, uint32_t tab_pa, uint32_t *used, uint32_
     return 0;
 }
 
+/* What the chip may see while it works for program s: its own parts of the pool, and shared pictures.  `mine`: the places that belong to it.  An
+ * app reads an empty page at the places of other apps, as it always did at places not in use; everything else does not exist for it.  Each table
+ * belongs to one part or one place, so the directories can share the tables. */
+void j3_mali_dir(volatile uint32_t *tab, uint32_t s, uint32_t parts, uint32_t mine)
+{
+    volatile uint32_t *d = tab + (DIR_AT + s) * 0x400u;
+    uint32_t i, k, e;
+    for (i = 0; i < POOL_LEN >> 22; i++) {
+        k = i / (APP_POOL >> 22);
+        e = k >= s && k - s < parts ? tab[(POOL_VA >> 22) + i] : 0;
+        if (d[(POOL_VA >> 22) + i] != e)
+            d[(POOL_VA >> 22) + i] = e;
+    }
+    for (i = 0; i < SHARES; i++) {
+        e = !parts || (i < BB_SHARES) != !s ? 0 : !s || mine >> i & 1u ? tab[(SHARE_VA >> 22) + i] : (WORK_PA + (DIR_AT - 1u) * 0x1000u) | 1u;
+        if (d[(SHARE_VA >> 22) + i] != e)
+            d[(SHARE_VA >> 22) + i] = e;
+    }
+}
+
 /* One page of a shared picture; its table is there already. */
 int j3_mali_share_page(volatile uint32_t *tab, uint32_t tab_pa, uint32_t slot, uint32_t off, uint32_t pa, uint32_t flags)
 {
@@ -102,6 +124,8 @@ int j3_mali_share_init(volatile uint32_t *tab, uint32_t tab_pa, uint32_t *used)
         for (o = 0; o < SHARE_LEN; o += 0x1000u)
             j3_mali_share_page(tab, tab_pa, i, o, BLANK_PA, PAGE_READ);
     }
+    for (o = 0; o < 0x400u; o++)
+        tab[(DIR_AT - 1u) * 0x400u + o] = BLANK_PA | PAGE_READ;
     return 0;
 }
 
@@ -220,7 +244,7 @@ static struct { void *uc; uint32_t recent[APP_JOBS], n, fails, parts; } client[C
 
 /* jobs waiting for the worker */
 #define QLEN 16u
-struct job { uint32_t kind, seq, app; struct gpp_submit r; };    /* kind: 1 geometry, 2 pixels, 3 both; app: its part, 0 = the screen */
+struct job { uint32_t kind, seq, app, dir; struct gpp_submit r; };    /* kind: 1 geometry, 2 pixels, 3 both; app: its part, 0 = the screen; dir: whose memory the chip sees */
 static struct job queue[QLEN];
 static volatile uint32_t q_head, q_tail, busy, done_seq, enq_seq, worker_on, last_err;
 static volatile uint32_t zap;           /* page tables changed: the chip forgets what it remembers of them before the next job */
@@ -381,7 +405,12 @@ static uint32_t run_job(const struct job *j)
     uint32_t err;
     __asm__ volatile("dsb" ::: "memory");
     j3_mali_stat[0]++;
-    if (zap) {                          /* the chip is idle here */
+    if (mmu_use(j->dir)) {              /* the chip is idle here */
+        stuck = 1;
+        return fail(0x21u, 0, 0);
+    }
+    j3_mali_perf[8] = (j3_mali_perf[8] & 0xffu) | (mmu_resets & 0xffu) << 8 | mmu_switches << 16;     /* for the log, above the clock */
+    if (zap) {
         uint32_t i;
         zap = 0;
         __asm__ volatile("dsb" ::: "memory");
@@ -519,7 +548,7 @@ static void make_room(uint32_t app)
             return;
     }
 }
-static uint32_t put_job(uint32_t kind, const uint32_t *gp, const struct pp_submit *pp, uint32_t app)
+static uint32_t put_job(uint32_t kind, const uint32_t *gp, const struct pp_submit *pp, uint32_t app, uint32_t s)
 {
     struct job *j;
     make_room(app);
@@ -529,6 +558,7 @@ static uint32_t put_job(uint32_t kind, const uint32_t *gp, const struct pp_submi
     j->kind = kind;
     j->seq = enq_seq;
     j->app = app;
+    j->dir = DIR_PA(s);
     if (app)
         client[app].recent[client[app].n++ % APP_JOBS] = enq_seq;
     if (gp)
@@ -572,6 +602,7 @@ static int mali_init(void)
     for (i = 0; i < WORK_LEN / 4u; i++)
         tab[i] = 0;
     status[0] = 0;
+    mmu_dir = DIR_PA(0);
     if (J3_GL >= 2) {
         bzero_phys(BLANK_PA, 0x1000u);
         if (j3_mali_share_init(tab, WORK_PA, &pt_used))
@@ -768,6 +799,21 @@ static volatile uint32_t share_busy;    /* one at a time; the lock itself is not
 #define NO_MAPPER  0x800u
 #define XNU_RAM(pa) ((pa) >= 0x80000000u && (pa) < 0x9eb00000u)
 
+/* with the lock held: after a change of what program s has */
+#define NOBODY 0xffu
+static void dir_update(uint32_t s)
+{
+    uint32_t i, mine = 0;
+    if (s >= CLIENTS)
+        return;
+    for (i = 0; i < SHARES; i++)
+        if (share[i].state != SH_FREE && share[i].owner == s)
+            mine |= 1u << i;
+    j3_mali_dir(tab, s, client[s].uc ? part_len((int)s) / APP_POOL : 0, mine);
+    __asm__ volatile("dsb" ::: "memory");
+    zap = 1;
+}
+
 /* What the CPU still holds in its caches of this picture goes to RAM, and it forgets it: otherwise old lines could land on
  * top of what the chip draws, or be read instead of it.  XNU sees its RAM at the same addresses. */
 static void share_clean(uint32_t i)
@@ -802,6 +848,7 @@ static void *share_reap(void)
             zap = 1;
             share[i].md = 0;
             share[i].state = SH_FREE;
+            dir_update(share[i].owner);
             return md;
         }
     return 0;
@@ -905,7 +952,7 @@ static uint32_t share_open(uint32_t owner, uint32_t va, uint32_t len, uint64_t *
     if (ret == KR_OK) {
         if (share[i].state == SH_FREE) {
             share[i].state = SH_LIVE;
-            zap = 1;
+            dir_update(owner);
         }
         share[i].used = ++share_count;
         *out = SHARE_VA + i * SHARE_LEN;
@@ -926,6 +973,7 @@ static int slot_of(void *uc, int make)
     if (make && allowed() == 1) {       /* the screen's part is for backboardd only; a restarted one takes over */
         client[0].uc = uc;
         share_drop(0);
+        dir_update(0);
         return 0;
     }
 #endif
@@ -945,6 +993,7 @@ static int slot_of(void *uc, int make)
             client[i].fails = client[i].n = 0;
             for (uint32_t k = 0; k < APP_JOBS; k++)
                 client[i].recent[k] = done_seq;
+            dir_update(i);
             return (int)i;
         }
     }
@@ -976,8 +1025,13 @@ void exy_mali_uc_stop(void *self, void *provider)
                 mtx_sleep(mtx, 0, (void *)&share_busy, 0);
             if (J3_GL >= 2)
                 share_drop((uint32_t)s);
+            for (uint32_t k = 0; k < SHARES; k++)       /* all its jobs are done: the next owner of this part must not see its pictures */
+                if (share[k].state != SH_FREE && share[k].owner == (uint32_t)s)
+                    share[k].owner = NOBODY;
+            client[s].uc = 0;
+            dir_update((uint32_t)s);
+            client[s].uc = WIPING;
             if (J3_GL >= 2 && s) {      /* not with the lock: the screen goes on meanwhile */
-                client[s].uc = WIPING;
                 mtx_unlock(mtx);
                 wipe(s);
                 mtx_lock(mtx);
@@ -1144,7 +1198,7 @@ uint32_t exy_mali_external_method(void *self, uint32_t sel, struct ext_args *a, 
             ret = KR_IO;
             break;
         }
-        zap = 1;                        /* the worker tells the chip before the next job; it may be switched off now */
+        dir_update((uint32_t)s);        /* the worker tells the chip before the next job; it may be switched off now */
         ret = KR_OK;
         break;
     }
@@ -1154,7 +1208,7 @@ uint32_t exy_mali_external_method(void *self, uint32_t sel, struct ext_args *a, 
             ret = KR_BAD_ARG;
             break;
         }
-        seq = put_job(1u, a->struct_in, 0, app);
+        seq = put_job(1u, a->struct_in, 0, app, (uint32_t)s);
         wait_seq(seq);
         ret = (app ? client[s].fails != fails : last_err) ? KR_IO : KR_OK;
         break;
@@ -1164,7 +1218,7 @@ uint32_t exy_mali_external_method(void *self, uint32_t sel, struct ext_args *a, 
             ret = KR_BAD_ARG;
             break;
         }
-        seq = put_job(2u, 0, a->struct_in, app);
+        seq = put_job(2u, 0, a->struct_in, app, (uint32_t)s);
         break;
     case 8: {                           /* geometry, then pixels */
         const struct gpp_submit *q = a->struct_in;
@@ -1173,7 +1227,7 @@ uint32_t exy_mali_external_method(void *self, uint32_t sel, struct ext_args *a, 
             ret = KR_BAD_ARG;
             break;
         }
-        seq = put_job(3u, q->gp, &q->pp, app);
+        seq = put_job(3u, q->gp, &q->pp, app, (uint32_t)s);
         break;
     }
     case 7:                             /* (address of an IOSurface, memory of the finished picture) */
