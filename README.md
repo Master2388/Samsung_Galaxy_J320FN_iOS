@@ -41,7 +41,7 @@ supply your own legal iOS 9.3.5 IPSW and stock firmware/backups.
 
 ## What works and what does not
 
-As of Run 268 (28 December 2026). The number in brackets is the test run in which it was first seen working.
+As of Run 269 (28 December 2026). The number in brackets is the test run in which it was first seen working.
 
 ### Works
 
@@ -57,7 +57,7 @@ As of Run 268 (28 December 2026). The number in brackets is the test run in whic
 | Vibration | ringtones and alerts (244) |
 | Graphics chip | puts the screen together (162) and draws for apps with OpenGL, such as Maps; a test cube reached 56 pictures a second (184) |
 | Screen | off and on with the panel asleep (218), brightness slider (219), turns with the phone, rotation lock (264), goes dark at the ear while a voice memo plays through the earpiece (267) |
-| Motion sensor in apps | tilt, shown with a level app (268), so far only in apps that a build prepares for it |
+| Motion sensor in apps | tilt, shown with a level app (268); apps that draw with OpenGL, such as 3D games, get it by themselves (269), no game tried yet |
 | Buttons and light | Home, volume, power, "slide to power off" (229), flashlight (160) |
 | Hardware | two CPU cores (152), 491 MiB of memory for iOS, 4.9 GB of storage (161), battery level and charging symbol (155) |
 | Settings > About | model, serial number, Wi-Fi address (198) |
@@ -67,12 +67,12 @@ As of Run 268 (28 December 2026). The number in brackets is the test run in whic
 | Area | What |
 |---|---|
 | Being worked on | GPS |
-| Sensors | tilt in websites and in apps that are not prepared for it. This phone has no compass, gyroscope or light sensor |
+| Sensors | tilt in websites and in apps without OpenGL. This phone has no compass, gyroscope or light sensor |
 | Speed | apps take about a second to open; often 35 to 50 pictures a second, fewer at busy moments; 3D cities take a while to load; cores 3 and 4 |
 | Power | deep sleep (about 221 mA with the screen off and Wi-Fi on, Run 225), automatic lock, charging controlled by iOS (the phone charges by itself), battery percentage in the status bar. Shutting down before the battery is empty is built in, but not proven |
 | Security | passcode: Settings goes through the steps, but none is set. Apps also share one set of graphics memory tables |
 | Music | songs can only be put on the phone with a build, one so far. Plus and minus on Apple headphones do nothing (a signal of Apple's own that this sound chip cannot hear); the phone's volume buttons work |
-| Apps | choosing a wallpaper crashes Settings, Notes crashed once at the iCloud sign-in (206), the Camera app does not start, some apps have black bars |
+| Apps | choosing a wallpaper crashes Settings, Notes crashed once at the iCloud sign-in (206), the Camera app does not start, Weather, Stocks, Health, Wallet, Calculator and Compass have black bars (fix built, not tested); Maps can crash while starting (269, fix built) |
 | Wi-Fi | networks without a password or with WPA3 only; the connection was lost once after about 37 minutes with the screen off (227) |
 | Clock | time changes made in iOS are not saved to the phone's clock |
 | Not started | Bluetooth, mobile network, camera, NFC, USB in iOS, Apple Account sign-in |

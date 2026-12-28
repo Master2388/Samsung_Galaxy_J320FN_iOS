@@ -6235,3 +6235,22 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Test program:** the cube is back in Tips, in place of the level app. It follows the tilt and shows it in per cent. It does not load the motion library itself, so it only works if the driver brings it.
 - **Not proven yet:** everything on the phone, also whether the library arrives before a game looks for the sensor. A game that looks before it starts OpenGL would still find none; the cube's log notes both moments.
 - **Not covered:** websites, and apps that do not use OpenGL.
+
+### Result of Run 269: tilt reaches an app through the graphics driver; Maps crashed once
+
+- **User:** the cube follows the tilt. Opening Maps afterwards crashed; opened again it worked, but took long to draw the map.
+- **Proven in the log:** the test program does not load the motion library itself and still got device motion, about 30 readings a second, with 59 pictures a second. So the driver brings it into apps that use OpenGL.
+- **It arrives early:** the sensor was already there before the program made its first OpenGL context.
+- **Found:** iOS says that a gyroscope is there, because an iPhone 4s has one. A game that believes it waits for ever. Fixed in Run 270.
+- **The Maps crash is not from the graphics driver or the tilt.** Signal 11 in `-[MSPMapsPushDaemonRemoteProxy openConnection]`: Maps greets its push helper `mapspushd`, which does not answer on this port; iOS drops the connection on another thread while Maps still uses it. Whether it crashes depends on timing, so it could have happened in every earlier run too.
+- **Slow map:** the area was a 3D city. The map files took 1 to 5 seconds each to download, and every photo has to be unpacked by the processor. Belongs to "Speed".
+- **Black bars, list from the user:** Weather, Stocks, Health, Wallet, Calculator and Compass. All other apps fill the screen. Photos, Camera and App Store were not looked at.
+- Storage: iOS's own check at the start found no fault, and neither did ours in this pull.
+
+## Run 270 (built 28 Dec, not flashed yet): Apple's apps without black bars, Maps without its push helper
+
+- **Black bars, cause:** five of the six apps list launch pictures for Apple's screen sizes only, and Wallet has a single fixed one. This screen has 360 x 640 points, which is on no list, so SpringBoard shows them small, like apps older than the screen. Nearly all full-screen apps have a stretching launch layout instead. Voice Memos has such a list too, but was not reported.
+- **Fix** (`j3probe.c`): SpringBoard asks `_disablesClassicMode` for each app, Apple's own switch against this. It is now on for Apple's apps. Other apps keep the old behaviour, because an old game may count on the size it was made for.
+- **Maps** (`j3wifid.c`): it no longer opens the connection to the push helper. Nothing is lost, as the helper never answered.
+- **Motion** (`tools/motion`): gyroscope and compass are reported as missing in apps that get the tilt.
+- **Not proven yet:** everything on the phone, also whether these apps arrange themselves well at this size. The launch picture may be blank for a moment.

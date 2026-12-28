@@ -160,6 +160,8 @@ static void swap(char *in, long off, id now)            /* now comes with its ow
 }
 
 static signed char is_there(id self, void *cmd) { (void)self; (void)cmd; return 1; }
+/* iOS believes in the gyroscope and compass of the iPhone 4s; a game that trusts it waits for them for ever */
+static signed char is_missing(id self, void *cmd) { (void)self; (void)cmd; return 0; }
 static signed char is_active(id self, void *cmd) { signed char r; (void)cmd; lock(); r = (signed char)list_active(self); unlock(); return r; }
 static void begin(id self, void *cmd, id queue, id handler)
 {
@@ -303,7 +305,7 @@ __attribute__((constructor)) static void start(void)
     static const struct { const char *name; void *fn; } hook[] = {
         { "isAccelerometerAvailable", is_there }, { "isAccelerometerActive", is_active }, { "startAccelerometerUpdates", begin_plain },
         { "startAccelerometerUpdatesToQueue:withHandler:", begin }, { "stopAccelerometerUpdates", end }, { "setAccelerometerDataCallback:info:interval:", set_callback },
-        { "isDeviceMotionAvailable", is_there }, { "isDeviceMotionActive", dm_active }, { "startDeviceMotionUpdates", dm_begin_plain }, { "stopDeviceMotionUpdates", dm_end },
+        { "isGyroAvailable", is_missing }, { "isMagnetometerAvailable", is_missing }, { "isDeviceMotionAvailable", is_there }, { "isDeviceMotionActive", dm_active }, { "startDeviceMotionUpdates", dm_begin_plain }, { "stopDeviceMotionUpdates", dm_end },
         { "startDeviceMotionUpdatesToQueue:withHandler:", dm_begin_queue }, { "startDeviceMotionUpdatesUsingReferenceFrame:", dm_begin_frame },
         { "startDeviceMotionUpdatesUsingReferenceFrame:toQueue:withHandler:", dm_begin } };
     static const struct { const char *name; long *off; } var[] = {

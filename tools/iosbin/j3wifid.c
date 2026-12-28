@@ -576,8 +576,22 @@ static int more_hook(void)
     }
     return 1;
 }
+/* Maps tells its push helper (mapspushd, which does not run on this port) that it has started.  iOS then drops the connection on another
+ * thread while Maps is still using it, and now and then Maps crashed on the freed object (Run 269, -openConnection).  Without a
+ * connection every later message goes to nobody, which is what happens after the drop anyway. */
+static void no_push_helper(id self, SEL cmd) { (void)self; (void)cmd; }
+static void push_hook(void)
+{
+    static int done;
+    IMP old;
+    if (is_maps && !done && swap("MSPMapsPushDaemonRemoteProxy", "_connectToDaemonIfNeeded", (IMP)no_push_helper, &old)) {
+        done = 1;
+        put("hook push helper\n");
+    }
+}
 static void tile_hook(void)
 {
+    push_hook();
     static int tile, op, jpeg;
     Class c = objc_getClass("GEOVectorTile");
     if (!tile && c && class_getInstanceMethod(c, sel_registerName(TILE_READ)) && swap("GEOVectorTile", TILE_INIT, (IMP)big_tile, &tile_init)) {

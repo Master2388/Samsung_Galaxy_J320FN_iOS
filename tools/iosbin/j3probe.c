@@ -549,6 +549,16 @@ static void wapp(const char *tag, id app)
 
 static volatile unsigned launch_look;        /* log what the cores do this many times, every 100 ms */
 ORIG(will_launch, void1_fn_t);
+/* Run 270: an app that lists launch pictures for Apple's screen sizes only (Weather, Calculator, ...) is shown small between black bars, as if it
+ * were older than the screen: 360x640 points is not on any list.  iOS has a switch against that, _UIDisableClassicMode in the app's Info.plist,
+ * which SpringBoard asks for here.  On for Apple's own apps; an old game may count on the size it was made for. */
+static signed char (*orig_no_classic)(id self, SEL cmd);
+static signed char rep_no_classic(id self, SEL cmd)
+{
+    const char *s = tostr(m0(self, "bundleIdentifier")), *a = "com.apple.";
+    while (s && *a && *s == *a) { s++; a++; }
+    return s && !*a ? 1 : orig_no_classic(self, cmd);
+}
 static void rep_will_launch(id self, SEL cmd, id proc)
 {
     /* who asked: return addresses up our own stack (MobileMail, Run 141) */
@@ -1748,6 +1758,7 @@ __attribute__((constructor)) static void probe_init(void)
     install_inst("BKSDisplayRenderOverlay", "dismissWithAnimation:", (IMP)rep_ov_dismiss_anim, (IMP *)&orig_ov_dismiss_anim);
     install_inst("SBMainWorkspace", "watchdogFired:", (IMP)rep_ws_watchdog, (IMP *)&orig_ws_watchdog);
     install_inst("SBMainWorkspace", "requestTransitionWithOptions:builder:validator:", (IMP)rep_request, (IMP *)&orig_request);
+    install_inst("SBApplication", "_disablesClassicMode", (IMP)rep_no_classic, (IMP *)&orig_no_classic);
     install_inst("SBApplication", "processWillLaunch:", (IMP)rep_will_launch, (IMP *)&orig_will_launch);
     install_inst("SBApplication", "processDidLaunch:", (IMP)rep_did_launch, (IMP *)&orig_did_launch);
     install_inst("SBApplication", "didActivateForScene:transactionID:", (IMP)rep_app_ready, (IMP *)&orig_app_ready);
