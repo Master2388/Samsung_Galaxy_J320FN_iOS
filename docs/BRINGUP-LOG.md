@@ -6380,3 +6380,13 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Repeated full-screen passes of the screen:** of 619 in Run 275, 501 came after small passes in between (blurred bars and others), 118 followed one another directly. The cause of the 118 is not clear, so nothing is changed yet. The `[SLOW]` lines now also say for each job how much of its target it touches (percent) and why it ended there: `f` flush, `b` copy, `a` its picture is needed elsewhere, `p` a later job reads it, `s` it reads its own target, `c` clearing, `d` too many draws.
 - **Not proven yet:** everything on the phone. Dangers: Maps upside down, flicker, old pieces of picture, standing still when Maps is left. Way back: Run 275 from TWRP.
 - The Mesa build tools are now in the permanent helper folder (the temporary one was emptied). Kernel (list of allowed programs) and SYSTEM (the graphics driver only) change.
+
+**Result (28 Dec, pull 278):**
+
+- **User:** Maps is right, "slightly smoother". No crash in the log; `[J3F]` counted 51,550 jobs, 0 failed. No wrong bitmap blocks in `/var`.
+- **Proven: Maps draws straight into its layer.** All 60 of 60 pictures in each block, no picture left out, never back to the old way. A slow picture of Maps has 1.7 full-screen jobs instead of 2.5. Its own drawing takes about 5 ms after the picture is free.
+- **The rate hardly changed:** slow pictures of Maps follow each other after 69 ms in the middle (76 in Run 275). The two runs were not used in the same way, so this is only a rough comparison.
+- **What Maps waits for now:** a free picture, about 50 ms for each slow one (52 in the middle, 134 at most). In Run 275 it hardly waited there; it waited for the chip and elsewhere.
+- **At the same time the screen's own program starts late:** while Maps is used, the first job of a slow picture comes 48 ms after the last picture, of 54 ms in all. So Maps waits for the screen and the screen starts late. Still a guess: that the two wait for each other. What the screen's program does in those 48 ms (calculating or waiting) is not recorded, and the notes have whole seconds only.
+- **Direct repeats of full-screen passes explained: reason `s`.** The pass reads the picture it is drawing into, so the driver has to finish it first. They touch 21 to 37 % of the screen on average, so they cost less than their number suggests. In all, a slow picture of the screen draws 2.8 (Maps) to 3.9 (rest) whole screens of pixels.
+- **Next:** a timeline in milliseconds of both programs (handed over, taken, drawn, shown, free again), and fetching the free picture just before drawing instead of right after handing over.
