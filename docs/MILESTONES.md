@@ -150,7 +150,8 @@ What works, with run numbers, is listed in the [README](../README.md#what-works-
 
 * Sound (Spreadtrum codec over ADI, details in `SOUND.md`): **done (Run 263)**. Speaker, earpiece, microphone, vibration, headphones,
   headset microphone and its middle button work, and Music plays a whole song.
-* Sensors: the screen turns with the phone (**done, Run 264**). The screen goes dark at the ear (**done, Run 267**). Apps can read the tilt (**done, Run 268**), if a build prepares them for it.
+* Sensors: the screen turns with the phone (**done, Run 264**). The screen goes dark at the ear (**done, Run 267**). Apps can read the tilt (**done, Run 268**), if a build prepares them for it; tilt for every app that draws with OpenGL, so most 3D games, is built and not tested yet (Run 269).
+* Installing apps: today an app only gets onto the phone as part of a build, in place of another one. Wanted: a proper way to add apps. They must be unencrypted and run on iOS 9 with a 32-bit processor.
 * Settings > General > About with Wi-Fi address, serial number and model name (**done, Run 198**). All three are read or
   set on the phone itself; the real address and serial number never go into this repository.
 

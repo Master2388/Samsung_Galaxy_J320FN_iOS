@@ -6223,3 +6223,15 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Only prepared apps:** websites in Safari and all other apps get no readings.
 - Storage clean (0 wrong blocks), no crash reports from this run.
 - **Sensors are done,** as far as this phone has them. Next: GPS.
+
+## Run 269 (built 28 Dec, not flashed yet): tilt for every app that uses OpenGL
+
+- **Asked by the user:** tilt in all apps that need it, for example a racing game steered by tilting.
+- **Way in:** iOS loads our graphics driver into every app that uses OpenGL, so the driver now also loads `libj3motion.dylib` there. Apple's own apps are left out, except Tips, which holds the test program.
+- **Device motion:** many games ask CoreMotion for the combined reading. It is now worked out from the motion sensor alone (`tools/motion/motion_fuse.h`): which way is down, roll, pitch and the app's own movement. Turning on the spot always reads 0, and gyroscope and compass still read as missing, because the phone has neither.
+- **Checked on the Mac:** Apple's own sums for gravity, roll, pitch and yaw, run in an emulator, give back the angles put in. The host test covers 20,000 positions, steering, shaking and falling.
+- **Found by the test before it reached the phone:** when turned over between two readings, the way down could stick. Fixed.
+- **Limit:** very hard shaking (more than about 1 g) still disturbs the direction.
+- **Test program:** the cube is back in Tips, in place of the level app. It follows the tilt and shows it in per cent. It does not load the motion library itself, so it only works if the driver brings it.
+- **Not proven yet:** everything on the phone, also whether the library arrives before a game looks for the sensor. A game that looks before it starts OpenGL would still find none; the cube's log notes both moments.
+- **Not covered:** websites, and apps that do not use OpenGL.

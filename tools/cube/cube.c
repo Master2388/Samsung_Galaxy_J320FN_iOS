@@ -42,7 +42,38 @@ static int fd = -1;
 #define SAY(...) do { char b_[200]; int n_ = snprintf(b_, sizeof(b_), __VA_ARGS__); if (fd >= 0 && n_ > 0) write(fd, b_, (size_t)n_); } while (0)
 static id window, view, label, ctx, dlink;
 static int w, h, um, ready;
+static id motion;
+static uint32_t told;                   /* how often the handler was called */
 static float cube[36 * 6];
+
+/* Steering by tilt (Run 269), asked for as games do it.  This program does not load tools/motion itself: the graphics driver has to bring it. */
+typedef struct { double x, y, z; } Vec;
+extern void *dlopen(const char *, int);
+extern void *_NSConcreteGlobalBlock[];
+static void told_motion(void *block, id m, id err) { (void)block; (void)err; if (m) told++; }
+static const struct { unsigned long zero, size; } block_info = { 0, 20 };
+static struct { void *isa; int flags, zero; void (*call)(void *, id, id); const void *info; } told_block = { _NSConcreteGlobalBlock, 1 << 28, 0, told_motion, &block_info };
+static int motion_there(void) { return motion && M(signed char)(motion, S("isDeviceMotionAvailable")); }
+static void motion_before(void)
+{
+    dlopen("/System/Library/Frameworks/CoreMotion.framework/CoreMotion", 2);
+    if (objc_getClass("CMMotionManager")) motion = make("CMMotionManager");
+    SAY("before OpenGL: device motion %d\n", motion_there());
+}
+static void motion_start(void)
+{
+    SAY("after OpenGL: device motion %d, accelerometer %d, gyroscope %d\n", motion_there(), motion ? M(signed char)(motion, S("isAccelerometerAvailable")) : 0, motion ? M(signed char)(motion, S("isGyroAvailable")) : 0);
+    if (!motion_there()) return;
+    M(void, double)(motion, S("setDeviceMotionUpdateInterval:"), 1. / 60.);
+    M(void, id, void *)(motion, S("startDeviceMotionUpdatesToQueue:withHandler:"), M(id)(objc_getClass("NSOperationQueue"), S("mainQueue")), &told_block);
+}
+static int motion_now(Vec *g)
+{
+    id d = motion ? M(id)(motion, S("deviceMotion")) : 0;
+    if (!d) return 0;
+    *g = ((Vec (*)(id, SEL))objc_msgSend_stret)(d, S("gravity"));
+    return 1;
+}
 
 static Class layer_class(id self, SEL s) { (void)self; (void)s; return objc_getClass("CAEAGLLayer"); }
 
@@ -164,6 +195,8 @@ static void tick(id self, SEL s, id l)
     static uint32_t n, sec;
     double t = CACurrentMediaTime();
     float a, b, ca, sa, cb, sb, m[16], ax, ay;
+    Vec g = { 0, 0, 0 };
+    int tilt;
     (void)self; (void)s; (void)l;
     if (!ready)
         return;
@@ -173,6 +206,11 @@ static void tick(id self, SEL s, id l)
     }
     a = (float)(t - t0) * 1.1f;
     b = (float)(t - t0) * .7f;
+    tilt = motion_now(&g);
+    if (tilt) {                         /* lying flat you see one side; every tilt shows another */
+        a = (float)g.x * 1.57f;
+        b = (float)g.y * 1.57f;
+    }
     ca = cosf(a); sa = sinf(a); cb = cosf(b); sb = sinf(b);
     ax = 2.2f; ay = ax * (float)w / (float)h;
     /* turn about y, then x, move back by 6, perspective from 1 to 20; columns */
@@ -188,9 +226,14 @@ static void tick(id self, SEL s, id l)
     if (!n++ && !sec)
         SAY("first picture done, GL error %x\n", glGetError());
     if (t - t1 >= 1.) {
-        char txt[64];
+        char txt[160];
+        int side = (int)(g.x * 100.), up = (int)(g.y * -100.);
         uint32_t r = (uint32_t)((double)n * 10. / (t - t1) + .5);
-        snprintf(txt, sizeof(txt), "%u.%u pictures a second, read %d of 3", r / 10u, r % 10u, reads);
+        if (tilt)
+            snprintf(txt, sizeof(txt), "%u.%u pictures a second\n%d %% %s, %d %% %s\n%u readings", r / 10u, r % 10u, side < 0 ? -side : side, side < 0 ? "left" : "right",
+                     up < 0 ? -up : up, up < 0 ? "forward" : "back", told);
+        else
+            snprintf(txt, sizeof(txt), "%u.%u pictures a second, read %d of 3\nno tilt yet", r / 10u, r % 10u, reads);
         M(void, id)(label, S("setText:"), str(txt));
         if (sec++ < 300u)
             SAY("%u s: %s, GL error %x\n", sec, txt, glGetError());
@@ -224,15 +267,18 @@ static signed char launched(id self, SEL s, id app, id opt)
     M(void, float)(view, S("setContentScaleFactor:"), scale);
     M(void, signed char)(layer, S("setOpaque:"), 1);
     M(void, id)(vc, S("setView:"), view);
-    lr = (Rect){ 0, r.h - 80.f, r.w, 40.f };
+    lr = (Rect){ 0, r.h - 100.f, r.w, 70.f };
     label = M(id, Rect)(M(id)(objc_getClass("UILabel"), S("alloc")), S("initWithFrame:"), lr);
     M(void, id)(label, S("setTextColor:"), white);
     M(void, int)(label, S("setTextAlignment:"), 1);
+    M(void, int)(label, S("setNumberOfLines:"), 3);
     M(void, id)(label, S("setText:"), str("Starting"));
     M(void, id)(view, S("addSubview:"), label);
     M(void, id)(window, S("setRootViewController:"), vc);
     M(void)(window, S("makeKeyAndVisible"));
+    motion_before();
     gl_start(layer);
+    motion_start();
     if (!ready)
         M(void, id)(label, S("setText:"), str("No graphics chip"));
     dlink = M(id, id, SEL)(objc_getClass("CADisplayLink"), S("displayLinkWithTarget:selector:"), self, S("tick:"));

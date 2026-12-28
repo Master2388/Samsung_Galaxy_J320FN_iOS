@@ -27,10 +27,10 @@ f1936ac70ebf7f1b24903567f7212c4b2a0d70ef
 1723ff5494f0138ab3d368d021ec5af6d0e6db42
 # /usr/libexec/j3gltest (Run161: OpenGL ES test, speed breakdown)
 f3aef2965aa300c433c398fd7a3763d484268f5b
-# Mali400GLDriverEX.bundle (Run254: closing a context after a change of CPU; measurements in Maps)
-498c0d63c9e5765e2e857ee30cc23d77e45e44dd
-# /Applications/Tips.app/Tips (Run268: a level app supplied by the user, loads libj3motion.dylib)
-162c48f61992cbae1c9db597746f28bed55da7c1
+# Mali400GLDriverEX.bundle (Run269: brings libj3motion.dylib into games)
+b72b7ec32d2ad66f921dcd4a4e5c42e8d489c0b8
+# /Applications/Tips.app/Tips (Run269: the cube, steered by tilt, tools/cube)
+51b79dd5c1b40284a98e2427c182ad0577662094
 # /usr/lib/libj3wifid.dylib (Run200: also Wi-Fi passwords in memory when the keychain fails)
 e06787160a6d808194f3ebba59c194135ec15282
 # /usr/sbin/wifid (Run195: Apple's, loads libj3wifid.dylib)
@@ -63,5 +63,5 @@ b0829283e39661b42fcdbaf8ca550d52d35bf8b3
 f5fb141791a5c488b0f8b154a8a4020405c84d31
 # /Applications/Music.app/Music (Run262: Apple's, loads libj3wifid.dylib)
 04e60c5daa8c718cc4cc96595cc0f155214e270c
-# /usr/lib/libj3motion.dylib (Run268: the motion sensor for apps, tools/motion)
-4770c3b4887418e217436532559f89fb1160bd65
+# /usr/lib/libj3motion.dylib (Run269: the motion sensor for apps, with device motion, tools/motion)
+2fe2a294808afe29f294a0cc1256c0f38108ed4a

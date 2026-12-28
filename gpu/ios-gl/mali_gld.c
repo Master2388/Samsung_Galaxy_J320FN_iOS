@@ -85,9 +85,35 @@ struct mali_pipe_screen_config {
     const struct mali_dri_opt_cache *options_info;
 };
 
+/* Run 269: games look for a motion sensor.  Every app that uses OpenGL loads this driver, so it brings tools/motion along; not for Apple's own apps,
+ * which do well without (Maps would take it for a compass), except Tips, which holds our test program. */
+extern void *dlopen(const char *, int);
+extern void *objc_getClass(const char *), *sel_registerName(const char *);
+extern void objc_msgSend(void);
+static void motion_for_games(void)
+{
+    void *(*ask)(void *, void *) = (void *(*)(void *, void *))objc_msgSend, *b = objc_getClass("NSBundle");
+    const char *id, *apple = "com.apple.", *tips = "com.apple.tips";
+    static int done;
+    int i, k;
+    if (__sync_lock_test_and_set(&done, 1))
+        return;
+    b = b ? ask(b, sel_registerName("mainBundle")) : 0;
+    b = b ? ask(b, sel_registerName("bundleIdentifier")) : 0;
+    id = b ? (const char *)ask(b, sel_registerName("UTF8String")) : 0;
+    if (!id)
+        return;
+    for (i = 0; apple[i] && id[i] == apple[i]; i++) ;
+    for (k = 0; tips[k] && id[k] == tips[k]; k++) ;
+    if (!apple[i] && (tips[k] || id[k]))
+        return;
+    (void)dlopen("/usr/lib/libj3motion.dylib", 2);
+}
+
 void gldInitializeLibrary(void *a, void *b, void *c, void *d, void *e, void *f)
 {
     (void)a; (void)b; (void)c; (void)d; (void)e; (void)f;
+    motion_for_games();
 }
 
 void gldTerminateLibrary(void) {}
@@ -104,6 +130,7 @@ int gldGetVersion(int *major, int *minor, int *patch, int *driver_id)
 /* iOS 9 libGFXShared ABI: returns 0 on success, stores device in *out_dev. */
 int gldCreateDevice(void **out_dev, uint32_t display_mask, void *info)
 {
+    motion_for_games();                 /* in case the call above never came */
     (void)info;
     if (!out_dev)
         return -1;

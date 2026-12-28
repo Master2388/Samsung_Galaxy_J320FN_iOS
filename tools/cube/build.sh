@@ -19,6 +19,6 @@ stub gl $F/OpenGLES.framework/OpenGLES '^gl[A-Z]'
 stub uikit $F/UIKit.framework/UIKit '^UI'
 stub cf $F/CoreFoundation.framework/CoreFoundation '^kCF'
 stub qc $F/QuartzCore.framework/QuartzCore '^CA'
-stub sys /usr/lib/libSystem.B.dylib '^(sinf|cosf|snprintf|open|mkdir|write|getenv|__.*)$'
+stub sys /usr/lib/libSystem.B.dylib '^(sinf|cosf|snprintf|open|mkdir|write|getenv|dlopen|_NSConcreteGlobalBlock|__.*)$'
 /usr/bin/ld "${LF[@]}" -execute -pie -o "$OUT/cube" "$OUT/cube.o" "$OUT"/{objc,gl,uikit,cf,qc,sys}.dylib "$SYS"
 python3 "$ROOT/tools/codesign.py" "$OUT/cube" --ident com.apple.tips --ent "$DIR/cube.ent" | tee "$OUT/cube.cdhash"

@@ -3,22 +3,29 @@
  * UIAccelerometer (old apps) and CoreMotion's accelerometer both end in CMMotionManager, which looks for Apple's sensor and finds none here.  This
  * library, loaded by the app, says that there is one, keeps the list of managers that want readings, asks our kernel for them (selector 55 of the
  * service in tools/xnushim_j3/mali.c) and gives them to Apple's own -onAccelerometer:, which does the rest: handler, queue, interval, accelerometerData.
- * Not served: gyroscope and compass (this phone has none) and deviceMotion, which needs them. */
+ * Device motion is made from the same readings (motion_fuse.h).  Not served: gyroscope and compass, which this phone does not have.
+ * Loaded by the app itself, or by our graphics driver into every app that uses OpenGL (Run 269, gpu/ios-gl/mali_gld.c). */
 #include <stdint.h>
 typedef void *id;
 typedef struct { double t; float x, y, z; } sample;     /* CLAccelerometer::Sample, 20 bytes used */
 typedef void (*data_fn)(const sample *, void *);
 extern void *dlopen(const char *, int), *dlsym(void *, const char *);
 extern id objc_getClass(const char *);
-extern void *sel_registerName(const char *), *class_getInstanceMethod(id, void *), *method_setImplementation(void *, void *), *class_getInstanceVariable(id, const char *);
+extern void *sel_registerName(const char *), *class_getInstanceMethod(id, void *), *class_getClassMethod(id, void *), *method_setImplementation(void *, void *), *class_getInstanceVariable(id, const char *);
 extern long ivar_getOffset(void *);
 extern void objc_msgSend(void);
 #define SEND(r, ...) ((r (*)(id, void *, ##__VA_ARGS__))objc_msgSend)
 #define S(n) sel_registerName(n)
 
 #include "motion_list.h"
+#include "motion_fuse.h"
+/* CLDeviceMotion::Sample as CoreMotion lays it out, 88 bytes */
+typedef struct { double t, w, x, y, z; float user[3], rate[3], field[3]; int level; signed char yaw, bias, ready, pad, fsync, pad2[3]; } motion;
+_Static_assert(sizeof(sample) >= 20 && sizeof(motion) == 88 && __builtin_offsetof(motion, user) == 40 && __builtin_offsetof(motion, yaw) == 80 &&
+               __builtin_offsetof(motion, fsync) == 84, "CoreMotion's layout");
 
-static long o_int, o_handler, o_queue, o_last;
+static long o_int, o_handler, o_queue, o_last, o_dhandler, o_dqueue, o_dlast, o_frame;
+static struct fuse fuse;
 static void (*dealloc_was)(id, void *), (*interval_was)(id, void *, double);
 static int (*p_usleep)(unsigned);
 static uint64_t (*p_mach)(void);
@@ -82,6 +89,8 @@ static void *feed(void *arg)
         uint64_t o[4] = { 0 };
         uint32_t n = 4;
         sample s;
+        motion d = { 0 };
+        struct fused f;
         if (!list_any()) { p_usleep(100000); continue; }
         if (!conn && (kr = connect_kernel())) {
             if (tries++ < 5u) { put("no kernel"); num(kr); put("\n"); }
@@ -104,6 +113,13 @@ static void *feed(void *arg)
             s.z = (float)(int16_t)o[2] / 1024.0f;
             if (given < 5u || (given % 60u == 0 && given < 12000u)) { put("reading"); num((int)given); num((int16_t)o[0]); num((int16_t)o[1]); num((int16_t)o[2]); put("\n"); }
             given++;
+            if (fuse_step(&fuse, s.x, s.y, s.z, &f)) {
+                d.t = s.t;
+                d.w = f.w; d.x = f.x; d.y = f.y; d.z = f.z;
+                d.user[0] = f.ux; d.user[1] = f.uy; d.user[2] = f.uz;
+                d.level = -1;           /* no compass */
+                d.ready = 1;
+            }
             lock();                     /* nobody is taken away while being told; neither way of telling runs the app's code here */
             for (i = 0; i < MANAGERS; i++) {
                 struct manager *m = &list[i];
@@ -113,6 +129,8 @@ static void *feed(void *arg)
                     ((data_fn)m->fn)(&s, m->info);
                 if (m->on)
                     SEND(void, const sample *)(m->self, S("onAccelerometer:"), &s);
+                if (m->dm && d.ready)
+                    SEND(void, const motion *)(m->self, S("onDeviceMotion:"), &d);
             }
             unlock();
         }
@@ -142,7 +160,7 @@ static void swap(char *in, long off, id now)            /* now comes with its ow
 }
 
 static signed char is_there(id self, void *cmd) { (void)self; (void)cmd; return 1; }
-static signed char is_active(id self, void *cmd) { signed char r; (void)cmd; lock(); r = list_active(self); unlock(); return r; }
+static signed char is_active(id self, void *cmd) { signed char r; (void)cmd; lock(); r = (signed char)list_active(self); unlock(); return r; }
 static void begin(id self, void *cmd, id queue, id handler)
 {
     struct manager *m;
@@ -174,8 +192,11 @@ static void end(id self, void *cmd)
         swap(in, o_queue, 0);
         swap(in, o_handler, 0);
     }
-    if (m)
+    if (m) {
+        m->on = 0;
+        m->fn = 0;
         list_drop(m);
+    }
     unlock();
     if (m)
         put("app stops\n");
@@ -191,8 +212,7 @@ static void set_callback(id self, void *cmd, void *fn, void *info, double interv
         m->info = info;
         m->interval = interval;
         m->last = 0;
-        if (!m->fn && !m->on)
-            list_drop(m);
+        list_drop(m);
     }
     unlock();
     put(fn ? "UIAccelerometer starts, ms" : "UIAccelerometer stops"); num((int)(interval * 1000.0)); put("\n");
@@ -208,9 +228,52 @@ static void set_interval(id self, void *cmd, double interval)    /* UIAccelerome
         m->interval = interval;
     unlock();
 }
+/* device motion */
+static signed char dm_active(id self, void *cmd) { struct manager *m; signed char r; (void)cmd; lock(); m = list_get(self, 0); r = m && m->dm; unlock(); return r; }
+static void dm_begin(id self, void *cmd, unsigned frame, id queue, id handler)
+{
+    struct manager *m;
+    (void)cmd; (void)frame;             /* north is not known here: every frame is "level, any direction" */
+    queue = queue ? SEND(id)(queue, S("retain")) : 0;
+    handler = handler ? SEND(id)(handler, S("copy")) : 0;
+    lock();
+    m = list_get(self, 1);
+    if (m) {
+        char *in = inner(self);
+        *(double *)(in + o_dlast) = 0;
+        *(unsigned *)(in + o_frame) = 1;
+        swap(in, o_dqueue, queue);
+        swap(in, o_dhandler, handler);
+        m->dm = 1;
+    }
+    unlock();
+    put(m ? "device motion starts\n" : "too many managers\n");
+    need_thread();
+}
+static void dm_begin_queue(id self, void *cmd, id queue, id handler) { dm_begin(self, cmd, 1, queue, handler); }
+static void dm_begin_frame(id self, void *cmd, unsigned frame) { dm_begin(self, cmd, frame, 0, 0); }
+static void dm_begin_plain(id self, void *cmd) { dm_begin(self, cmd, 1, 0, 0); }
+static void dm_end(id self, void *cmd)
+{
+    struct manager *m;
+    (void)cmd;
+    lock();
+    m = list_get(self, 0);
+    if (m && m->dm) {
+        char *in = inner(self);
+        swap(in, o_dqueue, 0);
+        swap(in, o_dhandler, 0);
+        m->dm = 0;
+        list_drop(m);
+    }
+    unlock();
+}
+static unsigned dm_frames(id self, void *cmd) { (void)self; (void)cmd; return 1; }
+
 static void gone(id self, void *cmd)
 {
     end(self, 0);
+    dm_end(self, 0);
     dealloc_was(self, cmd);
 }
 
@@ -239,10 +302,14 @@ __attribute__((constructor)) static void start(void)
 {
     static const struct { const char *name; void *fn; } hook[] = {
         { "isAccelerometerAvailable", is_there }, { "isAccelerometerActive", is_active }, { "startAccelerometerUpdates", begin_plain },
-        { "startAccelerometerUpdatesToQueue:withHandler:", begin }, { "stopAccelerometerUpdates", end }, { "setAccelerometerDataCallback:info:interval:", set_callback } };
+        { "startAccelerometerUpdatesToQueue:withHandler:", begin }, { "stopAccelerometerUpdates", end }, { "setAccelerometerDataCallback:info:interval:", set_callback },
+        { "isDeviceMotionAvailable", is_there }, { "isDeviceMotionActive", dm_active }, { "startDeviceMotionUpdates", dm_begin_plain }, { "stopDeviceMotionUpdates", dm_end },
+        { "startDeviceMotionUpdatesToQueue:withHandler:", dm_begin_queue }, { "startDeviceMotionUpdatesUsingReferenceFrame:", dm_begin_frame },
+        { "startDeviceMotionUpdatesUsingReferenceFrame:toQueue:withHandler:", dm_begin } };
     static const struct { const char *name; long *off; } var[] = {
-        { "fAccelerometerHandler", &o_handler }, { "fAccelerometerQueue", &o_queue }, { "fLastAccelerometerNotificationTimestamp", &o_last } };
-    void *d = (void *)-2, *m[8], *v;
+        { "fAccelerometerHandler", &o_handler }, { "fAccelerometerQueue", &o_queue }, { "fLastAccelerometerNotificationTimestamp", &o_last },
+        { "fDeviceMotionHandler", &o_dhandler }, { "fDeviceMotionQueue", &o_dqueue }, { "fLastDeviceMotionNotificationTimestamp", &o_dlast }, { "fAttitudeReferenceFrame", &o_frame } };
+    void *d = (void *)-2, *m[sizeof(hook) / sizeof(hook[0])], *gone_m, *step_m, *frames_m, *v;
     int (*base)(uint32_t *);
     uint32_t tb[2] = { 0, 0 };
     unsigned i;
@@ -256,7 +323,7 @@ __attribute__((constructor)) static void start(void)
     c = objc_getClass("CMMotionManager");
     in = objc_getClass("CMMotionManagerInternal");
     v = c ? class_getInstanceVariable(c, "_internal") : 0;
-    if (!v || !in || !class_getInstanceMethod(c, S("onAccelerometer:"))) { put("CoreMotion looks different\n"); return; }
+    if (!v || !in || !class_getInstanceMethod(c, S("onAccelerometer:")) || !class_getInstanceMethod(c, S("onDeviceMotion:"))) { put("CoreMotion looks different\n"); return; }
     o_int = ivar_getOffset(v);
     for (i = 0; i < sizeof(var) / sizeof(var[0]); i++) {
         if (!(v = class_getInstanceVariable(in, var[i].name))) { put("missing: "); put(var[i].name); put("\n"); return; }
@@ -264,9 +331,13 @@ __attribute__((constructor)) static void start(void)
     }
     for (i = 0; i < sizeof(hook) / sizeof(hook[0]); i++)
         if (!(m[i] = class_getInstanceMethod(c, S(hook[i].name)))) { put("missing: "); put(hook[i].name); put("\n"); return; }
-    if (!(m[6] = class_getInstanceMethod(c, S("dealloc"))) || !(m[7] = class_getInstanceMethod(c, S("setAccelerometerUpdateInterval:")))) { put("missing: last two\n"); return; }
-    *(void **)&interval_was = method_setImplementation(m[7], set_interval);
-    *(void **)&dealloc_was = method_setImplementation(m[6], gone);
+    gone_m = class_getInstanceMethod(c, S("dealloc"));
+    step_m = class_getInstanceMethod(c, S("setAccelerometerUpdateInterval:"));
+    frames_m = class_getClassMethod(c, S("availableAttitudeReferenceFrames"));
+    if (!gone_m || !step_m || !frames_m) { put("missing: last three\n"); return; }
+    method_setImplementation(frames_m, dm_frames);
+    *(void **)&interval_was = method_setImplementation(step_m, set_interval);
+    *(void **)&dealloc_was = method_setImplementation(gone_m, gone);
     for (i = 0; i < sizeof(hook) / sizeof(hook[0]); i++)    /* all or nothing */
         method_setImplementation(m[i], hook[i].fn);
     put("motion sensor for this app: ready\n");
