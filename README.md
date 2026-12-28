@@ -127,6 +127,7 @@ docs/DEBUG-WITHOUT-UART.md panel console, crash screen, RAM log, flashing
 docs/BRINGUP-LOG.md        every run: what changed, what happened, what is proven
 docs/WIFI.md               Wi-Fi chip: start-up, messages, steps
 docs/SOUND.md              sound chip, amplifier, headphones, vibration
+docs/GPS.md                GPS chip: what is known, and the plan
 docs/DIAGNOSTIC-PAYLOAD.md the bare-metal test program: build and test
 docs/M3*.md                notes from the kernel and launchd stages
 src/                       bare-metal payload (Makefile, linker script, C/asm)

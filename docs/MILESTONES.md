@@ -186,7 +186,7 @@ assumes that every goal here can be reached; nothing has been tried on the phone
 | Camera: photos | drivers for the SC9830 camera interface, both sensors and autofocus; a replacement for Apple's camera driver below `mediaserverd` | iOS expects Apple's own image processor. The Camera app does not finish launching today |
 | Camera: video | the above, plus hardware video encoding and decoding | a driver for a second undocumented block |
 | Calls, SMS, mobile data | starting the Spreadtrum modem with the phone's own firmware, and a translator between it and iOS's `CommCenter` | the hardest part: iOS only knows Apple's Qualcomm modem protocol. The modem's 67.5 MiB of memory at `0x89600000` is used by iOS today and must be given back |
-| GPS (batch 4) | a driver for the separate Broadcom BCM47520, and a way to hand positions to iOS's `locationd` | how the chip is started and what it sends; nothing has been tried |
+| GPS (batch 4) | a driver for the separate Broadcom BCM47520, and a way to hand positions to iOS's `locationd` | how it is started is known, what it sends is not (`docs/GPS.md`); nothing has been tried |
 | Bluetooth | firmware and drivers for the Marlin chip shared with Wi-Fi | the chip and its firmware start since Run 189; Wi-Fi is finished first |
 | NFC | a driver for the PN547 chip, and something in iOS that uses it | iOS 9 on the iPhone 4s has no NFC, so reading tags needs our own service and app |
 | USB in iOS (batch 7) | a driver for the phone's USB controller as a device, and Apple's connection, file and sync services, which are switched off on this port | iOS only charges over USB today; the computer sees the phone only in TWRP |
