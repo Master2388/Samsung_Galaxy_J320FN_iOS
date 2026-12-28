@@ -6634,12 +6634,13 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - Flashed before the 1 GB kernel (Run 285), which has to be built again with the new list of allowed programs.
 - 23 unit tests and all C tests OK. **Not proven:** everything on the phone.
 
-### Result of Run 286, as the user reports it (logs not pulled yet)
+### Result of Run 286 (pull 288)
 
 - **Automatic lock works** with the time from Settings.
 - **Six different wrong codes: the phone makes you wait one minute**, as iOS does.
 - The passcode keypad still sits a little low.
 - After the wait the right code unlocks the phone. Automatic lock also works inside Settings. Everything else still works as before, so the rewritten timer code shows no fault in use. Automatic lock on the charger was not reported separately.
+- The log agrees: `_userEventsDidIdle` fired five times during use (once in all of Run 284), and iOS counted the wrong codes from 1 to 6. No erase was started.
 
 ## Run 287 (built 28 Dec, not flashed yet): 1 GB of memory, keypad higher
 
