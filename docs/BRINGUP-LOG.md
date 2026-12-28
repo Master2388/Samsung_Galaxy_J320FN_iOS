@@ -6437,3 +6437,12 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Tested on the Mac:** the restart with the power cut at once, 200 times on the simulated chip.
 - **Not proven yet:** on the phone. Danger: the real chip was drawing when its power went, so the phone could freeze or stay black. Then the battery has to come out. Way back: Run 278 from TWRP.
 - Only the KERNEL changes. The test goes out again in the next build.
+
+**Result (28 Dec, pull 281):**
+
+- **The driver gets over a hang. Proven once on the phone:** `[J3F]` shows 1 restart that helped, errors a0 and a1 (one picture, both pixel cores given up, neither had finished), and after it 147,610 jobs of the screen and of apps without a failure, among them Maps and Settings.
+- **The test came too early, my mistake:** at the third job of the chip instead of after two minutes. The start time could be one tick ahead of the clock, which counted as a very long time. So the hang happened while the phone was starting, with no app open. Not tested: a hang with several apps open. The chip's memory maps are set up again the same way then, and apps that came later worked.
+- As planned, the chip ran at 256 MHz for the whole run.
+- No new drawing errors in the log of the screen's program, no crash line, no wrong bitmap blocks.
+- **In the code:** the test is off and its start time is corrected; the phone still has the test until the next build.
+- **With this every point of the graphics list has been dealt with.** What stays for the Speed step: Maps at about 22 pictures a second, passes that read their own target, and the waiting when apps close.

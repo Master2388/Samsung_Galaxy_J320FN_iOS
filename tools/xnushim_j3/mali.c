@@ -338,7 +338,7 @@ volatile uint32_t j3_mali_perf[10], j3_mali_cycles[2];
 /* Run 279: does the driver get over a hang?  Once, two minutes after the first job, a full-screen picture of the screen's program is given up
  * while the chip draws it, as after the time limit; its core counts as stuck, and the chip loses its power and starts again. */
 #ifndef J3_HANG_TEST
-#define J3_HANG_TEST 1
+#define J3_HANG_TEST 0
 #endif
 static uint32_t hang_t0, hang_now;      /* first job; 0 not yet, 1 this job, 2 done */
 static void hang_plan(uint32_t app, uint32_t full)
@@ -346,7 +346,7 @@ static void hang_plan(uint32_t app, uint32_t full)
     if (!J3_HANG_TEST || J3_GL < 2 || hang_now == 2u)
         return;
     if (!hang_t0)
-        hang_t0 = ticks() | 1u;
+        hang_t0 = ticks() & ~1u ? ticks() & ~1u : 2u;    /* never ahead of now: in Run 279 it was, and the test came at once */
     if (!app && full && ticks() - hang_t0 > 120u * 32768u) {
         hang_now = 1;
         job_limit = 0;
