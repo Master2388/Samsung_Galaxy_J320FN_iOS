@@ -6639,6 +6639,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Automatic lock works** with the time from Settings.
 - **Six different wrong codes: the phone makes you wait one minute**, as iOS does.
 - The passcode keypad still sits a little low.
+- After the wait the right code unlocks the phone. Automatic lock also works inside Settings. Everything else still works as before, so the rewritten timer code shows no fault in use. Automatic lock on the charger was not reported separately.
 
 ## Run 287 (built 28 Dec, not flashed yet): 1 GB of memory, keypad higher
 
