@@ -166,7 +166,7 @@ This order was chosen on 28 December and goes before the table below it.
    * each app has its own graphics memory tables, so that no app can read another's pictures (**done, Run 272**);
    * the driver recovers by itself after a hang (built in Run 208; **tested on purpose, Run 279**: the chip lost its power in the middle of a picture and came back).
 2. **Passcode** (**done, Run 283**; left: try the waiting times after six wrong codes, and the keypad sits a little low).
-3. **GPS** (now, `GPS.md`).
+3. **GPS** (now, `GPS.md`; looked at the hardware, next: does the chip hear satellites).
 4. Then the rest of the table: power, speed, app fixes, Apple Account and USB.
 
 What the chip will not do: text and buttons inside ordinary apps are painted by the processor first and then put on the screen by the graphics chip. Real iPhones with iOS 9
