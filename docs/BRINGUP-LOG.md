@@ -6204,7 +6204,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Not reported:** touches at the ear, and the power button afterwards.
 - Storage clean (0 wrong blocks), no crash reports from this run.
 
-## Run 268 (built 28 Dec, not flashed yet): the motion sensor for apps
+## Run 268 (flashed 28 Dec, KERNEL and SYSTEM, started 12:13:16): the motion sensor for apps
 
 - **Read on the Mac:** `UIAccelerometer` (old apps) and apps with CoreMotion both end in `CMMotionManager`, which looks for Apple's sensor and finds none here.
 - **Kernel** (`accel.h`, `battery.c`, `mali.c`): while an app asks, the sensor is read 30 times a second with all 12 bits (1024 steps for 1 g), otherwise five times a second as before. A second after the last question it goes back. New selector 55, open to every app, as the sensor is on every iPhone.
