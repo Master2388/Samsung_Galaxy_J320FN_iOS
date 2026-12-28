@@ -6354,7 +6354,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Settings:** 1.4 s from the start to the first "ready". The cause was not looked at; starting apps belongs to "Speed".
 - **Next (Run 275):** a longer queue; Maps' second full-screen pass away if the picture can be drawn in place.
 
-## Run 275 (built 28 Dec, not flashed yet): a longer queue for the chip
+## Run 275 (flashed 28 Dec, KERNEL only, started 14:11:55): a longer queue for the chip
 
 - **Now 64 jobs may wait for the chip instead of 16** (`mali.c`). The queue moved from the shim's own data into the graphics work area, behind the last program's directory; no program's directory leads there. That also frees 5 KB of the shim's data. An app may still have only 3 jobs waiting, so that the screen gets its turn.
 - **Checked in the code before:** what the driver uses again in turn while jobs wait. The tile lists and heaps are written only by the chip, one job after the other; the list of their addresses never changes; everything else comes fresh and is used again only when its own job is done. So the number of waiting jobs does not matter there.
