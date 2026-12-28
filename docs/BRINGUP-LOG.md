@@ -6622,12 +6622,12 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - Starts and runs normally as far as the log shows. The user reports: **automatic lock does not work, and wrong codes can be typed without end.**
 - **Automatic lock, cause found:** the setting itself was saved (60 seconds). But `com.apple.springboard.plist` still held values that our own `horizon.c` wrote in the Setup days: `SBAutoDimTime` = -1, `SBDontDimOrLockOnAC`,
   `defaultLockScreenDimInterval` = 3600. SpringBoard's `_nextIdleTimeDuration` gives up when the dim time is below 0. On the lock screen, automatic switching off worked (once, 8 s after it appeared).
-- **Wrong codes, probably iOS's own rule:** the log holds one counted wrong code in the whole run. iOS compares a code with the last wrong one (`_lastIncorrectPasscodeAttempt`) and does not count the same one again.
-  So the test needs six different wrong codes. That the user typed the same one is a guess; nothing about codes is logged.
+- **Wrong codes, iOS's own rule:** the log holds one counted wrong code in the whole run. iOS compares a code with the last wrong one (`_lastIncorrectPasscodeAttempt`) and does not count the same one again.
+  So the test needs six different wrong codes. The user confirms: it was the same code each time.
 - **Internet time does not work:** `timed` starts, but its log ends five seconds after the start without a time, and it uses about a tenth of a core all the time (78 s of processor time in 13 minutes). It is switched off again.
   The plan now is a small time request of our own.
 
-## Run 286 (built 28 Dec, not flashed yet): the old lock settings go, `timed` off
+## Run 286 (flashed 28 Dec, KERNEL and SYSTEM, started 21:20): the old lock settings go, `timed` off
 
 - `rep_lock_prefs` in `j3probe.c`: before iOS loads its lock times for the first time, our four old values are removed. Then the choice in Settings > General > Auto-Lock counts, on the charger too.
 - The kernel comes from today's source, so it also holds the shortened interrupt code from the work on four cores; still two cores and 491 MiB. KERNEL and SYSTEM change.
