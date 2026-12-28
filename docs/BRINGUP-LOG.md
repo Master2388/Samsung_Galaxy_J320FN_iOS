@@ -6297,7 +6297,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Clock:** about 30 s ahead in iOS by the user's estimate. Measured in TWRP: the clock chip is 19 s ahead of the Mac, whose own time was right within 0.3 s. The chip was last set in Run 159, about five days ago. Nothing corrects the time in iOS, because Apple's time service (`timed`) is switched off in our system image. Whether iOS itself also counts a little too fast is open.
 - **Maps crashed once** (13:21:30) and opened again. Not caused by this run: an app crashed at the same kind of place in the log of Run 251. See Run 273.
 
-## Run 273 (built 28 Dec, not flashed yet): contexts deleted by another thread
+## Run 273 (flashed 28 Dec, KERNEL and SYSTEM, started 13:36:57, clock chip set to the Mac's time just before): contexts deleted by another thread
 
 - **Cause of the Maps crash, read from the log and the code:** Mesa keeps each thread's last drawing context and looks at it again when the thread changes to another one. When a different thread had deleted that context, the first thread still looked at the freed memory (`_mesa_make_current`, called from VectorKit's `OESContext`). Our driver only cleared the thread that did the deleting.
 - **Second danger at the same place:** iOS reuses addresses, so a new context could be taken for the deleted one.
