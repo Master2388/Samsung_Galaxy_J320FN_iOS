@@ -165,7 +165,7 @@ This order was chosen on 28 December and goes before the table below it.
    * scrolling and opening apps no longer stutter because of the graphics driver (**better, Run 278**: about half of the full-screen drawing in Maps was unnecessary and is gone; Maps went from about 16 to 22 pictures a second);
    * each app has its own graphics memory tables, so that no app can read another's pictures (**done, Run 272**);
    * the driver recovers by itself after a hang (built in Run 208; **tested on purpose, Run 279**: the chip lost its power in the middle of a picture and came back).
-2. **Passcode** (**done, Run 283**; left: try the waiting times with six different wrong codes, and the keypad position).
+2. **Passcode** (**done, Run 283**; waiting time after six different wrong codes Run 286; left: the keypad position).
 3. **GPS** (now, `GPS.md`; looked at the hardware, next: does the chip hear satellites).
 4. Then the rest of the table: power, speed, app fixes, Apple Account and USB.
 
@@ -179,7 +179,7 @@ Things that share hardware or iOS services are done together. Risky parts still 
 | Batch | Contents |
 |---|---|
 | 1. Maps and graphics | **done (Run 216)**: streets, names, place pages, Satellite (Run 215), quicker tiles, more graphics memory for Maps, no stretched icons, Wi-Fi strength in the status bar |
-| 2. Power (paused, comes back after batch 4) | **Done:** panel sleep (Run 218), brightness slider (Run 220), idle cores rest (Runs 223, 224), timers on time (Runs 225, 226). **Built in, not proven:** Wi-Fi power saving (Run 228), shutting down before the battery is empty (Run 229). **Left:** Wi-Fi lost after 37 minutes with the screen off, automatic lock, processor speed, unused modem parts, deep sleep, then charging control (in a run of its own, reading only at first) with the battery percentage in the status bar |
+| 2. Power (paused, comes back after batch 4) | **Done:** panel sleep (Run 218), brightness slider (Run 220), idle cores rest (Runs 223, 224), timers on time (Runs 225, 226), automatic lock (Run 286). **Built in, not proven:** Wi-Fi power saving (Run 228), shutting down before the battery is empty (Run 229). **Left:** Wi-Fi lost after 37 minutes with the screen off, processor speed, unused modem parts, deep sleep, then charging control (in a run of its own, reading only at first) with the battery percentage in the status bar |
 | 3. Sound and vibration | **done (Run 263)**. Not possible: plus and minus of Apple headphones |
 | 4. Sensors and GPS (GPS after graphics and passcode) | turning the screen with the phone (**done, Run 264**), screen off at the ear (**done, Run 267**), the motion sensor for apps (**done, Run 269**), own position in Maps |
 | 5. Speed | 3D cities load quicker (keep unpacked photos), faster storage, cores 3 and 4, smoother scrolling, quicker opening of apps |

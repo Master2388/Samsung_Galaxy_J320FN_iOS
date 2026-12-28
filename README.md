@@ -41,7 +41,7 @@ supply your own legal iOS 9.3.5 IPSW and stock firmware/backups.
 
 ## What works and what does not
 
-As of Run 283 (28 December 2026). The number in brackets is the test run in which it was first seen working.
+As of Run 286 (28 December 2026). The number in brackets is the test run in which it was first seen working.
 
 ### Works
 
@@ -56,7 +56,7 @@ As of Run 283 (28 December 2026). The number in brackets is the test run in whic
 | Headphones | left and right, volume, noticed when plugged in or pulled out (258), headset microphone (260), middle button for pause and play (263) |
 | Vibration | ringtones and alerts (244) |
 | Graphics chip | puts the screen together (162) and draws for apps with OpenGL, such as Maps; a test cube reached 56 pictures a second (184). Each app has a graphics memory map of its own (272) |
-| Screen | off and on with the panel asleep (218), brightness slider (219), turns with the phone, rotation lock (264), goes dark at the ear while a voice memo plays through the earpiece (267) |
+| Screen | off and on with the panel asleep (218), brightness slider (219), automatic lock (286), turns with the phone, rotation lock (264), goes dark at the ear while a voice memo plays through the earpiece (267) |
 | Photos and wallpapers | Photos opens and works, a wallpaper can be chosen in Settings (271). Taking photos needs the camera, which does not work yet |
 | Motion sensor in apps | tilt, shown with a level app (268); apps that draw with OpenGL, such as 3D games, get it by themselves (269), no game tried yet |
 | Buttons and light | Home, volume, power, "slide to power off" (229), flashlight (160) |
@@ -71,8 +71,8 @@ As of Run 283 (28 December 2026). The number in brackets is the test run in whic
 | Being worked on | GPS |
 | Sensors | tilt in websites and in apps without OpenGL. This phone has no compass, gyroscope or light sensor |
 | Speed | apps take about a second to open; often 35 to 50 pictures a second, fewer at busy moments; 3D cities take a while to load; cores 3 and 4 |
-| Power | deep sleep (about 221 mA with the screen off and Wi-Fi on, Run 225), automatic lock, charging controlled by iOS (the phone charges by itself), battery percentage in the status bar. Shutting down before the battery is empty is built in, but not proven |
-| Security | the storage is not encrypted, so the passcode does not protect it against someone with TWRP. The waiting times after six wrong codes are built in, but not tried |
+| Power | deep sleep (about 221 mA with the screen off and Wi-Fi on, Run 225), charging controlled by iOS (the phone charges by itself), battery percentage in the status bar. Shutting down before the battery is empty is built in, but not proven |
+| Security | the storage is not encrypted, so the passcode does not protect it against someone with TWRP. After six different wrong codes the phone makes you wait one minute (Run 286); the longer waits are not tried |
 | Music | songs can only be put on the phone with a build, one so far. Plus and minus on Apple headphones do nothing (a signal of Apple's own that this sound chip cannot hear); the phone's volume buttons work |
 | Apps | Notes crashed once at the iCloud sign-in (206), the Camera app opens but has no picture and takes no photos (275), Maps crashed once in Run 272; the cause is found, fixed in 273: the same situation came up again in 274 and Maps carried on |
 | Wi-Fi | networks without a password or with WPA3 only; the connection was lost once after about 37 minutes with the screen off (227) |
