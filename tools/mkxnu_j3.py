@@ -30,7 +30,10 @@ PHYS = 0x80000000
 VIRT = 0x80000000
 # J3_MEM=big: up to just below the framebuffer's 1 MiB section (0x9eb00000).  exy_page_skip keeps
 # iOS out of the modem's areas on the way.  Default: 120 MiB, up to the first of them.
-MEMSIZE = 0x1eb00000 if os.environ.get("J3_MEM") == "big" else 0x07800000
+# J3_MEM=max: 1 GiB, the most this kernel takes (arm_vm_init cuts at 0x40000000 and always keeps addresses for that much free).
+# The graphics pool moves up to 0xc0000000 (tools/xnushim_j3/memmap.h).
+J3_MEM = os.environ.get("J3_MEM")
+MEMSIZE = {"big": 0x1eb00000, "max": 0x40000000}.get(J3_MEM, 0x07800000)
 PRAM_PA = 0x94000000        # persistent RAM (unused by XNU MEMSIZE)
 FB_PA = 0x9eb74000
 FB_W, FB_H, FB_BPP = 720, 1280, 32
@@ -657,6 +660,8 @@ def build_shim(text_va, data_va):
     if J3_GL:
         assert os.environ.get("J3_GPU_TEST") in ("1", "2", "3"), "J3_GL needs J3_GPU_TEST: it powers the chip"
         cflags.append("-DJ3_GL=" + os.environ["J3_GL"])
+    if J3_MEM == "max":
+        cflags.append("-DJ3_MEM_MAX")
     with tempfile.TemporaryDirectory() as d:
         if os.environ.get("J3_WIFI") == "1":    # Samsung's file, never in this repository
             fdl = open(os.path.join(os.path.dirname(SHIM_DIR), "..", "fw", "wifi", "sc2331_fdl.bin"), "rb").read()

@@ -6579,5 +6579,16 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 
 - How the modem is started, its memory and its message link are in Samsung's public kernel. It speaks Samsung's IPC packets, not AT commands.
 - iOS: `CommCenter` speaks Qualcomm's QMI. `CommCenterClassic` speaks AT, but also a binary Infineon protocol, so a simple AT translator is probably not enough. Three ways are listed, none chosen.
-- The modem's memory (67.5 + 5 MiB) is used by iOS today.
+- The modem's memory (67.5 + 5 MiB) is already kept free by our kernel. (First written here the other way round, which was wrong.)
 - First code: `tools/cell/modemlink.h` (message ring and packets), tested on the Mac only. **Nothing has been started or tried on the phone.** Details in `docs/CELLULAR.md`.
+
+## Run 285 (kernel built 28 Dec, not flashed): 1 GB of memory for iOS
+
+- The phone has 1.5 GiB. Until now iOS had the first 491 MiB, minus 72.5 MiB for the modem; 448 MiB went to the graphics pool, and about 570 MiB at the top were used by nobody.
+- Apple's kernel cuts its memory at exactly 1 GiB (`arm_vm_init`, 0x800bf082) and always begins its own addresses 1 GiB after its start (0x800bf53e), so using all of it takes nothing away from the kernel.
+- `J3_MEM=max`: iOS gets 0x80000000 to 0xc0000000. The display's and drivers' part (0x9eb00000 to 0xa0000000) lies in the middle now and is stepped over like the modem's areas. The graphics pool moves
+  from 0xa0000000 to 0xc0000000, its page tables to 0xdc000000. All in `tools/xnushim_j3/memmap.h`; `J3_MEM=big` stays as it was.
+- By the numbers on the Mac, programs get 898 MiB instead of 386. With the 448 MiB for graphics, about 1.38 of 1.5 GiB have a use. 61 MiB at the top stay free, for example for the camera.
+- All C tests (the graphics and memory tests in both variants) and 21 unit tests OK. Run 284's image is unchanged and is flashed first.
+- **Not proven:** everything on the phone. Risks: a driver or program that does not take addresses above 0xa0000000, and picture memory that iOS now counts as its own. Way back: flash the kernel of Run 284.
+- To look at in TWRP first (read only): whether Linux uses the whole range up to 0xdfffffff, or something is reserved there that the device tree does not name.

@@ -12,10 +12,11 @@
  * VSYNC completion / VBL delivery uses an XNU thread_call timer scheduled
  * at 60 Hz (timebase on this port is 32.768 kHz: 546 ticks/frame).
  */
+#include "memmap.h"
 #include <stdint.h>
 
 #define PHYS_TO_KV_OFF   0u          /* SC9830 XNU identity map (phys == virt) */
-#define XNU_RAM_END_PA   0x9eb00000u /* largest MEMSIZE in mkxnu_j3.py; a sanity check only */
+#define ram_end(p)       ((p) < (uint32_t)DEV_RAM_PA ? (uint32_t)DEV_RAM_PA : (uint32_t)IOS_RAM_END)   /* of the piece that p is in */
 #define DISP_FB_PA       0x9eb74000u /* loader / DISPC0 OSD base buffer */
 #define DISP_W           720u
 #define DISP_H           1280u
@@ -140,14 +141,13 @@ static uint32_t blit_surface(void *surf)
             if (cur >= seg_end) {
                 uint32_t sl = 0;
                 uint32_t p = get_phys(md, base_off + cur, &sl);
-                if (!p || !sl || (p & 3u) || p < 0x80000000u ||
-                    p >= XNU_RAM_END_PA)
+                if (!p || !sl || (p & 3u) || !j3_ios_ram(p))
                     goto done;
                 uint32_t rem = total_src - cur;
                 if (sl > rem)
                     sl = rem;
-                if (sl > XNU_RAM_END_PA - p)
-                    sl = XNU_RAM_END_PA - p;
+                if (sl > ram_end(p) - p)
+                    sl = ram_end(p) - p;
                 seg_off = cur;
                 seg_pa = p;
                 seg_end = cur + sl;

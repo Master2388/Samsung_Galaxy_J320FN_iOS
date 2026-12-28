@@ -12,14 +12,22 @@
  */
 #include <stdint.h>
 #include "nap.h"
+#include "memmap.h"
 
 #define PPS          2u
-/* RAM above the framebuffer and Samsung's overlay area.  XNU never uses it: its memory ends at
- * 0x9eb00000.  0x9fe00000 belongs to the storage driver. */
+/* Above iOS's memory (memmap.h). */
+#ifdef J3_MEM_MAX
+#define POOL_PA      0xc0000000u
+#define WORK_PA      0xdc000000u         /* page tables */
+#define STATUS_PA    0xdc200000u         /* one page: number of the last finished job */
+#define BLANK_PA     0xdc201000u         /* one empty page behind every place that is not in use */
+#else
 #define POOL_PA      0xa0000000u
+#define WORK_PA      0xbc000000u
+#define STATUS_PA    0xbc200000u
+#define BLANK_PA     0xbc201000u
+#endif
 #define POOL_LEN     0x1c000000u         /* 448 MiB */
-#define WORK_PA      0xbc000000u         /* page tables */
-#define STATUS_PA    0xbc200000u         /* one page: number of the last finished job */
 #define RAM_END      0xe0000000u
 #define POOL_VA      0x04000000u         /* where the chip sees the pool */
 #define PT_NUM       144u
@@ -39,9 +47,8 @@
 #define SHARES       32u
 #define BB_SHARES    24u                 /* the first 24: backboardd, read only; the others: apps, for their finished pictures (Run 184) */
 #define APP_KEEP     3u                  /* so many for each app; iOS gives an app two or three in turn */
-#define BLANK_PA     0xbc201000u         /* one empty page behind every place that is not in use */
 _Static_assert(STATUS_PA + 0x1000u <= RAM_END && WORK_PA + WORK_LEN <= STATUS_PA, "work area");
-_Static_assert(POOL_PA + POOL_LEN <= WORK_PA && CLIENTS == 8u, "pool");
+_Static_assert(POOL_PA + POOL_LEN <= WORK_PA && CLIENTS == 8u && POOL_PA >= IOS_RAM_END && POOL_PA >= DEV_RAM_END, "pool");
 _Static_assert((POOL_LEN >> 22) + SHARES <= PT_NUM, "page tables for the whole pool and the shared pictures");
 _Static_assert(BLANK_PA + 0x1000u <= RAM_END && SHARE_VA >= POOL_VA + POOL_LEN, "shared pictures");
 
@@ -714,7 +721,7 @@ static uint32_t scan_bind(uint32_t va, uint32_t pa, uint64_t *out)
     if (!va || va >= 0x80000000u || !j3_scan_ok(pa) || !pm)
         return KR_BAD_ARG;
     surf = pmap_find_phys(pm, va, 0u) << 12;
-    if (surf < 0x80000000u || surf >= 0x9eb00000u)
+    if (!j3_ios_ram(surf))
         return KR_BAD_ARG;
     for (i = 0; i < SCANOUTS; i++)
         if (scan[i].surf == surf && scan[i].pa == pa) {     /* known pair: bit 0 says whether it has been shown */
@@ -832,7 +839,7 @@ static volatile uint32_t share_busy;    /* one at a time; the lock itself is not
 #define DIR_OUT    2u                   /* the chip only reads */
 #define DIR_BOTH   3u
 #define NO_MAPPER  0x800u
-#define XNU_RAM(pa) ((pa) >= 0x80000000u && (pa) < 0x9eb00000u)
+#define XNU_RAM(pa) j3_ios_ram(pa)
 
 /* with the lock held: after a change of what program s has */
 #define NOBODY 0xffu

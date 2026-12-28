@@ -1,3 +1,4 @@
+#include "memmap.h"
 /*
  * SC9830 tbd FIQ handler and get_timebase / get_decrementer for the
  * iPhone4,1 n94 kernelcache shim (adapted from m0xnu fiq.S, GPL-3.0).
@@ -315,6 +316,9 @@ exy_mem_holes:                          @ start, end; sorted (Samsung DTS /memre
         .word   0x87800000, 0x87d00000  @ shared memory with the modem
         .word   0x89600000, 0x8d980000  @ modem
         .word   0x94000000, 0x94010000  @ PRAM_PA in mkxnu_j3.py: the kernel's panic log
+#ifdef J3_MEM_MAX
+        .word   DEV_RAM_PA, DEV_RAM_END @ display, buffers of the drivers (without J3_MEM_MAX the memory ends before)
+#endif
         .word   0, 0
         .balign 32
         .global exy_fiq_sample

@@ -12,6 +12,7 @@
  * window at 0x9fe00000 (mapped by the XNU entry-page-table stub), so no
  * D-cache maintenance is needed.  Uses GPTIMER0 timer1 for timeouts.
  */
+#include "memmap.h"
 #include <stdint.h>
 #include "font8x8.h"
 
@@ -171,7 +172,7 @@ static void timer_check(void)
             j3_tq[2u + i]++;
         if (!i) {
             uint32_t first = *(volatile uint32_t *)(cd + 0xe8);
-            if (first >= 0x80000000u && first < 0x9eb00000u && !(first & 3u) && first != (uint32_t)(uintptr_t)cd + 0xe8u &&
+            if (j3_ios_ram(first) && !(first & 3u) && first != (uint32_t)(uintptr_t)cd + 0xe8u &&
                 rd64((const uint8_t *)(uintptr_t)first + 0x18) + 3u < next)
                 j3_tq[4]++;
         }

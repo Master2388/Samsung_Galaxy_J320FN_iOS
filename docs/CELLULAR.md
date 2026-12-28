@@ -37,10 +37,10 @@ Three ways, not decided:
 - **B. `CommCenter` with a QMI translator.** Much of iOS stays original; QMI is partly documented by free projects. Large.
 - **C. `CommCenterClassic` with an AT translator.** Looked best at first, but "CSI" makes it doubtful.
 
-## The memory problem
+## Memory
 
-iOS uses the memory from `0x80000000` to `0x9eb00000` (491 MiB), which includes both modem areas. They must be taken out before the modem can run under iOS,
-which costs iOS about 72.5 MiB. They lie in the middle, so the kernel must learn to leave out a piece.
+The modem's two areas (72.5 MiB) have been left out of iOS's memory since iOS got more than 120 MiB (`exy_mem_holes` in `tools/xnushim_j3/fiq.S`), so nothing has to
+be given up for the modem. (An earlier version of this page said the opposite; that was wrong.)
 
 ## Rules
 
@@ -55,7 +55,7 @@ which costs iOS about 72.5 MiB. They lie in the middle, so the kernel must learn
 1. **Look, read only** (TWRP): are Samsung's modem driver, the channels and the modem's partitions there; is it off.
 2. **Start it in TWRP** with the phone's own firmware from its own partitions, copied to memory only, first without a SIM. Success = it opens its channels.
 3. **Talk to it in TWRP:** is it ready, signal strength, then SIM and network registration.
-4. **Take the memory out of iOS** and start the modem from our kernel, with the message link.
+4. **Start the modem from our kernel** under iOS, with the message link.
 5. **Signal bars and network name** in iOS, with way A, B or C.
 6. **Mobile internet**, which is mostly moving packets.
 7. **SMS**, then **calls**, which need voice sound as well.
