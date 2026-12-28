@@ -6687,7 +6687,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - Read in QuartzCore: the server can put one program's message off until a given time and takes that program's port out of its set meanwhile (`delay_until`, `block_server_port`). A port that is not put back, or a wrong time, would look exactly like this. **A guess**; Run 290 measures it.
 - **Proven, the tiles:** since 1 GB our replacement for the picture scaler refused every job (510 in Run 288, 408 in Run 289, none before), always because source and target are of different kinds. The pictures Maps asks for are now partly `L565`; before, the ones in the log were all `420f`. Without the small picture the tile fades in from black.
 
-## Run 290 (built 28 Dec, not flashed yet): map pictures between two colour formats, what waits for the display server
+## Run 290 (flashed 28 Dec, KERNEL and SYSTEM, started 23:00): map pictures between two colour formats, what waits for the display server
 
 - `sp_scale` (`tools/iosbin/softpic.h`) now converts between `420f`, `L565` and BGRA while making pictures smaller. The log names each pair of kinds once. Tested on the Mac in both directions, whole and in quarters.
 - `bb_stuck.h` also looks at the ports of `backboardd`: messages nobody collects, a port kept out of its set (`[PORT]`), and entries in the server's list for later that are due in more than a second or overdue (`[LATER]`). It only reads; no contents, only numbers and times. This does not repair the stop.
