@@ -6162,3 +6162,17 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Suspected cause 2:** the four pins may be set up differently without Samsung's kernel. In TWRP they are GPIO, the two bus lines with pull-ups.
 - Storage clean (0 wrong blocks).
 - **Next:** both repaired in the code; `tools/sensors/proxtest.c` runs the same bus code in TWRP and can show whether cause 1 is real.
+
+### Proximity test in TWRP with our own bus code (28 Dec): cause 1 is proven
+
+- **As in Run 265** (a 1 left on the lines, the 0 written while they are inputs): the clock line stays high when pulled, and the chip does not answer, at the very first byte. The chip ignores a value written to a line that is an input.
+- **Repaired** (output, then 0, every time): the chip answers at once. Hand away 0 to 11, hand on the ear speaker 118 to 141; the near/far line follows.
+- Sensor switched off and both lines free afterwards; the test program is deleted.
+- **Still a guess:** whether the pins are set up the same without Samsung's kernel (cause 2). The driver sets them if they differ and logs what it found.
+
+## Run 266 (built 28 Dec, not flashed yet): screen off at the ear, repaired bus
+
+- The repaired bus code from the TWRP test; the four pins are set as in TWRP if they differ.
+- `j3touchd` logs what the last try found: power, pins, line levels, and at which byte it failed.
+- Everything else as Run 265.
+- **Not proven yet:** the sensor in iOS, and whether SpringBoard's darkening for the ear reaches our screen driver.

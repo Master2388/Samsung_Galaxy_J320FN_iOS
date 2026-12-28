@@ -21,8 +21,8 @@ ed671ffbc3a2280892f64a503157246d2ef33a96
 a884c943e9723e97fea7f09e6977aca6c814143a
 # /usr/lib/libj3probe.dylib (Run141: log the touch contact test and CPU speed)
 923c5e44a6a03c4a324f348a5629235b1f671daf
-# /usr/libexec/j3touchd (Run265: also the proximity sensor)
-6929433d6dbf75f40b55bcd6024655c0b499be72
+# /usr/libexec/j3touchd (Run266: proximity sensor, more in the log)
+fe87093e0290881bf3261878f6c6109ec02aa0f5
 # /usr/lib/libj3probe.dylib (Run262: also logs the headset button)
 1723ff5494f0138ab3d368d021ec5af6d0e6db42
 # /usr/libexec/j3gltest (Run161: OpenGL ES test, speed breakdown)
