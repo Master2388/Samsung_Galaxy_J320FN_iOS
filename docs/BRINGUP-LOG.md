@@ -6723,3 +6723,18 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - Read again before the test: each core has its own timer and clock, the safety timer asks every running core to look at its timers, and the settings that would cut a resting core's power are switched off for all four. If a core does not start, it stays off and iOS goes on without it (as written; not tried).
 - The log shows for each core how far its start came and how many timer interrupts it got. What the cores are doing is still only sampled for the first two. Battery voltage and current are logged, the chip's temperature is not.
 - 23 unit tests and all C tests OK. **Not proven:** everything on the phone.
+
+### Result of Run 292 (pull 294): four cores run, Clock hung once
+
+- **User:** much smoother, nearly everything very quick; opening Clock hung for a while.
+- **Proven:** all four cores reached our entry code and got their timer interrupts. Cores 3 and 4 took about 300 timer interrupts a second each and rested about 60 % of the time.
+- **Battery:** 4.23 to 4.32 V in 10 readings, at most 0.21 A drawn, with the charger in. No new crash report.
+- **Clock:** started at 313.6 s and showed ready only at 337.4 s. In the samples of the first 2.6 s, cores 1 and 2 were almost only idle after 0.8 s, so it was waiting, not working. For what is not known, nor whether four cores have anything to do with it: this start of Clock was not compared with two cores.
+- **Short test:** the log covers about five and a half minutes. Heat, longer use, use on battery alone and waking after a longer lock are not proven.
+- Next: write down what Clock waits for if it happens again. Four cores stay in for now; the way back is Run 291's kernel.
+
+### Preparation: installing an app (nothing on the phone yet)
+
+- The user supplied a game for iOS 9.0 or later, 32 bits, not encrypted. All functions it must have exist in iOS 9.3.5; one library that is missing is optional. The app is not in this repository.
+- Unpacked it is 124 MiB, too big for SYSTEM (6 MiB free), so it belongs in the data area, installed by iOS's own installer if possible.
+- To be solved: getting the files there, the installer's signature check, and the kernel's list of trusted programs.

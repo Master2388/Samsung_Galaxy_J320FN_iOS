@@ -211,7 +211,7 @@ assumes that every goal here can be reached; only first questions to the chips h
 | NFC | a driver for the PN547 chip, and something in iOS that uses it | **in progress:** iOS 9 on the iPhone 4s has no NFC, so reading tags needs our own service and app. Plan in `docs/NFC.md`; TWRP cannot reach the chip, so the first question has to come from our kernel |
 | USB in iOS (batch 7) | a driver for the phone's USB controller as a device, and Apple's connection, file and sync services, which are switched off on this port | iOS only charges over USB today; the computer sees the phone only in TWRP |
 | Apple Account sign-in (batch 7) | the services for accounts, iCloud and the App Store, most of which are switched off; the keychain, which fails today | not tried. Apple's servers check the device when it signs in and may refuse this one; the app Notes crashes at the iCloud sign-in |
-| Cores 3 and 4 (batch 5) | a timer, power and a place in the device tree for each; iOS's own scheduler then uses them | **in progress:** a four-core kernel builds, not run yet (`docs/CORES.md`). The earlier note here, that iOS can only use two, was wrong |
+| Cores 3 and 4 (batch 5) | a timer, power and a place in the device tree for each; iOS's own scheduler then uses them | **in progress:** all four cores run since Run 292 (short test; heat and use on battery open) (`docs/CORES.md`). The earlier note here, that iOS can only use two, was wrong |
 | Sleep, more battery life (batch 2) | cold display start (M1b), power states | waking the screen again |
 
 Rules: never write to `efs`, `prodnv` or the modem partitions, because they hold the phone's identity (IMEI) and radio
