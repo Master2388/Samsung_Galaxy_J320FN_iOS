@@ -6738,3 +6738,14 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - The user supplied a game for iOS 9.0 or later, 32 bits, not encrypted. All functions it must have exist in iOS 9.3.5; one library that is missing is optional. The app is not in this repository.
 - Unpacked it is 124 MiB, too big for SYSTEM (6 MiB free), so it belongs in the data area, installed by iOS's own installer if possible.
 - To be solved: getting the files there, the installer's signature check, and the kernel's list of trusted programs.
+
+## Run 293 (flashed 29 Dec, KERNEL and SYSTEM, started 00:17): installing an app (Angry Birds)
+
+The user asked for a game (Angry Birds 8.0.0) to be installed. iOS here has no App Store sign-in and no USB file channel, and the app (about 91 MB) is far too big for the read-only system image (6 MiB free). The route, all our own code, is the one a side-loaded app takes:
+
+- **Re-signed the app ad-hoc.** Its one program file was signed with our own signer (`tools/codesign.py`), keeping the app's own entitlements, and its code hash (`3c5e6437…`) was put in the kernel's trust list. So iOS will run it even though it is not signed by Apple for this phone.
+- **Carried it on the unused CACHE partition.** The re-signed `.ipa` was written straight into CACHE (`mmcblk0p24`, sector 262144, 200 MiB, not used by iOS) from TWRP: pushed to RAM, then `dd` to the device; read back and checked byte for byte and by a 32-bit sum. Nothing of the app is in the repository.
+- **`/usr/libexec/j3install`** (`tools/iosbin/j3install.c`, new): root, run once by launchd about 40 s after boot. It reads the `.ipa` off the raw disk by that fixed offset, checks the sum, lays it in `/var/mobile/Media/PublicStaging`, and asks iOS's own installer (`LSApplicationWorkspace installApplication:…`, which drives `installd`) to install it. `installd` unpacks the `.ipa`, allows the ad-hoc signature (`kMISValidationOptionAllowAdHocSigning`), repairs the bundle seal (`_fixupCodeResources`) and makes the data container, as for any side-loaded app. A note file stops it running twice. Entitlements in `tools/iosbin/j3install.ent` (the install SPI, as `mobile_installation_proxy` has).
+- Build: `tools/iosbin/build_install.sh`; the stub `libSystem` gained `pread`/`read`/`lseek`/`fsync`.
+
+**Not proven yet:** everything on the phone — whether the helper reads CACHE under iOS, whether `installd` accepts the ad-hoc app, and whether the icon appears and the game runs. The log to read next time is `/var/log/j3install.log`. The four-core kernel (Run 292) is unchanged.

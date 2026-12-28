@@ -22,6 +22,7 @@ void fork(void){} void waitpid(void){} void _exit(void){} void mkdir(void){} voi
 void symlink(void){} void gettimeofday(void){} void settimeofday(void){}
 void access(void){} void open(void){} void write(void){} void close(void){} void setsid(void){} void unlink(void){} void dup2(void){}
 void usleep(void){} void snprintf(void){} void strlen(void){} void memset(void){} void memcpy(void){}
+void read(void){} void pread(void){} void lseek(void){} void fsync(void){}
 void mach_absolute_time(void){} int mach_task_self_; int bootstrap_port;
 void mach_thread_self(void){} void thread_policy_set(void){} void setpriority(void){} void sync(void){} void reboot(void){}
 void bootstrap_look_up(void){} void dlopen(void){} void dlsym(void){}

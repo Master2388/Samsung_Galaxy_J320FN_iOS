@@ -67,3 +67,7 @@ f5fb141791a5c488b0f8b154a8a4020405c84d31
 a10bc892a8565dbb8be405d29d12b1f0522b6e8a
 # /Applications/MobileSlideShow.app/MobileSlideShow (Run271: Apple's, loads libj3wifid.dylib)
 2c51b629cab04f77eb4606cbdf9015d0a0adb8d8
+# /usr/libexec/j3install (Run293: installs the user's app once from CACHE, tools/iosbin)
+da5e8f53609358a568a7b2d9764f9c9a318fb74a
+# Angry Birds com.clickgamer.AngryBirds, re-signed ad-hoc, installed from CACHE (Run293); app not in repo
+3c5e6437a528ce897a1e13520b3fb15388226166
