@@ -35,4 +35,4 @@ The way back is the two-core kernel; only KERNEL changes.
 
 ## Order
 
-Next to be tested by itself, once the freeze of Maps (Run 288 on) is fixed, so that each run changes one thing. Then compare: opening apps, scrolling, a 3D city, battery use.
+Run 292 tests it by itself: the kernel of Run 291 with four cores in place of two, nothing else changed. Then compare: opening apps, scrolling, a 3D city, battery use.
