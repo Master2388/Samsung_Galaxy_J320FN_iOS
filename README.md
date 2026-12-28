@@ -91,7 +91,7 @@ bash tools/iosbin/build.sh          # HorizonSetup and library stubs
 bash tools/iosbin/build_probe.sh    # fixes and diagnostics loaded into SpringBoard
 bash tools/iosbin/build_touchd.sh   # touch and button helper
 bash tools/iosbin/build_wifid.sh wifid Preferences      # your own copies of both programs, for Wi-Fi
-J3_WIFI=1 J3_VAR=big J3_GL=2 J3_GPU_TEST=3 J3_BATTERY=1 J3_CPUS=2 J3_MEM=big make xnu CROSS=/path/to/arm-none-eabi-
+J3_WIFI=1 J3_VAR=big J3_GL=2 J3_GPU_TEST=3 J3_BATTERY=1 J3_CPUS=2 J3_MEM=max make xnu CROSS=/path/to/arm-none-eabi-
 ```
 
 This writes `out/xnu-boot.img` for the `KERNEL` partition. The system image has
@@ -105,7 +105,7 @@ kernel is built.
 |---|---|
 | `J3_WIFI=1` | Wi-Fi; needs Samsung's firmware files from your own phone in `fw/wifi`, and `out/j3wifi.bin` on `SYSTEM` (`docs/WIFI.md`) |
 | `J3_VAR=big` | 4.9 GB for apps and data, on `userdata` (which must be prepared for it first) |
-| `J3_CPUS=2` | second CPU core |
+| `J3_CPUS=2`, `4` | second CPU core; 4 builds, but has not run on the phone (`docs/CORES.md`) |
 | `J3_MEM=big` | 491 MiB for iOS instead of 418 MiB |
 | `J3_MEM=max` | 1 GB for iOS, the most its kernel takes |
 | `J3_BATTERY=1` | battery gauge and charger, reading only |
@@ -131,7 +131,8 @@ docs/DEBUG-WITHOUT-UART.md panel console, crash screen, RAM log, flashing
 docs/BRINGUP-LOG.md        every run: what changed, what happened, what is proven
 docs/WIFI.md               Wi-Fi chip: start-up, messages, steps
 docs/SOUND.md              sound chip, amplifier, headphones, vibration
-docs/GPS.md                GPS chip: what is known, and the plan
+docs/GPS.md, CAMERA.md, CELLULAR.md, BLUETOOTH.md, NFC.md, CORES.md
+                           groundwork for what comes next: what is known, and the plans
 docs/DIAGNOSTIC-PAYLOAD.md the bare-metal test program: build and test
 docs/M3*.md                notes from the kernel and launchd stages
 src/                       bare-metal payload (Makefile, linker script, C/asm)
@@ -146,6 +147,10 @@ tools/xnushim_j3/          the drivers: display, eMMC, touch, buttons, battery,
 tools/iosbin/              helper programs for iOS, trust cache lists
 tools/sound/, tools/sensors/  test programs for TWRP
 tools/motion/              the motion sensor for apps
+tools/camera/, tools/cell/, tools/bt/, tools/nfc/, tools/gps/
+                           first tests and building blocks for coming features
+tools/dev/                 how runs are built, flashed and examined (own README)
+tests/heic_compare/        compares our map photo decoder with Apple's
 gpu/ios-gl/                OpenGL ES driver bundle (Mesa) and its test program
 tools/ios_fw.py, ios_dmg.py  decrypt your own IPSW locally
 tools/j3flash_diff.py      writes only the changed blocks

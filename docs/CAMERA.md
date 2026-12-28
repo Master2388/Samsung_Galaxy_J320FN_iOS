@@ -12,7 +12,7 @@ J3 2016), the device tree rev05, the stock firmware's camera library, and iOS's 
 | Data lines | 4 | 2 | camera library |
 | Output | raw, 10 bits, one colour per point | the same | camera library |
 | ID in register 0 | `485B` | `5E30` | camera library |
-| Address on I2C bus 0 | `37` or `10`, not certain | `10`, not certain | camera library |
+| Address on I2C bus 0 | `37` | `10` | read on the phone |
 | Reset | GPIO 44 | GPIO 45 | device tree |
 | Autofocus | yes, motor supply `vddcammot` | none | kernel |
 | Supplies | 2.8 V, 1.2 V, 1.8 V, 2.8 V for the motor; 24 MHz clock | 2.8 V, 1.2 V, 1.8 V; 24 MHz clock | kernel |
@@ -35,7 +35,7 @@ be read from it; they stay out of this repository, like all vendor files.
 
 ## Plan
 
-1. **Do the sensors answer?** (TWRP, **ready, not run**) `tools/camera/id_test.sh` switches each sensor on through Samsung's driver, reads its ID and switches it off. No picture is taken.
+1. **Do the sensors answer?** (TWRP, **done**: both do) `tools/camera/id_test.sh` switches each sensor on through Samsung's driver, reads its ID and switches it off. No picture is taken.
 2. **First raw picture in TWRP**: the sensor's list, receiver and camera unit straight to memory, turned into a picture on the Mac.
 3. **Test picture in the Camera app**: our own device and stream in `mediaserverd` deliver colour bars. This shows whether the iOS side works, without any hardware.
 4. **Own driver in our kernel**: the same as step 2 under iOS, first small and slow.

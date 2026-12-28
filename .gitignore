@@ -11,3 +11,6 @@ fw/
 # pulls of the phone storage: never commit
 var*.img.gz
 var*.runs.gz
+tests/heic_compare/[hbt]/
+tests/heic_compare/apple
+tests/heic_compare/cmp[sf]

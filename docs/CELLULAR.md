@@ -1,6 +1,6 @@
 # Mobile network: what is known, and the plan
 
-State: 28 December 2026. **The modem has not been started yet, and nothing has been tried on the phone.** Read on the Mac: Samsung's public kernel (GPL-2.0),
+State: 28 December 2026. **The modem has not been started yet.** Looked on the phone, read only: Samsung's start files, all channels and all partitions are there. Read on the Mac: Samsung's public kernel (GPL-2.0),
 the device tree rev05, the stock firmware's phone programs, and iOS's own.
 
 ## The modem
@@ -52,7 +52,7 @@ be given up for the modem. (An earlier version of this page said the opposite; t
 
 ## Plan
 
-1. **Look, read only** (TWRP): are Samsung's modem driver, the channels and the modem's partitions there; is it off.
+1. **Look, read only** (TWRP, **done**): Samsung's modem driver, the channels and the modem's partitions are there.
 2. **Start it in TWRP** with the phone's own firmware from its own partitions, copied to memory only, first without a SIM. Success = it opens its channels.
 3. **Talk to it in TWRP:** is it ready, signal strength, then SIM and network registration.
 4. **Start the modem from our kernel** under iOS, with the message link.
