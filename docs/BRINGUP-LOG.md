@@ -6717,7 +6717,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Correction to Run 290:** the port that was found out of its set (`3d0b`) has the same number in both runs, and in Run 291 it was out for up to 49 s without any put-off message and without any freeze. It is probably not the port of Maps, and being out seems normal for it. So Run 290 did not show that the messages of Maps were being put off.
 - What remains proven: in Runs 288 to 290 the main thread of Maps waited for answers of the display server. **Cause open.** The watcher stays in for now, so that the next freeze is recorded.
 
-## Run 292 (built 28 Dec, not flashed yet): four processor cores
+## Run 292 (flashed 28 Dec, KERNEL, started 23:41): four processor cores
 
 - The same source as Run 291, built with `J3_CPUS=4`. Only KERNEL changes; SYSTEM stays Run 291's. The way back is Run 291's kernel.
 - Read again before the test: each core has its own timer and clock, the safety timer asks every running core to look at its timers, and the settings that would cut a resting core's power are switched off for all four. If a core does not start, it stays off and iOS goes on without it (as written; not tried).
