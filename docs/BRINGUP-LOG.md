@@ -6766,7 +6766,7 @@ The user asked for a game (Angry Birds 8.0.0) to be installed. iOS here has no A
 
 - After the hang of Run 293 the phone has Run 291's kernel and system again, both read back and compared. **User:** the lock screen works. One good start with two cores after the hang with four; that fits the suspicion against four cores but does not prove it, because the helper of Run 293 went away in the same step.
 
-## Run 294 (built 29 Dec, not flashed yet): Solitaire and Blackjack
+## Run 294 (flashed 29 Dec, KERNEL and SYSTEM, started 00:52): Solitaire and Blackjack
 
 - **Asked by the user:** a simple card game in place of Angry Birds, then also Blackjack. Installing a store app is on hold; the helper of Run 293 is not in this build and its two entries are out of the trust list.
 - **`tools/cards`** (new, all our own): one ordinary app with both games, without OpenGL. Every card is an image view that iOS moves. It takes the place of the cube in Tips, so the icon still says Tips.
