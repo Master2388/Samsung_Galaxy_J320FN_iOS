@@ -6428,3 +6428,12 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
   - A picture is on the panel 9 ms after the screen took it, instead of 25.
 - **The chip is still busy for 23 to 29 s of 32 s in Maps.** What is left is mostly the map itself, drawn once by Maps and once by the screen.
 - **The interface that vanished:** open. One noted picture just before Maps was closed (15:06:01 UTC) has a single job with 4 draws and no blurred bars. So the screen's program was not given the bars to draw; they were not drawn wrongly. It fits Maps' own full-screen mode, in which a tap on the map hides the bars until the next tap. Not proven: it is one line, and nobody tapped to check. To try if it happens again: tap the map once.
+
+## Run 279 (built 28 Dec, not flashed yet): does the driver get over a hang?
+
+- **One test on purpose, once for each start** (`mali.c`, `J3_HANG_TEST`): two minutes after the chip's first job, the next full-screen picture of the screen's program is given up while the chip draws it, as if its time limit were over. Its core then counts as stuck, and the chip loses its power, gets it back and is set up again (`chip_restart`, built in Run 208). It is the hardest way of the two; the gentle one, the reset line, is skipped.
+- **What should happen:** one picture is lost, a short stop, then everything goes on. In `[J3F]`: 1 failed job, error a0 or a1, 1 restart.
+- **Afterwards the chip stays at 256 MHz until the next start** instead of 384: that is the driver's rule after any failed picture of the screen. So everything may be slower after the test.
+- **Tested on the Mac:** the restart with the power cut at once, 200 times on the simulated chip.
+- **Not proven yet:** on the phone. Danger: the real chip was drawing when its power went, so the phone could freeze or stay black. Then the battery has to come out. Way back: Run 278 from TWRP.
+- Only the KERNEL changes. The test goes out again in the next build.

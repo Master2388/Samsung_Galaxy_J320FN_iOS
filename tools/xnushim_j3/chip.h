@@ -158,6 +158,7 @@ static int chip_on(void)
 #define PMU_SET      0x1000u
 #define PMU_CLR      0x2000u
 static uint32_t restarts;
+static uint32_t restart_way;            /* 0: first the reset line, then the power; 1: the power at once (the test of Run 279) */
 volatile uint32_t j3_chip_log;          /* times switched off << 16 | failed wake-ups, up to 15 << 12 | longest wake-up, ms */
 
 /* From any state to working, the way gpu.c does it at the start.  cut: take the power away first. */
@@ -202,8 +203,9 @@ static int chip_restart(void)
     if (!pmu || !apb)
         return -1;
     restarts++;
-    for (way = 0; way < 2u && e; way++)
+    for (way = restart_way; way < 2u && e; way++)
         e = chip_up(way);
+    restart_way = 0;
     /* for the log: restarts 14:9, 15 = the last one did not help */
     j3_mali_stat[7] = (j3_mali_stat[7] & 0xffff01ffu) | (restarts & 63u) << 9 | (e ? 0x8000u : 0);
     stuck = e != 0;                     /* then again after the next job */

@@ -88,6 +88,9 @@ int main(void)
         n = touched; assert(!mmu_use(d) && touched == n);       /* the same program again: nothing to do */
         stiff[0] = stiff[1] = stiff[2] = 0;
     }
+    for (i = 0; i < 200; i++) {                 /* Run 279: the power is cut at once, also under a running unit; the next restart begins gently again */
+        restart_way = stuck = 1; assert(!chip_restart() && !stuck && !restart_way && works());
+    }
     assert(mmu_dir != WORK_PA);
     chip_sleep(); no_power = 1;                 /* no power at all: never touched, asked again with the next job, then fine */
     for (i = 0; i < 5; i++) { n = touched; assert(chip_wake() && chip_off); set_clock(CLK_HIGH); clock_step(0); clock_step(1); assert(touched == n); }

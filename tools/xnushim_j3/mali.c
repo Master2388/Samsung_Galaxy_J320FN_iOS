@@ -335,6 +335,33 @@ static uint32_t run_gp(const uint32_t *r)
  * [8] clock register, [9] low half: sleeps while waiting for pixels; high half: the chip was finished first */
 volatile uint32_t j3_mali_perf[10], j3_mali_cycles[2];
 
+/* Run 279: does the driver get over a hang?  Once, two minutes after the first job, a full-screen picture of the screen's program is given up
+ * while the chip draws it, as after the time limit; its core counts as stuck, and the chip loses its power and starts again. */
+#ifndef J3_HANG_TEST
+#define J3_HANG_TEST 1
+#endif
+static uint32_t hang_t0, hang_now;      /* first job; 0 not yet, 1 this job, 2 done */
+static void hang_plan(uint32_t app, uint32_t full)
+{
+    if (!J3_HANG_TEST || J3_GL < 2 || hang_now == 2u)
+        return;
+    if (!hang_t0)
+        hang_t0 = ticks() | 1u;
+    if (!app && full && ticks() - hang_t0 > 120u * 32768u) {
+        hang_now = 1;
+        job_limit = 0;
+    }
+}
+static uint32_t hang_check(uint32_t err)
+{
+    if (hang_now == 1u) {
+        hang_now = err ? 2u : 0;        /* finished before it could be given up: the next one */
+        if (err)
+            restart_way = stuck = 1;
+    }
+    return err;
+}
+
 static uint32_t run_pp(const struct pp_submit *p)
 {
     static struct nap_hist naps[2];     /* full screen, smaller */
@@ -360,7 +387,7 @@ static uint32_t run_pp(const struct pp_submit *p)
     /* Run 173: asking all the time cost a third of a core during app launches.  Sleep first, for a time after which the
      * chip is still at work, going by the last pictures of this kind. */
     kind = (p->frame[10] + 1u) * (p->frame[11] + 1u) >= 720u * 1280u ? 0u : 1u;
-    i = nap_ms(nap_expect(&naps[kind]));
+    i = hang_now == 1u ? 0 : nap_ms(nap_expect(&naps[kind]));
     if (i) {
         iosleep(i);
         for (raw = 0, i = 0; i < p->num_pp; i++)
@@ -430,7 +457,10 @@ static uint32_t run_job(const struct job *j)
         if (j->kind & 2u && l2_clear())
             return fail(0x20u, 0, 0);
     }
-    return j->kind & 2u ? run_pp(&j->r.pp) : 0;
+    if (!(j->kind & 2u))
+        return 0;
+    hang_plan(j->app, (j->r.pp.frame[10] + 1u) * (j->r.pp.frame[11] + 1u) >= 720u * 1280u);
+    return hang_check(run_pp(&j->r.pp));
 }
 
 static void copy_words(void *d, const void *s, uint32_t n)
