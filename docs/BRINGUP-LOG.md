@@ -6701,7 +6701,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - Read in QuartzCore: a message carries the time at which it was sent and is only put off if that time is later than the server's clock. Nobody else sets that time (only `CAStateController`).
 - **Guesses:** the two cores do not see the same time, or the server wakes up much too late for a put-off message. That it comes from the 1 GB of memory is not shown.
 
-## Run 291 (built 28 Dec, not flashed yet): map pictures by their stated format, a close look at put-off messages
+## Run 291 (flashed 28 Dec, KERNEL and SYSTEM, started 23:23): map pictures by their stated format, a close look at put-off messages
 
 - `sp_kind` goes by the stated pixel format first; line lengths are checked before anything is written. If a pair is still refused, the log says how both surfaces describe themselves.
 - `[CLOSE]` in `bb_stuck.h`: for 3 s after a port was set aside (and twice in quiet times, to compare) it measures how far ahead put-off messages are due, how late they start, and whether time ever runs backwards between two threads. It only reads. The freeze itself is not repaired yet.
