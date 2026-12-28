@@ -6652,7 +6652,8 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 
 - The user saw a black screen. **iOS itself was running:** lock screen loaded after 57 s, touch worked, sound service up, and the log goes on until 91 s, when the user went to TWRP. 678 MiB were free. No crash report.
 - **Cause, proven by the log:** every drawing job was refused with "bad argument" (0xe00002c2), from the first picture on. The kernel had moved the graphics memory to 0xc0000000, but the graphics library still had
-  0xa0000000 in two places (`drm_mali.c`, `gles_mesa.c`) and worked out chip addresses 16 MiB too low. Our mistake: the library was not looked at when the memory moved, and no test compared the two sides.
+  0xa0000000 in two places. `gles_mesa.c` no longer recognised the finished picture and took an old way out that draws to a fixed chip address (0x03000000), which this kernel does not allow. `drm_mali.c` would have given
+  every app the addresses of the first program (from reading the code; apps did not get that far). Our mistake: the library was not looked at when the memory moved, and no test compared the two sides.
 - `LOCK_PREFS` found a value for `SBDontDimOrLockOnAC` again. Guess: iOS's own registered default; to be seen when the phone locks on the charger.
 - The keypad height was not seen.
 
