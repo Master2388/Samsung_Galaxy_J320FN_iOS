@@ -6254,3 +6254,18 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Maps** (`j3wifid.c`): it no longer opens the connection to the push helper. Nothing is lost, as the helper never answered.
 - **Motion** (`tools/motion`): gyroscope and compass are reported as missing in apps that get the tilt.
 - **Not proven yet:** everything on the phone, also whether these apps arrange themselves well at this size. The launch picture may be blank for a moment.
+
+### Result of Run 270: no black bars, Maps opens, Photos crashes
+
+- **User:** the black bars are gone, Voice Memos has none either, Maps did not crash, the cube still follows the tilt. The iTunes Store opens; whether it loads anything is not known.
+- **Maps in the log:** four starts without the push helper, no crash. The crash depended on timing, so more days of use are needed to call it gone.
+- **Photos:** stays black; opened from the app switcher it turns white with the status bar too low. In the log it started three times and crashed each time. Where is not known, because our recorder was not in Photos.
+- Storage clean (0 wrong blocks).
+
+## Run 271 (built 28 Dec, not flashed yet): the photo library's service
+
+- **Likely cause for Photos:** `assetsd`, which runs iOS's photo library, has been switched off since the first starts of iOS. It was already suspected for the crash when choosing a wallpaper (Run 165). A guess until it has run.
+- `com.apple.assetsd` is switched on: Apple's own program, unchanged, on Apple's list in the kernel, with permission to run in the memory limits file. iOS starts it by itself and again after a crash.
+- Photos loads `libj3wifid.dylib`, so that a crash is noted in its own log. Settings now notes it as well, for the wallpaper.
+- **Not switched on:** `cloudphotod` (iCloud photos) and `nebulad` (camera).
+- **Not proven yet:** everything on the phone, also what `assetsd` costs at the start.

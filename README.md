@@ -41,7 +41,7 @@ supply your own legal iOS 9.3.5 IPSW and stock firmware/backups.
 
 ## What works and what does not
 
-As of Run 269 (28 December 2026). The number in brackets is the test run in which it was first seen working.
+As of Run 270 (28 December 2026). The number in brackets is the test run in which it was first seen working.
 
 ### Works
 
@@ -72,7 +72,7 @@ As of Run 269 (28 December 2026). The number in brackets is the test run in whic
 | Power | deep sleep (about 221 mA with the screen off and Wi-Fi on, Run 225), automatic lock, charging controlled by iOS (the phone charges by itself), battery percentage in the status bar. Shutting down before the battery is empty is built in, but not proven |
 | Security | passcode: Settings goes through the steps, but none is set. Apps also share one set of graphics memory tables |
 | Music | songs can only be put on the phone with a build, one so far. Plus and minus on Apple headphones do nothing (a signal of Apple's own that this sound chip cannot hear); the phone's volume buttons work |
-| Apps | choosing a wallpaper crashes Settings, Notes crashed once at the iCloud sign-in (206), the Camera app does not start, Weather, Stocks, Health, Wallet, Calculator and Compass have black bars (fix built, not tested); Maps can crash while starting (269, fix built) |
+| Apps | choosing a wallpaper crashes Settings, Notes crashed once at the iCloud sign-in (206), the Camera app does not start, Photos crashes when it opens (270, fix built, not tested); Maps crashed once while starting (269), not seen since the fix in 270 |
 | Wi-Fi | networks without a password or with WPA3 only; the connection was lost once after about 37 minutes with the screen off (227) |
 | Clock | time changes made in iOS are not saved to the phone's clock |
 | Not started | Bluetooth, mobile network, camera, NFC, USB in iOS, Apple Account sign-in |

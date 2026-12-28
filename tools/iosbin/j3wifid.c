@@ -53,6 +53,7 @@ static int same(const char *a, const char *b);
 unsigned __udivsi3(unsigned n, unsigned d);
 unsigned __udivsi3(unsigned n, unsigned d) { return sp_div(n, d); }        /* the compiler calls this for every division */
 static unsigned skipped[4];
+static int is_settings;     /* only the note about why it ended (Run 271) */
 static int is_app, is_accounts, is_geo, is_maps, is_memo, is_music;        /* Safari or Notes; accountsd; geod */
 static void no_mc(id self, SEL cmd) { (void)self; (void)cmd; skipped[0]++; }
 static void no_mc_pub(id self, SEL cmd) { (void)self; (void)cmd; skipped[1]++; }
@@ -1107,6 +1108,8 @@ static void *watch(void *arg)
             touch_hook();
             ends_hook();
         }
+        if (is_settings)
+            ends_hook();
         if (is_geo || is_maps) {
             tile_hook();
             put("tiles read, refused, big"); hex(tiles_read); hex(tiles_bad); hex(big_tiles); put("\n");
@@ -1156,6 +1159,7 @@ __attribute__((constructor)) static void start(void)
         is_maps = n && same(n, "Maps");     /* also is_app */
         is_music = n && same(n, "Music");           /* also is_app */
         is_memo = n && same(n, "VoiceMemos");      /* Run 249, also is_app: looks at every thread, because this one waits */
+        is_settings = n && same(n, "Preferences");
         is_app = n && !is_accounts && !is_geo && !same(n, "wifid") && !same(n, "Preferences");
         if (is_accounts)
             out = open("/var/mobile/Library/Logs/j3accountsd.log", 0x0209, 0644);
@@ -1200,7 +1204,7 @@ __attribute__((constructor)) static void start(void)
     *(void **)&p_stop = dlsym(d, "thread_suspend");
     *(void **)&p_go = dlsym(d, "thread_resume");
     *(void **)&p_read = dlsym(d, "vm_read_overwrite");
-    if (is_app)
+    if (is_app || is_settings)
         ends_start();
     *(void **)&p_free = dlsym(d, "vm_deallocate");
     *(void **)&p_port = dlsym(d, "mach_port_deallocate");

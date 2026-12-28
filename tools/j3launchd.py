@@ -57,6 +57,7 @@ KEEP = {
     "com.apple.WebBookmarks.webbookmarksd.plist",
     "com.apple.voicememod.plist",           # Run 251: Voice Memos asks it for the file before it records
     "com.apple.mediaremoted.plist",         # Run 253: list of sound outputs, play and pause controls
+    "com.apple.assetsd.plist",              # Run 271: the photo library, for Photos and for choosing a wallpaper
     "com.apple.diagnosticd.plist",
     "com.j3.mediad.plist",                  # our own jobs
     "com.j3.gltest.plist",
