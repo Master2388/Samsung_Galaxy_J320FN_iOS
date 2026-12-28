@@ -6410,7 +6410,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
   - Maps: every picture is split in two by a clear in the middle (reason `c`); the second half loads the whole screen again.
   - The screen while Maps is used: 106 of 135 noted pictures have the same three full passes: the map, then twice "load everything, draw a blurred bar". The driver can limit a pass to the part drawn, but gave up here.
 
-## Run 278 (built 28 Dec, not flashed yet): fewer full-screen passes
+## Run 278 (flashed 28 Dec, KERNEL and SYSTEM, started 15:02:29): fewer full-screen passes
 
 - **A clear of depth or stencil in the middle of a picture no longer splits it** (`lima_draw.c`, `st_cb_clear.c`). If nothing has used depth or stencil yet, it is cleared at the start of the same job; else a rectangle is drawn that clears it.
 - **Passes limited to the part drawn, more often:** shapes with up to 1,024 corners instead of 32, and in the screen's program also shaders with more constants than the matrix.
