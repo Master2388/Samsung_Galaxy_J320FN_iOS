@@ -68,7 +68,7 @@ As of Run 266 (28 December 2026). The number in brackets is the test run in whic
 | Being worked on | screen off at the ear: the sensor works and iOS is told (266), but the screen stays lit |
 | Speed | apps take about a second to open; often 35 to 50 pictures a second, fewer at busy moments; ordinary apps still draw their own parts with the CPU; 3D cities take a while to load; cores 3 and 4 |
 | Power | deep sleep (about 221 mA with the screen off and Wi-Fi on, Run 225), automatic lock, charging controlled by iOS (the phone charges by itself), battery percentage in the status bar. Shutting down before the battery is empty is built in, but not proven |
-| Security | passcode: iOS is told that there is none. Apps also share one set of graphics memory tables |
+| Security | passcode: Settings goes through the steps, but none is set. Apps also share one set of graphics memory tables |
 | Music | songs can only be put on the phone with a build, one so far. Plus and minus on Apple headphones do nothing (a signal of Apple's own that this sound chip cannot hear); the phone's volume buttons work |
 | Apps | choosing a wallpaper crashes Settings, Notes crashed once at the iCloud sign-in (206), the Camera app does not start, some apps have black bars, apps that read the motion sensor themselves (level, games) get nothing |
 | Wi-Fi | networks without a password or with WPA3 only; the connection was lost once after about 37 minutes with the screen off (227) |

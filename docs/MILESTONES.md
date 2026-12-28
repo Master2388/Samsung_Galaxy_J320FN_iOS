@@ -170,7 +170,7 @@ Things that share hardware or iOS services are done together. Risky parts still 
 | Later | the rest of M6 |
 
 **Passcode:** our replacement for Apple's key store (`tools/xnushim_j3/aks.c`) always tells iOS that no passcode is set and everything is
-unlocked. It must learn to set, check, change and remove one, remember it across restarts, count wrong tries and lock again with the screen. Two things to
+unlocked. Settings goes through the steps of adding one, but none is set (tried on 28 December). It must learn to set, check, change and remove one, remember it across restarts, count wrong tries and lock again with the screen. Two things to
 know: the keys of the iPhone's own security hardware do not exist here, so the passcode would protect the phone in iOS, but not its storage against someone with TWRP;
 and saved Wi-Fi passwords must stay readable before the first unlocking. A way back in without erasing the phone has to exist before it is tried.
 

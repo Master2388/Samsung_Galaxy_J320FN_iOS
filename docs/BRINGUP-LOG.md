@@ -6185,9 +6185,14 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Not known:** whether `backboardd` accepted the events. It checks which device they come from and says nothing in the log. With the change below it no longer matters for the screen.
 - Storage clean (0 wrong blocks), no crash reports from this run.
 
-## Run 267 (built 28 Dec, not flashed yet): the panel's light goes off at the ear
+## Run 267 (flashed 28 Dec, KERNEL and SYSTEM, started 11:50:47): the panel's light goes off at the ear
 
 - **Kernel** (`panel.h`, `disp.c`, `battery.c`): while iOS wants the sensor and something is near, the panel gets the command "light off" at once, and "light on" when it is gone. The picture goes on being sent, and the panel does not go to sleep, so it should be back at once. If the sensor is not looked at for a second, the light comes back.
 - **`j3touchd`:** no new touches while something is near; logs the state of the panel with every near and far.
 - **Tests on the Mac:** the simulated panel at the ear, for a minute, with the power button while covered, and at random with all other states; all other host tests.
 - **Not proven yet:** everything on the phone.
+
+### Passcode (user, 28 Dec, before Run 267)
+
+- Settings goes through all the steps of adding a passcode, but in the end none is set.
+- Fits the code: `aks.c` always answers "no passcode set". Not traced further; planned in batch 6.
