@@ -6371,7 +6371,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Storage:** 11 blocks in the map of free blocks were wrong in the pull, 3 of them in use but not marked. Known from an earlier run: going into TWRP cuts iOS off while it writes, and the check at the next start repairs it.
 - **Why closing an app feels slow (8 closes, times of the middle one):** Home held down 145 ms, then 303 ms in which iOS waits for a possible second press (for the app switcher), 196 ms preparing, 600 ms until the change is complete. So about half a second passes between letting go of the button and the first movement. The wait of 303 ms is the same nearly every time and is iOS's own; the 196 ms are processor work in SpringBoard.
 
-## Run 276 (built 28 Dec, not flashed yet): Maps draws straight into its layer
+## Run 276 (flashed 28 Dec, KERNEL and SYSTEM, started 14:32:30): Maps draws straight into its layer
 
 - **One full-screen pass less for each picture of Maps** (`gles_mesa.c`). So far Maps' picture was drawn first and then turned over in a second pass, because OpenGL counts lines from the bottom and the screen from the top. Now Mesa draws it turned over at once (`FlipY`, as in the extension `GL_MESA_framebuffer_flip_y`) into the layer's free picture.
 - **For that the next free picture is fetched right after the last one was handed over**, not at the end of drawing. If there is none, that one picture is left out. If the chip cannot reach a picture, the old way is used from then on. Lines start with `[DIRECT]` in Maps' `j3gl.log`.
