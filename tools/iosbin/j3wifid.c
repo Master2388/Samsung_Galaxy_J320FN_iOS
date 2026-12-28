@@ -1071,6 +1071,7 @@ static void counters(void)             /* numbers from our kernel part: wifi.c s
 }
 
 #include "memostep.h"
+#include "memoprox.h"
 static void *watch(void *arg)
 {
     unsigned t, i, self = p_self();
@@ -1083,6 +1084,8 @@ static void *watch(void *arg)
         }
         usleep(is_geo ? 1000000 : is_memo && !t ? 300000 : t && !is_memo ? 10000000 : 3000000);
         hooks();
+        if (is_memo && t < 10)
+            mp_hook();
         if (is_memo && t < 10)
             memo_hook();
         if (is_app) {
@@ -1166,6 +1169,7 @@ __attribute__((constructor)) static void start(void)
     if (is_memo) {
         *(void **)&ms_send = dlsym(d, "objc_msgSend");
         memo_hook();
+        mp_hook();
     }
     if (is_geo || is_maps)
         tile_hook();

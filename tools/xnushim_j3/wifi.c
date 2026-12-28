@@ -101,15 +101,16 @@ static void publish(void)
 static void step(uint32_t n) { w[1] = (w[1] & ~0xffu) | n; publish(); }
 
 static uintptr_t uart, gpio;
+extern void j3_gpio_bits(uintptr_t reg, uint32_t mask, int set);        /* battery.c: the proximity sensor uses a line of the same bank */
 static uint8_t raw[WCN_DATA + 8u], wire[WCN_WIRE];
 static struct wcn_rx rx;
 
 static void reset_pin(uint32_t high)
 {
     uintptr_t b = gpio + RST_BANK;
-    wr(b, high ? rd(b) | RST_BIT : rd(b) & ~RST_BIT);
-    wr(b + 4u, rd(b + 4u) | RST_BIT);   /* readable */
-    wr(b + 8u, rd(b + 8u) | RST_BIT);   /* output */
+    j3_gpio_bits(b, RST_BIT, high != 0);
+    j3_gpio_bits(b + 4u, RST_BIT, 1);   /* readable */
+    j3_gpio_bits(b + 8u, RST_BIT, 1);   /* output */
 }
 
 static int put(const uint8_t *b, uint32_t n)
@@ -564,13 +565,13 @@ static uint32_t wake(int now)
     if (!now && woke && ticks() - woke_at < WAKE_FOR)
         return 1;
     for (i = 0; !k && i < 3u; i++) {
-        wr(b, rd(b) & ~WAKE_BIT);
+        j3_gpio_bits(b, WAKE_BIT, 0);
         iosleep(2);
         ready_arm();
-        wr(b, rd(b) | WAKE_BIT);
+        j3_gpio_bits(b, WAKE_BIT, 1);
         k = ready_wait(3300u);
         ready_done();
-        wr(b, rd(b) & ~WAKE_BIT);
+        j3_gpio_bits(b, WAKE_BIT, 0);
     }
     woke_at = ticks();
     woke = k;
@@ -1106,9 +1107,9 @@ static uint32_t run(void)
     uint32_t e, i, shown = ticks(), told = shown;
     for (i = 0; i < 6u; i++)
         open[2 + i] = mac[i];
-    wr(gpio + RST_BANK + 4u, rd(gpio + RST_BANK + 4u) | DATA_BIT);      /* readable */
-    wr(gpio + RST_BANK + 8u, rd(gpio + RST_BANK + 8u) & ~DATA_BIT);     /* input */
-    wr(gpio + RST_BANK + 0x28u, rd(gpio + RST_BANK + 0x28u) | DATA_BIT);
+    j3_gpio_bits(gpio + RST_BANK + 4u, DATA_BIT, 1);      /* readable */
+    j3_gpio_bits(gpio + RST_BANK + 8u, DATA_BIT, 0);     /* input */
+    j3_gpio_bits(gpio + RST_BANK + 0x28u, DATA_BIT, 1);
     seen.aps = aps;
     seen.login = logins;
     seen.data = en0_input;
@@ -1360,9 +1361,9 @@ static uint32_t try_it(void)
     step(3);
 
     reset_pin(0);
-    wr(gpio + RST_BANK, rd(gpio + RST_BANK) & ~0x20u);          /* wake line low, as Samsung's driver starts */
-    wr(gpio + RST_BANK + 4u, rd(gpio + RST_BANK + 4u) | 0x20u);
-    wr(gpio + RST_BANK + 8u, rd(gpio + RST_BANK + 8u) | 0x20u);
+    j3_gpio_bits(gpio + RST_BANK, 0x20u, 0);          /* wake line low, as Samsung's driver starts */
+    j3_gpio_bits(gpio + RST_BANK + 4u, 0x20u, 1);
+    j3_gpio_bits(gpio + RST_BANK + 8u, 0x20u, 1);
     if (((vol & 0x3ffu) < VDDCON_1V6 || (vol & 0x3ffu) > VDDCON_TWRP) && j3_pmic_write(PMIC_VDDCON, (vol & ~0x3ffu) | VDDCON_1V6))
         err = 5u;
     if (!err && (j3_pmic_read(PMIC_PD, &pd) || j3_pmic_write(PMIC_PD, pd & ~VDDCON_PD)))
@@ -1380,7 +1381,7 @@ static uint32_t try_it(void)
             err = try_sdio(ckg, pin);
     }
     /* off again, whatever happened; three tries, because the supplies must not stay on */
-    wr(gpio + RST_BANK, rd(gpio + RST_BANK) & ~0x20u);
+    j3_gpio_bits(gpio + RST_BANK, 0x20u, 0);
     reset_pin(0);
     for (vol = 0; vol < 3u; vol++) {
         if (!j3_pmic_read(PMIC_PD, &pd) && ((pd & (VDDCON_PD | VDDPA_PD)) == (VDDCON_PD | VDDPA_PD) || !j3_pmic_write(PMIC_PD, pd | VDDCON_PD | VDDPA_PD)))

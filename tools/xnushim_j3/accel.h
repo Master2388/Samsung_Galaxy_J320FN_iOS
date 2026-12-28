@@ -12,7 +12,7 @@
 #define ACC_SHARE_OFF 0xd78u
 #define ACC_MARK     0x41430000u        /* "AC", low half: readings */
 static __attribute__((unused)) int8_t acc_neg(uint32_t v) { int32_t s = -(int32_t)(int8_t)v; return (int8_t)(s > 127 ? 127 : s); }
-/* the chip's upper bytes of x, y, z -> bits 0-7 x, 8-15 y, 16-23 z as the phone is held, 24 valid */
+/* the chip's upper bytes of x, y, z -> bits 0-7 x, 8-15 y, 16-23 z as the phone is held, 24 valid; 25-27 proximity sensor (battery.c), 28-31 failures */
 static __attribute__((unused)) uint32_t acc_word(uint32_t x, uint32_t y, uint32_t z)
 {
     return (uint8_t)acc_neg(y) | (x & 0xffu) << 8 | (z & 0xffu) << 16 | 1u << 24;

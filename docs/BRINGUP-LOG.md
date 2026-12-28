@@ -6135,3 +6135,19 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **The repeating was needed:** in 13 of the 21 cases iOS had gone back to "unknown". Guess: CoreMotion's own empty answer when an app asks for turning; not traced. `j3touchd` put it right each time.
 - **Not seen in the log:** top to the right and upside down. Top to the right was on the test list, but iOS was never told about it in this run, so that direction rests on the values measured in TWRP and the host test.
 - Storage clean (0 wrong blocks).
+
+## Proximity sensor in TWRP (28 Dec): it works once switched on
+
+- Switched on with Samsung's own driver, read, and switched off again (`enable` 0 at the end); the calibration was not touched, nothing is saved.
+- Values: nothing 0, hand about 3 cm away 24 to 27, touching the glass 134. Near from 18 on, far again below 12 (device tree). The interrupt line (GPIO 95) is low while something is near.
+- So the guess from the first check was right: it read 0 because it was off.
+
+## Run 265 (built 28 Dec, not flashed yet): screen off at the ear
+
+- **Read on the Mac:** `backboardd` finds no separate proximity sensor and then takes the event from the touch screen's sender, which `j3touchd` already is. It listens only while iOS wants the sensor, and it tells any program that asks whether that is so. No Apple program is patched for this.
+- **Kernel** (`prox.h`, `battery.c`): the sensor hangs on two GPIO lines of its own, so the I2C signals are made by hand. It is on only while iOS wants it. First writes to this chip from our side: the same five registers and values as Samsung's driver, read back once. After that only the near/far line is looked at, ten times a second. After five failures it is left alone.
+- **Shared GPIO registers:** the light of the sensor (GPIO 141) sits in the same register as Wi-Fi's reset and wake lines. Both now change it through one function with a lock (`j3_gpio_bits`), so the Wi-Fi driver was touched too.
+- **`j3touchd`:** asks iOS about twice a second, in a thread of its own so that touches never wait, tells the kernel (selector 54), and passes near and far on.
+- **Voice Memos** (`memoprox.h`): nothing in this port asks for the sensor yet, because there are no phone calls. So Voice Memos now asks for it while a recording plays through the earpiece. That is our addition, made with iOS's public switch.
+- **Tests on the Mac:** the bus code against a simulated chip, also with no chip there; Voice Memos asks only for the earpiece and stops asking afterwards; all other host tests.
+- **Not proven yet:** everything on the phone; whether iOS's "active" answer covers this kind of request; whether SpringBoard's darkening for the ear reaches our screen driver as the power button's does.

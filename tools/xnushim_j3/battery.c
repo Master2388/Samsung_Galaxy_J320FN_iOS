@@ -144,7 +144,22 @@ _Static_assert(sizeof(struct bat_share) == 0x40u, "commpage layout");
 #ifndef J3_HOST_TEST
 volatile uint32_t j3_bat_empty;         /* see j3_bat_guard; also in the log, err << 16 */
 void j3_battery_start(void);
+/* Sets or clears bits of a GPIO register that Wi-Fi and the proximity sensor share (bank 8): one at a time, also with two cores. */
+void j3_gpio_bits(uintptr_t reg, uint32_t mask, int set)
+{
+    static volatile uint32_t lock;
+    uint32_t f, v;
+    __asm__ volatile("mrs %0, cpsr\ncpsid if" : "=r"(f) :: "memory");
+    while (__atomic_exchange_n(&lock, 1u, __ATOMIC_ACQUIRE))
+        ;
+    v = *(volatile uint32_t *)reg;
+    *(volatile uint32_t *)reg = set ? v | mask : v & ~mask;
+    __asm__ volatile("dsb" ::: "memory");
+    __atomic_store_n(&lock, 0u, __ATOMIC_RELEASE);
+    __asm__ volatile("msr cpsr_c, %0" :: "r"(f) : "memory");
+}
 #ifndef J3_BATTERY
+void j3_prox_want(uint32_t on) { (void)on; }
 void j3_battery_start(void) { }
 int j3_torch_set(uint32_t want) { (void)want; return -1; }
 #else
@@ -340,6 +355,103 @@ static int bus_write(uint32_t chip, uint32_t reg, uint32_t v)
 static int chg_read(uint32_t reg, uint32_t n, uint32_t *out) { return bus_read(SM5701_ADDR, reg, n, out); }
 static int chg_write(uint32_t reg, uint32_t v) { return bus_write(SM5701_ADDR, reg, v); }
 
+/* The proximity sensor: on only while iOS asks for it (j3touchd passes that on, mali.c).  Bits for j3touchd in the motion sensor's word: */
+#define PX_SAYS_ON   (1u << 25)
+#define PX_SAYS_NEAR (1u << 26)
+#define PX_SAYS_BAD  (1u << 27)
+#define GPIO_PA      0x40280000u
+#define GPIO_DATA    0x00u
+#define GPIO_MASK    0x04u              /* 1: the line can be read and written */
+#define GPIO_DIR     0x08u              /* 1: output */
+#define GPIO_INEN    0x28u
+#define PX_BANK      0x000u             /* GPIO 8 and 10 */
+#define PX_INT_BANK  0x280u             /* GPIO 95 */
+#define PX_LED_BANK  0x400u             /* GPIO 141; Wi-Fi uses other bits of it */
+#define PMIC_PD28    0x810u             /* bit 10: vdd28 off */
+#define VDD28_PD     (1u << 10)
+static uintptr_t px_gpio;
+static uint32_t px_loops = 60u, acc_says, px_says;
+static volatile uint32_t px_want;
+void j3_prox_want(uint32_t on) { px_want = on; }
+static const uint32_t px_line[2] = { 1u << 8, 1u << 10 };
+static void px_pull(int line, int low) { j3_gpio_bits(px_gpio + PX_BANK + GPIO_DIR, px_line[line], low); }      /* its output is always 0 */
+static uint32_t px_read(void) { return !!(rd(px_gpio + PX_BANK) & px_line[0]); }
+static void px_wait(void)               /* about 5 us */
+{
+    uint32_t i;
+    for (i = 0; i < px_loops; i++)
+        (void)rd(px_gpio + PX_BANK);
+}
+#include "prox.h"
+
+static void says(void) { *(volatile uint32_t *)(commpage_ptr + ACC_SHARE_OFF + 4u) = acc_says | px_says; }
+
+static int px_ready(void)
+{
+    uint32_t i, k, t, pd, best = 0;
+    if (px_gpio)
+        return 0;
+    if (j3_pmic_read(PMIC_PD28, &pd) || (pd & VDD28_PD && j3_pmic_write(PMIC_PD28, pd & ~VDD28_PD)))
+        return -1;
+    px_gpio = bat_io_map(GPIO_PA, 0x1000u);
+    if (!px_gpio)
+        return -1;
+    for (k = 0; k < 3u; k++) {          /* how many reads fit into 1 ms; an interruption makes it fewer, so the most counts */
+        for (i = 0, t = ticks(); ticks() - t < 33u; i++)
+            (void)rd(px_gpio + PX_BANK);
+        best = i > best ? i : best;
+    }
+    px_loops = best / 200u + 1u;
+    for (i = 0; i < 2u; i++) {
+        j3_gpio_bits(px_gpio + PX_BANK + GPIO_DIR, px_line[i], 0);
+        j3_gpio_bits(px_gpio + PX_BANK + GPIO_MASK, px_line[i], 1);
+        j3_gpio_bits(px_gpio + PX_BANK + GPIO_INEN, px_line[i], 1);
+    }
+    j3_gpio_bits(px_gpio + PX_INT_BANK + GPIO_DIR, 1u << 15, 0);
+    j3_gpio_bits(px_gpio + PX_INT_BANK + GPIO_MASK, 1u << 15, 1);
+    j3_gpio_bits(px_gpio + PX_INT_BANK + GPIO_INEN, 1u << 15, 1);
+    j3_gpio_bits(px_gpio + PX_LED_BANK + GPIO_DATA, 1u << 13, 0);
+    j3_gpio_bits(px_gpio + PX_LED_BANK + GPIO_MASK, 1u << 13, 1);
+    j3_gpio_bits(px_gpio + PX_LED_BANK + GPIO_DIR, 1u << 13, 1);
+    return 0;
+}
+
+/* 1 = on; after five failures in a row it is left alone */
+static int prox_step(void)
+{
+    static uint32_t on, fails, since;
+    uint32_t want = px_want, i;
+    if (want != on && fails < 5u) {
+        if (px_ready()) {
+            fails++;
+        } else {
+            for (i = 0; i < 2u; i++)    /* what the two lines give when pulled: 0 */
+                j3_gpio_bits(px_gpio + PX_BANK + GPIO_DATA, px_line[i], 0);
+            if (want)
+                j3_gpio_bits(px_gpio + PX_LED_BANK, 1u << 13, 1);
+            if (px_switch((int)want)) {
+                fails++;
+            } else {
+                fails = 0;
+                on = want;
+                since = ticks();
+            }
+            if (fails >= 5u)
+                on = 0;
+            if (!want || !on)
+                j3_gpio_bits(px_gpio + PX_LED_BANK, 1u << 13, 0);
+        }
+    }
+    px_says = fails ? PX_SAYS_BAD : 0;
+    if (on) {
+        px_says |= PX_SAYS_ON;
+        if (ticks() - since > 3277u && !(rd(px_gpio + PX_INT_BANK) & 1u << 15))        /* its first 0.1 s do not count */
+            px_says |= PX_SAYS_NEAR;
+    }
+    says();
+    return (int)on;
+}
+
 /* The motion sensor: five times a second while the screen is lit, else suspended.  1 = working.  After five failures in a row it is left alone. */
 extern volatile uint32_t j3_dark;       /* disp.c */
 static int acc_step(void)
@@ -352,7 +464,7 @@ static int acc_step(void)
     if (j3_dark) {
         if (on) {
             on = 0;
-            o[1] = 0;
+            acc_says = 0;
             (void)bus_write(ACC_ADDR, ACC_MODE, 0x80u);
         }
         return 0;
@@ -360,7 +472,7 @@ static int acc_step(void)
     if (!on) {
         if (bus_read(ACC_ADDR, ACC_ID, 1, &id) || id != 0xfau || bus_write(ACC_ADDR, ACC_MODE, 0) || bus_write(ACC_ADDR, ACC_RANGE, 3u) ||
             bus_write(ACC_ADDR, ACC_BW, 8u)) {
-            o[1] = ++fails << 28 | id;  /* for the log: no reading, but what the chip said */
+            acc_says = ++fails << 28 | id;  /* for the log: no reading, but what the chip said */
             return 0;
         }
         on = 1;
@@ -369,11 +481,12 @@ static int acc_step(void)
     if (bus_read(ACC_ADDR, 3u, 1, &x) || bus_read(ACC_ADDR, 5u, 1, &y) || bus_read(ACC_ADDR, 7u, 1, &z)) {
         fails++;
         on = 0;
-        o[1] = fails << 28;
+        acc_says = fails << 28;
         return 0;
     }
     fails = 0;
-    o[1] = acc_word(x, y, z);
+    acc_says = acc_word(x, y, z);
+    says();
     __asm__ volatile("dmb" ::: "memory");
     o[0] = ACC_MARK | (++n & 0xffffu);
     return 1;
@@ -538,7 +651,7 @@ static void bat_step(void *p0, void *p1)
     uint64_t dl = 0;
     uint32_t i;
     static uint32_t busy;
-    static int acc;
+    static int acc, prox;
     (void)p0; (void)p1;
     if (__atomic_exchange_n(&busy, 1u, __ATOMIC_ACQUIRE)) {     /* a torch request while we are working */
         bat_deadline(50u, 1000000u, &dl);
@@ -555,16 +668,20 @@ static void bat_step(void *p0, void *p1)
         gauge_on();
     }
     if (bt) {                           /* charger and battery once a second, the motion sensor in between */
-        static uint32_t turn;
-        if (!acc || ++turn >= 5u || torch_want != ts.want) {
-            turn = 0;
+        static uint32_t bat_at, acc_at;
+        if (!bt->polls || ticks() - bat_at >= 31000u || torch_want != ts.want) {
+            bat_at = ticks();
             if (!charger_same())
                 bat_poll();
         }
-        acc = acc_step();
+        if (!acc || ticks() - acc_at >= 6000u) {
+            acc_at = ticks();
+            acc = acc_step();
+        }
+        prox = prox_step();
     }
     __atomic_store_n(&busy, 0u, __ATOMIC_RELEASE);
-    bat_deadline(torch_want != ts.want && bt && !(bt->err & 12u) ? 20u : acc ? 200u : 1000u, 1000000u, &dl);
+    bat_deadline(torch_want != ts.want && bt && !(bt->err & 12u) ? 20u : prox ? 100u : acc ? 200u : 1000u, 1000000u, &dl);
     bat_tc_enter(bat_tc, 0u, 0u, 0u, (uint32_t)dl, (uint32_t)(dl >> 32), 0u, 0u, 1u);
 }
 

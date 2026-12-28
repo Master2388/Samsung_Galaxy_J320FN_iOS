@@ -345,6 +345,64 @@ static void send_turn(uint32_t want)
     }
 }
 
+/* Something close to the ear speaker (Run 265).  backboardd takes this event from the touch screen's sender, because it finds no separate sensor.
+ * It listens only while a program asked for the sensor. */
+static void send_near(void *client, uint32_t near)
+{
+    static CFTypeRef (*make)(CFTypeRef, uint64_t, uint32_t, uint32_t);
+    CFTypeRef e;
+    if (!make)
+        *(void **)&make = dlsym((void *)-2, "IOHIDEventCreateProximtyEvent");       /* Apple's spelling */
+    e = make ? make(0, mach_absolute_time(), near ? 0x40u : 0, 0) : 0;
+    LOG("proximity: %s, event %d\n", near ? "near" : "far", e != 0);
+    if (!e)
+        return;
+    IOHIDEventSetSenderID(e, sender);
+    IOHIDEventSystemClientDispatchEvent(client, e);
+    CFRelease(e);
+}
+
+/* Asks backboardd about twice a second whether a program wants the sensor, and tells the kernel (mali.c, 54).  A thread of its own: touches must not
+ * wait for the answer. */
+static volatile uint32_t near_ready;
+static void *near_watch(void *arg)
+{
+    void *d = (void *)-2, *bb = 0, *(*matching)(const char *);
+    uint32_t (*find)(uint32_t, void *), svc, conn = 0, last = ~0u, lines = 0, tries;
+    int (*open)(uint32_t, uint32_t, uint32_t, uint32_t *), (*call)(uint32_t, uint32_t, const uint64_t *, uint32_t, const void *, uint32_t, uint64_t *, uint32_t *, void *, uint32_t *);
+    unsigned char (*wanted)(void) = 0;
+    const uint32_t *task = dlsym(d, "mach_task_self_");
+    while (!near_ready)
+        usleep(1000000);
+    bb = dlopen("/System/Library/PrivateFrameworks/BackBoardServices.framework/BackBoardServices", 2);
+    if (bb)
+        *(void **)&wanted = dlsym(bb, "BKSHIDServicesProximityDetectionActive");
+    *(void **)&matching = dlsym(d, "IOServiceMatching");
+    *(void **)&find = dlsym(d, "IOServiceGetMatchingService");
+    *(void **)&open = dlsym(d, "IOServiceOpen");
+    *(void **)&call = dlsym(d, "IOConnectCallMethod");
+    for (tries = 0; tries < 20u && !conn && matching && find && open && call && task; tries++) {
+        svc = find(0, matching("SGXDriver543"));
+        if (!svc || open(svc, *task, 0, &conn))
+            conn = 0;
+        if (!conn)
+            usleep(3000000);
+    }
+    LOG("proximity: question %d, kernel %d\n", wanted != 0, conn != 0);
+    while (wanted && conn) {
+        uint32_t now = wanted() != 0;
+        if (now != last) {
+            uint64_t in = now;
+            int kr = call(conn, 54, &in, 1, 0, 0, 0, 0, 0, 0);
+            if (lines++ < 100u)
+                LOG("proximity: wanted %u, kernel says %x\n", now, kr);
+            last = kr ? ~0u : now;
+        }
+        usleep(400000);
+    }
+    return arg;
+}
+
 /* The client's server port; 0 while backboardd is not reachable (same field m0xnu checks). */
 static uint32_t client_port(void *c) { return c ? ((const uint32_t *)c)[2] : 0; }
 
@@ -390,7 +448,9 @@ int main(void)
     const volatile uint32_t *disp = (const volatile uint32_t *)0xffff4d40u;
     const volatile uint32_t *acc = (const volatile uint32_t *)0xffff4d78u;
     struct turn turn = {0};
-    uint32_t acc_seen = 0, acc_said = ~0u;
+    uint32_t acc_seen = 0, acc_said = ~0u, near = 0, prox_said = 0;
+    int (*thread)(void **, const void *, void *(*)(void *), void *);
+    void *t_near;
     struct finger slot[TP_MAX] = {{0}}, prev[TP_MAX] = {{0}}, t[TP_MAX], one = {0};
     struct rep r[RING];
     /* time-constraint thread, in 32.768 kHz ticks: 2 ms of work every 16 ms, within 6 ms */
@@ -403,6 +463,9 @@ int main(void)
     rc = thread_policy_set(mach_thread_self(), 2u, rt, 4u);
     if (!no_system_sleep())
         buttons_sent = 0xfu;
+    *(void **)&thread = dlsym((void *)-2, "pthread_create");
+    if (thread)
+        thread(&t_near, 0, near_watch, 0);
     dev = make_device();
     LOG("start device=%d share=%x state=%x realtime=%d\n", dev != 0, sh->h.w[W_MAGIC], sh->h.w[W_STATE], rc);
     for (;; ticks++) {
@@ -419,6 +482,7 @@ int main(void)
             LOG("connected after %u polls\n", ticks);
             sender_known = 0;
             find_sender(client);
+            near_ready = 1;
         } else if (!sender_known && ticks % 256u == 0) {
             find_sender(client);
         }
@@ -463,6 +527,17 @@ int main(void)
         } else if (acc[0] >> 16 != 0x4143u && acc[1] >> 28 && acc[1] != acc_said) {
             acc_said = acc[1];
             LOG("motion sensor does not answer: %x\n", acc_said);
+        }
+        k = acc[1] >> 25 & 7u;                  /* 1 on, 2 near, 4 does not answer (battery.c) */
+        if ((k ^ prox_said) & 5u) {
+            LOG("proximity: sensor %s%s\n", k & 1u ? "on" : "off", k & 4u ? ", does not answer" : "");
+            if (!(k & 1u))
+                near = 0;                       /* backboardd forgets it too */
+            prox_said = k;
+        }
+        if ((k & 1u) && (k >> 1 & 1u) != near) {
+            near ^= 1u;
+            send_near(client, near);
         }
         /* Volume up + home for about 3.5 s: write all files out.  The kernel sees the same hold and
          * restarts into TWRP 10 s after it began (tools/xnushim_j3/buttons.c). */

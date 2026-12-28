@@ -717,6 +717,7 @@ static int allowed(void)
 }
 extern int j3_torch_set(uint32_t want);
 extern void j3_bright_set(uint32_t level);
+extern void j3_prox_want(uint32_t on);
 extern void j3_power_read(uint64_t *out);
 extern int j3_motor_call(const uint32_t *w, uint32_t words);
 extern int j3_mic_call(int16_t *pcm, uint32_t n, uint64_t *out);
@@ -1074,6 +1075,12 @@ uint32_t exy_mali_external_method(void *self, uint32_t sel, struct ext_args *a, 
             return KR_BAD_ARG;
         j3_power_read(a->scalar_out);
         a->scalar_out_cnt = 16;
+        return KR_OK;
+    }
+    if (sel == 54u) {                   /* iOS wants the proximity sensor: 0 or 1 (Run 265) */
+        if (!is_named("j3touchd", 9u) || !a->scalar_in || a->scalar_in_cnt < 1u)
+            return KR_BAD_ARG;
+        j3_prox_want(a->scalar_in[0] != 0);
         return KR_OK;
     }
     if (sel == 51u) {                   /* brightness, 0 to 1024 */
