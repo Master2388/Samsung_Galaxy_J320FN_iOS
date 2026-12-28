@@ -155,7 +155,24 @@ What works, with run numbers, is listed in the [README](../README.md#what-works-
 * Settings > General > About with Wi-Fi address, serial number and model name (**done, Run 198**). All three are read or
   set on the phone itself; the real address and serial number never go into this repository.
 
-### Order of work (24 December 2026)
+### What comes next (28 December 2026)
+
+This order was chosen on 28 December and goes before the table below it.
+
+1. **Finish the graphics chip** (now). Done when all of these are true:
+   * every app on the phone and the Home Screen has been opened, scrolled and closed, and is drawn correctly; every fault found is fixed;
+   * no black bars in apps that should fill the screen;
+   * scrolling and opening apps no longer stutter because of the graphics driver;
+   * each app has its own graphics memory tables, so that no app can read another's pictures;
+   * the driver recovers by itself after a hang (built in Run 208, never needed so far, so never tested).
+2. **Passcode** (see below).
+3. **GPS** (`GPS.md`).
+4. Then the rest of the table: power, speed, app fixes, Apple Account and USB.
+
+What the chip will not do: text and buttons inside ordinary apps are painted by the processor first and then put on the screen by the graphics chip. Real iPhones with iOS 9
+mostly do the same, so this is not a missing part. Metal needs a newer graphics chip and is out of scope.
+
+### Batches (24 December 2026)
 
 Things that share hardware or iOS services are done together. Risky parts still go into a build one at a time, so that a fault can be traced.
 
@@ -164,7 +181,7 @@ Things that share hardware or iOS services are done together. Risky parts still 
 | 1. Maps and graphics | **done (Run 216)**: streets, names, place pages, Satellite (Run 215), quicker tiles, more graphics memory for Maps, no stretched icons, Wi-Fi strength in the status bar |
 | 2. Power (paused, comes back after batch 4) | **Done:** panel sleep (Run 218), brightness slider (Run 220), idle cores rest (Runs 223, 224), timers on time (Runs 225, 226). **Built in, not proven:** Wi-Fi power saving (Run 228), shutting down before the battery is empty (Run 229). **Left:** Wi-Fi lost after 37 minutes with the screen off, automatic lock, processor speed, unused modem parts, deep sleep, then charging control (in a run of its own, reading only at first) with the battery percentage in the status bar |
 | 3. Sound and vibration | **done (Run 263)**. Not possible: plus and minus of Apple headphones |
-| 4. Sensors and GPS (**now**) | turning the screen with the phone (**done, Run 264**), screen off at the ear (**done, Run 267**), the motion sensor for apps (**done, Run 268**), own position in Maps |
+| 4. Sensors and GPS (GPS after graphics and passcode) | turning the screen with the phone (**done, Run 264**), screen off at the ear (**done, Run 267**), the motion sensor for apps (**done, Run 268**), own position in Maps |
 | 5. Speed | 3D cities load quicker (keep unpacked photos), faster storage, cores 3 and 4, smoother scrolling, quicker opening of apps |
 | 6. App fixes and passcode | **passcode** (see below), choosing a wallpaper in Settings, Notes at the iCloud sign-in, apps with black bars, Wi-Fi networks without a password, saving time changes to the clock, separate graphics memory tables for each app |
 | 7. Apple Account and USB | signing in with an Apple Account (iCloud, App Store); **USB in iOS**, so that a Mac or PC sees the phone (music, photos, backups, logs without TWRP) |
@@ -179,7 +196,7 @@ Batches 2 to 6 come before the rest of M6. Deep sleep, GPS and cores 3 and 4 bel
 
 ## M6 — Camera, mobile network and the remaining hardware (**future plans, not started**)
 
-Starts after M5, except for the parts with a batch number, which come earlier (see the order of work above): graphics, Wi-Fi and sound matter more for daily use, and calls need sound first. The plan
+Starts after M5, except for the parts with a batch number, which come earlier (see "What comes next" and the batches above): graphics, Wi-Fi and sound matter more for daily use, and calls need sound first. The plan
 assumes that every goal here can be reached; nothing has been tried on the phone yet.
 
 | Goal | What it needs | Main work |

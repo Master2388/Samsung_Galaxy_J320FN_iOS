@@ -19,7 +19,7 @@ analysis and differences from those Qualcomm/Exynos ports.
 | M2 Internal storage: reading and writing | done (Run 5) |
 | M3 iOS's kernel starts and brings up iOS | done (Run 149) |
 | M4 Display, touch, buttons, Lock Screen | done (Run 154) |
-| **M5 Daily use** | **in progress**: graphics chip, Wi-Fi, Maps, sound and screen rotation work. Now: GPS. After that power saving, speed, a passcode and app fixes |
+| **M5 Daily use** | **in progress**: graphics chip, Wi-Fi, Maps, sound and screen rotation work. Now: finishing the graphics chip, then a passcode, then GPS. After that power saving, speed and app fixes |
 | M6 Camera, mobile network and the remaining hardware | planned, not started. GPS, USB in iOS and Apple Account sign-in come first |
 
 Details, the order of work and what is out of scope: [`docs/MILESTONES.md`](docs/MILESTONES.md).
@@ -68,7 +68,7 @@ As of Run 268 (28 December 2026). The number in brackets is the test run in whic
 |---|---|
 | Being worked on | GPS |
 | Sensors | tilt in websites and in apps that are not prepared for it. This phone has no compass, gyroscope or light sensor |
-| Speed | apps take about a second to open; often 35 to 50 pictures a second, fewer at busy moments; ordinary apps still draw their own parts with the CPU; 3D cities take a while to load; cores 3 and 4 |
+| Speed | apps take about a second to open; often 35 to 50 pictures a second, fewer at busy moments; 3D cities take a while to load; cores 3 and 4 |
 | Power | deep sleep (about 221 mA with the screen off and Wi-Fi on, Run 225), automatic lock, charging controlled by iOS (the phone charges by itself), battery percentage in the status bar. Shutting down before the battery is empty is built in, but not proven |
 | Security | passcode: Settings goes through the steps, but none is set. Apps also share one set of graphics memory tables |
 | Music | songs can only be put on the phone with a build, one so far. Plus and minus on Apple headphones do nothing (a signal of Apple's own that this sound chip cannot hear); the phone's volume buttons work |
