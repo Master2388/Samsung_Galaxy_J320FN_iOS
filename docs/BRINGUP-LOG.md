@@ -6457,3 +6457,18 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Also:** the test of Run 279 is off, so the chip runs at 384 MHz again. The timeline of Run 277 is off too; it stopped the drawing thread for a moment 250 times a second.
 - **Not proven yet:** everything on the phone. Danger: all programs that need keys go through the new code; with a mistake there the phone would hang while starting. Way back: Run 278 from TWRP.
 - Kernel and SYSTEM (the graphics driver only) change.
+
+### Run 280 result (var282): the passcode change never reaches the key store
+
+- iOS started as usual. A 4-digit code (17:49) and a 6-digit code (17:50) were entered; both times Settings went back to its list without an error, and no passcode was set.
+- **The log works:** 33 entries, `[AKS]`, from `keybagd`, `securityd`, `SpringBoard`, `wifid`, `geod`, Settings and others.
+
+**Proven**
+- Settings only asked for the state of the phone (17). No request to change the secret (15), to make a key bag (2) or to check a code (42) is in the log.
+- Settings hands the change to `profiled` (`MCProfileConnection changePasscodeFrom:to:outError:`). That service is switched off in our image (`com.apple.managedconfiguration.profiled.plist.disabled`) and has been since before Run 137.
+- The key store has no system key bag: `securityd`'s question for it (14) is answered with 0xe00002f0, not ready. Apple's function for the change (`KBChangeSystemSecret`) asks for that bag first, so switching on `profiled` alone will not set a passcode.
+
+**Still a guess**
+- That the missing `profiled` is the only reason why Settings returns without a word. It fits, but was not tried.
+- What `profiled` needs besides, and whether it starts here at all.
+- The list counts entries it could not take because both cores wrote at once, but the log does not print that count yet.
