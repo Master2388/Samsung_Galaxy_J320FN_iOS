@@ -160,7 +160,7 @@ What works, with run numbers, is listed in the [README](../README.md#what-works-
 This order was chosen on 28 December and goes before the table below it.
 
 1. **Finish the graphics chip** (now). Done when all of these are true:
-   * every app on the phone and the Home Screen has been opened, scrolled and closed, and is drawn correctly; every fault found is fixed;
+   * every app on the phone and the Home Screen has been opened, scrolled and closed, and is drawn correctly; every fault found is fixed (**done, Run 275**, for all that were tried; Camera opens, but its picture needs the driver);
    * no black bars in apps that should fill the screen (**done, Run 270**, for Apple's apps);
    * scrolling and opening apps no longer stutter because of the graphics driver;
    * each app has its own graphics memory tables, so that no app can read another's pictures (**done, Run 272**);

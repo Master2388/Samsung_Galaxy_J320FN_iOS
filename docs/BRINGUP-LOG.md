@@ -6361,3 +6361,11 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Maps' second full-screen pass is not changed.** It is not a plain copy: OpenGL counts lines from the bottom and the screen from the top, so the pass turns the picture over. Drawing it the right way round at once looks possible (Mesa can draw turned over, `FlipY`), but then the free picture has to be fetched before drawing starts instead of at the end. This cannot be proven on the Mac, so it gets a run of its own.
 - **To compare with Run 274:** the `[SLOW]` lines stay in. Expected: less time for handing over jobs, above all on the Home Screen and in the app switcher. The full-screen passes still cost the same.
 - Only the kernel changes; SYSTEM is the one of Run 274.
+
+**Result of Run 275 (pull 277).** The user: "feels similar, better in some areas", apps are slow to close. No crash, 108,876 drawing jobs, 0 failed.
+
+- **The longer queue does its job:** handing over jobs took 0.5 ms in a slow picture instead of 13.1 ms (Run 274). Over 9 ms: 5 of 451 slow pictures instead of 175 of 357.
+- **The pictures did not get faster on the whole:** a slow one took 49 ms (Run 274: 46 ms; not the same things were done, so not an exact comparison). So the standing still in the queue was mostly waiting for a chip that was busy anyway.
+- **What is left:** the slow pictures have 2.4 full-screen passes on average, three quarters of them start by loading the old content (`L`). One picture had ten of them in a row or nearly so (12:17:14); why is not known yet. In others the first job came only after 40 to 60 ms: something before the drawing takes the time; the notes do not say what.
+- **Camera:** opens, and its buttons look right and react (user). The picture is black and the shutter takes no photo, as there is no camera driver. Probably thanks to `assetsd` (switched on in Run 271), a guess. With it every Apple app that the user tried opens and is drawn correctly.
+- **Storage:** 11 blocks in the map of free blocks were wrong in the pull, 3 of them in use but not marked. Known from an earlier run: going into TWRP cuts iOS off while it writes, and the check at the next start repairs it.
