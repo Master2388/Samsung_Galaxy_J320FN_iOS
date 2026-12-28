@@ -6417,3 +6417,14 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **The notes say why a pass was not limited** (second letter): `c` a clear, `g` it really covers everything, `m` no plain matrix, `u` no matrix, `x` more constants (apps only), `n` too many corners, `l` lines or points, `v` corners not readable.
 - **Not proven yet:** everything on the phone, also whether the two bars are now limited; that was decided from reading the code. Dangers: missing or cut-off parts on the Home Screen, in blurred bars or in the app switcher; wrong overlaps in Maps, mostly in 3D and around labels.
 - Kernel (list of allowed programs) and SYSTEM (the graphics driver only) change. Way back: Run 277 from TWRP.
+
+**Result (28 Dec, pull 280):**
+
+- **User:** "felt similar". Once, after Control Center was opened in Maps, Maps' interface was gone and only the map was left; closing and starting Maps again brought it back. 0 failed jobs of 87,912, no wrong bitmap blocks.
+- **Both changes work.** Measured during Maps in Run 277 and Run 278 (not used in exactly the same way):
+  - Maps' own picture: one full-screen job, no longer split.
+  - Screen, slow pictures: the two passes for the bars touch 7 to 10 % of the screen instead of 100 %; in all 1.43 whole screens of pixels a picture instead of 3.09.
+  - Maps' pictures follow each other after 46 ms in the middle instead of 64: about 22 a second instead of 16.
+  - A picture is on the panel 9 ms after the screen took it, instead of 25.
+- **The chip is still busy for 23 to 29 s of 32 s in Maps.** What is left is mostly the map itself, drawn once by Maps and once by the screen.
+- **The interface that vanished:** open. One noted picture just before Maps was closed (15:06:01 UTC) has a single job with 4 draws and no blurred bars. So the screen's program was not given the bars to draw; they were not drawn wrongly. It fits Maps' own full-screen mode, in which a tap on the map hides the bars until the next tap. Not proven: it is one line, and nobody tapped to check. To try if it happens again: tap the map once.

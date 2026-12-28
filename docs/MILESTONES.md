@@ -162,7 +162,7 @@ This order was chosen on 28 December and goes before the table below it.
 1. **Finish the graphics chip** (now). Done when all of these are true:
    * every app on the phone and the Home Screen has been opened, scrolled and closed, and is drawn correctly; every fault found is fixed (**done, Run 275**, for all that were tried; Camera opens, but its picture needs the driver);
    * no black bars in apps that should fill the screen (**done, Run 270**, for Apple's apps);
-   * scrolling and opening apps no longer stutter because of the graphics driver;
+   * scrolling and opening apps no longer stutter because of the graphics driver (**better, Run 278**: about half of the full-screen drawing in Maps was unnecessary and is gone; Maps went from about 16 to 22 pictures a second);
    * each app has its own graphics memory tables, so that no app can read another's pictures (**done, Run 272**);
    * the driver recovers by itself after a hang (built in Run 208, never needed so far, so never tested).
 2. **Passcode** (see below).
