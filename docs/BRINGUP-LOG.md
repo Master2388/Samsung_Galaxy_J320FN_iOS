@@ -6612,6 +6612,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Camera (proven):** both sensors switch on and answer with the expected IDs: main `485b` at address 37, front `5e30` at address 10.
 - **Bluetooth (proven):** the chip answers version and reset at 3 Mbaud: Bluetooth 4.0, firmware 1380. Right after a reset it needs a pause (no answer at once, answer after 0.5 s).
 - **NFC (no result):** TWRP's kernel has no NFC driver and no I2C bus 3. The question must come from our kernel.
-- **Modem (read only):** Samsung's start files (`/proc/cptl`), all channels and all partitions are there. Nothing was started or written.
+- **Modem (read only):** Samsung's start files (`/proc/cptl`), all channels and all partitions are there. Nothing was started or written by us.
+  Its status there reads `started`: so in TWRP something (bootloader or TWRP) has started it, or the driver only says so. How it is under iOS is not known.
 - **Memory (read only):** Linux uses 0x86c00000 to 0xdfffffff without a gap, so the upper memory that Run 285 uses is ordinary memory there. Below, it leaves out 0x86a00000 to 0x86bfffff. The bootloader names a log there
   (`sec_log`, 1 MiB at 0x86b00000). iOS has used this piece in all runs without trouble that we know of; that nobody writes there later is a guess.
