@@ -6642,7 +6642,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - After the wait the right code unlocks the phone. Automatic lock also works inside Settings. Everything else still works as before, so the rewritten timer code shows no fault in use. Automatic lock on the charger was not reported separately.
 - The log agrees: `_userEventsDidIdle` fired five times during use (once in all of Run 284), and iOS counted the wrong codes from 1 to 6. No erase was started.
 
-## Run 287 (built 28 Dec, not flashed yet): 1 GB of memory, keypad higher
+## Run 287 (flashed 28 Dec, KERNEL and SYSTEM, started 21:36): 1 GB of memory, keypad higher
 
 - Kernel with `J3_MEM=max` (see Run 285, whose first image was never flashed and is replaced by this one): programs get 898 MiB instead of 386. The TWRP check showed Linux using the same upper memory.
 - `rep_pad_top`: 20 points above Apple's value for the iPhone 6 instead of 10. SYSTEM changes only in `libj3probe.dylib`.
