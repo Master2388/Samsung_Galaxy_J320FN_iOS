@@ -400,6 +400,7 @@ static int vbl_gated_action(void *owner, void *a0, void *a1, void *a2, void *a3)
 }
 
 extern void j3_smp_publish(void);
+extern volatile uint32_t j3_near, j3_near_at;          /* battery.c: something covers the proximity sensor while iOS wants to know; when that was seen last */
 extern void j3_mali_dark(void);
 extern void j3_rest_care(uint32_t dark);
 extern void j3_wifi_dark(uint32_t dark);
@@ -411,7 +412,9 @@ static void panel_care(void)
     uint32_t now;
     if (!dsi || __atomic_exchange_n(&busy, 1u, __ATOMIC_ACQUIRE))
         return;
-    panel_tick(!ds.dark, bright, pace_now());
+    /* iOS only turns the backlight down at the ear, and this panel has none.  Without a new look for a second the light comes back. */
+    now = pace_now();
+    panel_tick(ds.dark ? 0u : j3_near && now - j3_near_at < 32768u ? 2u : 1u, bright, now);
     if (ds.dark)
         j3_mali_dark();
     j3_rest_care(ds.dark);

@@ -354,7 +354,8 @@ static void send_near(void *client, uint32_t near)
     if (!make)
         *(void **)&make = dlsym((void *)-2, "IOHIDEventCreateProximtyEvent");       /* Apple's spelling */
     e = make ? make(0, mach_absolute_time(), near ? 0x40u : 0, 0) : 0;
-    LOG("proximity: %s, event %d\n", near ? "near" : "far", e != 0);
+    /* disp.c's word: panel state in bits 16 and 17, before this change: at "far" 1 means its light was off */
+    LOG("proximity: %s, event %d, panel %x\n", near ? "near" : "far", e != 0, *(const volatile uint32_t *)0xffff4d54u);
     if (!e)
         return;
     IOHIDEventSetSenderID(e, sender);
@@ -579,8 +580,8 @@ int main(void)
             LOG("missed %u reports\n", total - seen - RING);
         }
         seen = total;
-        /* No new touches while the screen is dark; a finger that was already down may still go up. */
-        if (disp[0] == 0x4a334453u && disp[1]) {
+        /* No new touches while the screen is dark or at the ear; a finger that was already down may still go up. */
+        if ((disp[0] == 0x4a334453u && disp[1]) || (acc[0] >> 16 == 0x4143u && acc[1] >> 26 & 1u)) {
             for (i = 0; i < TP_MAX && !prev[i].down; i++)
                 ;
             if (i == TP_MAX)

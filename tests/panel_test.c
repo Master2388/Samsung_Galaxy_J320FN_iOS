@@ -89,13 +89,20 @@ int main(void)
         run(1, 260); assert(!asleep && lit);                    /* on again within 0.26 s */
         run(0, 1030); run(1, 100); assert(lit);                  /* changed his mind */
         assert(!sets && shown_n == 0x111u);                     /* iOS said nothing: left as it was */
+        i = slept;
+        run(2, 60); assert(!lit && !asleep && slept == i);      /* at the ear: dark at once, never asleep, and back at once */
+        run(2, 60000); assert(!lit && !asleep && slept == i);
+        run(1, 60); assert(lit);
+        run(2, 60); run(0, 200); assert(asleep && slept == i + 1u);  /* the button while covered */
+        run(2, 3000); assert(asleep);                           /* does not wake for somebody covering it */
+        run(1, 260); assert(lit && !asleep);
         level = 1025; run(1, 200); assert(shown_n == 0xfu && sets == 1);
         level = 1; run(1, 200); assert(shown_n == 0x4eeu && sets == 2);
         run(1, 3000); assert(sets == 2);
         run(0, 2000); level = 513; run(0, 300); assert(sets == 2 && asleep);
         run(1, 500); assert(sets == 3 && lit && shown_n == panel_dark_lines(513));
         for (i = 0; i < 20000; i++, level = rand() % 3 ? level : 1u + (uint32_t)rand() % 1025u)
-            run(rand() & 1u, (uint32_t)rand() % 2300u);
+            run((uint32_t)rand() % 3u, (uint32_t)rand() % 2300u);
         run(1, 1000); assert(lit && !asleep && !panel.broken && !panel.fails && slept > 1000 && !open_ && !ndata && shown_n == panel_dark_lines(level));
         run(0, 2000); assert(asleep);
         for (i = 0; i < 9; i++) {                               /* asleep, then lit, for many hours: the clock goes round */

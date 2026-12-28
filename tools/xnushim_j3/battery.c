@@ -378,6 +378,7 @@ void j3_prox_read(uint64_t *out) { uint32_t i; for (i = 0; i < 8u; i++) out[i] =
 static uintptr_t px_gpio;
 static uint32_t px_loops = 60u, acc_says, px_says;
 static volatile uint32_t px_want;
+volatile uint32_t j3_near, j3_near_at;  /* disp.c turns the light of the panel off */
 void j3_prox_want(uint32_t on) { px_want = on; }
 static const uint32_t px_line[2] = { 1u << 8, 1u << 10 };
 /* Output and then 0, every time, as Samsung's kernel does it.  Run 265 wrote the 0 only once, while the line was still an input. */
@@ -470,6 +471,10 @@ static int prox_step(void)
         if (ticks() - since > 3277u && !(rd(px_gpio + PX_INT_BANK) & 1u << 15))        /* its first 0.1 s do not count */
             px_says |= PX_SAYS_NEAR;
     }
+    if (px_says & PX_SAYS_NEAR)
+        j3_near_at = ticks();           /* first the time, then the flag */
+    __asm__ volatile("" ::: "memory");
+    j3_near = px_says & PX_SAYS_NEAR;
     says();
     return (int)on;
 }

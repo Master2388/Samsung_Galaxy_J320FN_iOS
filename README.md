@@ -14,14 +14,16 @@ analysis and differences from those Qualcomm/Exynos ports.
 
 | Milestone | State |
 |---|---|
-| M0 hardware analysis, boot-image/ODIN tooling, cross-build | done |
-| **M1 on-panel diagnostic payload (`j3boot m1-diag`)** | **validated on SM-J320FN** (Run 2): MMU/caches, GICv2 timer IRQ at 100 Hz, GPTIMER timebase (20 ms → 20019 µs), watchdogs fed >55 s, DISPC takeover and moving heartbeat (see `docs/BRINGUP-LOG.md`) |
-| M1b cold DSI panel init (if bootloader hand-off is not enough) | not needed so far: the bootloader hand-off works |
-| M2 SPRD sdhost eMMC driver, partition/rootfs layout | **validated on SM-J320FN** (Runs 3–5): CID/CSD/EXT_CSD, 7456 MB eMMC, full 27-partition GPT map, 24 MHz SDR12, CMD18 multi-block reads, KERNEL header + ext4 SYSTEM superblock verified, CMD24 write + non-destructive CACHE save/restore PASS |
-| M3 patched iOS 9.3.5 iPhone4,1 kernelcache + SC9830 shim boots | **done (Run 149)**. **M3a done** (`docs/M3A-FIRMWARE.md`); **M3b done (Run 24)**: XNU boots with console, timers/FIQ, IOKit kexts (corecrypto POST, AppleKeyStore, AIC, AppleS5L8940XIO, AppleFSCompression) and waits for HFS root media (`docs/M3B-XNU-SHIM.md`, `docs/BRINGUP-LOG.md`); **M3c done (Run 26)**: eMMC md0 rootfs + md1 /private/var mounted, launchd runs; **M3d done (Run 149)**: iOS starts through to the Home Screen, 1 to 2 minutes after a reboot. Setup and activation are skipped (`docs/BRINGUP-LOG.md`) |
-| M4 framebuffer/HID/storage + launchd/backboardd/Lock Screen | **done (Run 154)**: display, eMMC storage, touch, home and volume buttons, launchd, backboardd and the Lock Screen all work. The power button switches the screen off and on (Run 160) |
-| M5 SpringBoard/Home Screen, Mali-400 MP2 GPU (Mesa Lima), daily drivers | **in progress**. Done: Home Screen and several apps (Run 149 on), two CPU cores (Run 152), battery level and charging symbol (Run 155), date and time from the phone's own clock (Run 159), flashlight (Run 160), 4.9 GB of storage (Run 161), the screen put together by the GPU (Run 162), wallpaper (Run 167), app switcher (Run 172), stopwatch and timers (Run 177), apps with OpenGL drawing on the GPU, up to 56 pictures a second (Runs 178 to 184), Settings > About (Run 198), web pages in Safari over a lasting Wi-Fi connection (Run 206), Maps with streets and Satellite (Run 215) and 3D cities (Run 256), sound through the speaker (Runs 237 to 243), vibration (Run 244), microphone (Run 251), earpiece (Run 252), playback controls (Run 254), the screen turns with the phone (Run 264). To do: proximity sensor and GPS, faster app opening, charging control, real sleep |
-| M6 Camera, mobile network and the remaining hardware | **future plans, not started**: rear and front camera, video, calls, SMS and mobile data, Bluetooth, GPS, NFC, cores 3 and 4 (`docs/MILESTONES.md`) |
+| M0 Hardware analysis, boot image tools | done |
+| M1 First program of our own on the phone, with text on the screen | done (Run 2) |
+| M2 Internal storage: reading and writing | done (Run 5) |
+| M3 iOS's kernel starts and brings up iOS | done (Run 149) |
+| M4 Display, touch, buttons, Lock Screen | done (Run 154) |
+| **M5 Daily use** | **in progress**: graphics chip, Wi-Fi, Maps, sound and screen rotation work. Now: screen off at the ear. Then power saving, speed, a passcode and app fixes |
+| M6 Camera, mobile network and the remaining hardware | planned, not started. GPS, USB in iOS and Apple Account sign-in come first |
+
+Details, the order of work and what is out of scope: [`docs/MILESTONES.md`](docs/MILESTONES.md).
+Every test on the phone, with what it proved: [`docs/BRINGUP-LOG.md`](docs/BRINGUP-LOG.md).
 
 There is **no UART cable** requirement: M1 uses the AMOLED as its console,
 an on-screen exception/register dump, a reserved-DRAM ring log and the
@@ -39,34 +41,45 @@ supply your own legal iOS 9.3.5 IPSW and stock firmware/backups.
 
 ## What works and what does not
 
-As of Run 264 (28 December 2026). Every run is described in
-[`docs/BRINGUP-LOG.md`](docs/BRINGUP-LOG.md).
+As of Run 266 (28 December 2026). The number in brackets is the test run in which it was first seen working.
 
-| Works | Not yet |
+### Works
+
+| Area | What |
 |---|---|
-| Lock Screen, Home Screen, search, keyboard, app switcher (Run 172) | Apps take about a second to open |
-| Control Center (Run 163), opened by a workaround | iOS's own detection of the swipe for it |
-| Settings, Calculator, Clock, Calendar, Health; Safari with web pages (Run 205), Weather and Stocks with data from the internet (Run 204), finding cities in Weather and Notes (Run 206), Maps with streets and names (Run 215), place pages (Run 211), Satellite (Run 215) and 3D cities with their photos (Run 256) | 3D cities take a while to load fully. Maps closed by itself once in Run 256; the cause is fixed and it did not happen again in Run 257. Notes crashed once at the iCloud sign-in (Run 206), Camera does not start, Music stays open since the sound service runs (Run 233), but playing a song in it is untested, some apps have black bars |
-| Clock: stopwatch and timers (Run 177), with sound (Run 238), alarm: wakes the screen, rings and vibrates (Run 246) | |
-| Date and time from the phone's own clock (Run 159) | Time changes made in iOS are not saved to that clock |
-| The graphics chip puts the screen together (Run 162) and draws for apps that use OpenGL: Maps, and a test cube at 56 pictures a second (Run 184) | Fully smooth: often 35 to 50 pictures a second, fewer at busy moments. Ordinary apps and the Home Screen still draw their parts with the CPU. All apps share one set of graphics memory tables |
-| Wallpaper on both screens (Run 167), see-through Dock (Run 169) | Choosing a wallpaper in Settings crashes Settings |
-| Touch, Home, volume and power buttons, screen off and on with the panel asleep (Run 218), "slide to power off" (Run 229), flashlight, brightness slider (Run 219) | Deep processor sleep (with the screen off the phone uses about 221 mA with Wi-Fi on, now that idle cores rest; Run 225), automatic lock, battery percentage in the status bar. |
-| Two CPU cores, 491 MiB of RAM for iOS | Cores 3 and 4 |
-| eMMC storage, 4.9 GB for apps and data (Run 161), reading at 13 to 17 MB/s (Run 171) | Faster storage |
-| Battery level and charging symbol (Run 155) | iOS controlling the charging: the phone charges by itself. Shutting down before the battery is empty is built in (Run 229), but not proven |
-| Wi-Fi (2.4 GHz): on and off, list of networks (Run 196), connecting to a WPA2 network with a password, "incorrect password" (Run 202), internet in apps (Run 204), tick and IP address in Settings, web pages (Run 205), a connection that lasts (Run 206) | Networks without a password or with WPA3 only. Wi-Fi was lost once after about 37 minutes with the screen off (Run 227) |
-| Saved Wi-Fi passwords in iOS's keychain (Run 200) | |
-| Settings > General > About: model, serial number, Wi-Fi address (Run 198) | |
-| Ringtones in Settings and key clicks through the speaker, clear (Run 237), volume buttons with their display (Run 238), louder (Runs 239, 242 and 243), volume slider in Control Center (Run 240), lock click and charging sound (Run 243), vibration for ringtones and alerts (Run 244), volume display says "Ringer" (Run 245), alarm, charger noticed at once while locked (Run 246), microphone: recording and playing back in Voice Memos (Run 251), headphones: plug noticed, left and right, volume, Voice Memos stops when they are pulled out (Run 258), ringtones through speaker and headphones together (Run 259), the microphone of a headset in Voice Memos (Run 260), a whole song in Music without gaps, with pause on the middle button of a headset (Run 263), earpiece: Voice Memos plays through it by itself (Run 252), with speaker button (Run 253), sound from a web page in Safari with pause and play in Control Center and on the Lock Screen (Run 254) | Plus and minus on Apple headphones (a signal of Apple's own that this sound chip cannot hear; the phone's volume buttons work); songs can only be put on the phone with a build, one so far |
-| The screen turns with the phone, and the rotation lock works (Run 264) | Apps that read the motion sensor themselves (level, games) |
-| | Bluetooth, GPS, mobile network, proximity sensor (screen off at the ear) |
+| System | Lock Screen, Home Screen, search, keyboard, app switcher (172), Control Center (163, opened by a workaround), wallpaper (167), date and time from the phone's own clock (159) |
+| Apps | Settings, Calculator, Clock with stopwatch, timers and alarm (177, 246), Calendar, Health, Notes, Weather, Stocks (204), Safari (205), Voice Memos (251), Music (263) |
+| Maps | streets and names, Satellite (215), place pages (211), 3D cities with their photos (256) |
+| Wi-Fi, 2.4 GHz | list of networks (196), WPA2 with password (202), internet in apps (204), a connection that lasts (206), saved passwords (200) |
+| Sound | speaker (237), volume buttons and slider (238, 240), lock click and charging sound (243), microphone (251), earpiece (252), pause and play in Control Center and on the Lock Screen (254) |
+| Music | a whole song without gaps (263) |
+| Headphones | left and right, volume, noticed when plugged in or pulled out (258), headset microphone (260), middle button for pause and play (263) |
+| Vibration | ringtones and alerts (244) |
+| Graphics chip | puts the screen together (162) and draws for apps with OpenGL, such as Maps; a test cube reached 56 pictures a second (184) |
+| Screen | off and on with the panel asleep (218), brightness slider (219), turns with the phone, rotation lock (264) |
+| Buttons and light | Home, volume, power, "slide to power off" (229), flashlight (160) |
+| Hardware | two CPU cores (152), 491 MiB of memory for iOS, 4.9 GB of storage (161), battery level and charging symbol (155) |
+| Settings > About | model, serial number, Wi-Fi address (198) |
+
+### Not yet
+
+| Area | What |
+|---|---|
+| Being worked on | screen off at the ear: the sensor works and iOS is told (266), but the screen stays lit |
+| Speed | apps take about a second to open; often 35 to 50 pictures a second, fewer at busy moments; ordinary apps still draw their own parts with the CPU; 3D cities take a while to load; cores 3 and 4 |
+| Power | deep sleep (about 221 mA with the screen off and Wi-Fi on, Run 225), automatic lock, charging controlled by iOS (the phone charges by itself), battery percentage in the status bar. Shutting down before the battery is empty is built in, but not proven |
+| Security | passcode: iOS is told that there is none. Apps also share one set of graphics memory tables |
+| Music | songs can only be put on the phone with a build, one so far. Plus and minus on Apple headphones do nothing (a signal of Apple's own that this sound chip cannot hear); the phone's volume buttons work |
+| Apps | choosing a wallpaper crashes Settings, Notes crashed once at the iCloud sign-in (206), the Camera app does not start, some apps have black bars, apps that read the motion sensor themselves (level, games) get nothing |
+| Wi-Fi | networks without a password or with WPA3 only; the connection was lost once after about 37 minutes with the screen off (227) |
+| Clock | time changes made in iOS are not saved to the phone's clock |
+| Not started | GPS, Bluetooth, mobile network, camera, NFC, USB in iOS, Apple Account sign-in |
 
 ## Build and install iOS
 
 The kernel image needs the decrypted iOS 9.3.5 files for `iPhone4,1` in `fw/`
 ([`docs/M3A-FIRMWARE.md`](docs/M3A-FIRMWARE.md)), a Mac, and the Arm toolchain
-(see below). The build that was last tested on the phone:
+(`./tools/setup_toolchain.sh` downloads it and prints the `CROSS=` path). The build that was last tested on the phone:
 
 ```bash
 bash tools/iosbin/build.sh          # HorizonSetup and library stubs
@@ -98,92 +111,10 @@ The OpenGL ES library is built separately: `gpu/ios-gl/build_mesa.sh`, then
 
 In iOS, holding volume up and Home for about 10 seconds restarts into TWRP.
 
-## The diagnostic payload (M1)
+## The diagnostic payload
 
-`src/` builds a freestanding ARMv7 bare-metal payload (`out/j3boot.bin`,
-~16 KiB) linked at `0x80008000` and packaged into a stock-format J320FN
-`boot.img` with `SEANDROIDENFORCE` (`out/boot.img`, `out/j3boot-odin.tar`).
-
-* `start.S` / `vectors.S` / `cpu.c`: SVC/IRQ/ABT/UND/FIQ stacks, BSS
-  clear, relocatable high-vector copy at `0x80000000`, identity 1 MiB
-  section MMU (peripherals device, DRAM cached, framebuffer/ION uncached),
-  caches on, VBAR/high-vector dual setup, C-read exception frames.
-* `console/fbcon.c`: real 720×1280 framebuffer text console at the
-  bootloader's scanout address `0x9eb74000` (8×8 font 2× scaled, scrolling,
-  colour calibration strip, heartbeat bar).
-* `drivers/gic.c`: GICv2 distributor/CPU-interface init, SPI target,
-  priority, level config and enable for timer SPI 28 (GIC ID 60).
-* `drivers/timer.c`: SC9830 GPTIMER0 (32.768 kHz) 100 Hz periodic IRQ on
-  timer 0 plus free-running 32-bit timer 1 timebase (`timer_us`,
-  `timer_delay_us/ms`).
-* `drivers/watchdog.c`: chip (ADI), AP and Cortex-A7 watchdogs unlocked,
-  armed with stock Linux margins (15 s / 12 s / 10 s + 1 s CA7 IRQ) and
-  refreshed from the timer tick and crash loop.
-* `drivers/clocks.c`, `drivers/dispc.c`: display clock gates/mux/divider
-  setup for DISPC0/DSI (256/256/76.8 MHz) and real DISPC0 OSD-layer
-  takeover of the reserved framebuffer (no panel/DSI reset, preserving
-  the bootloader-initialised S6E8AA5X01 video stream).
-* `traps.c`: full on-panel and RAM-log crash dump of PC/SPSR/abort state
-  and r0–r12, keeping the watchdogs fed so the dump stays readable.
-* `log.c`: dual output to fbcon and a 256 KiB persistent ring buffer at
-  `0x9ff00000`, decoded by `tools/j3log.py`.
-
-The payload was the first step and is still useful for testing hardware
-without iOS. It later gained an eMMC driver (M2). It has no cold panel
-power-up/DSI PHY init (M1b in [`docs/MILESTONES.md`](docs/MILESTONES.md)); the
-display hand-off dependency is the same `panel_ready` path the stock
-Linux driver uses.
-
-## Build the diagnostic payload
-
-Requires Python 3 and the Arm GNU `arm-none-eabi` toolchain (tested with
-13.2.rel1). Download helper:
-
-```bash
-./tools/setup_toolchain.sh   # prints CROSS=<path>/arm-none-eabi-
-```
-
-Then:
-
-```bash
-make -C src CROSS=/path/to/arm-none-eabi-
-# or: export PATH=/path/to/arm-none-eabi/bin:$PATH && make -C src
-#     (CROSS defaults to arm-none-eabi-)
-make -C src check            # unit tests for mkbootimg/j3log formats
-```
-
-Outputs in `out/`:
-
-* `j3boot.elf`, `j3boot.bin` — raw payload, linked at `0x80008000`
-* `boot.img` — J320FN Android boot image (stock header offsets, page
-  2048, `SEANDROIDENFORCE` footer)
-* `j3boot-odin.tar` — ustar package for Odin/Heimdall AP
-
-`tools/mkbootimg.py` can also add `--dt stock-dt.img` if a unit turns out
-to require a device-tree blob; by default none is included (the payload
-does not parse one).
-
-## Test the diagnostic payload on the phone
-
-Read [`docs/DEBUG-WITHOUT-UART.md`](docs/DEBUG-WITHOUT-UART.md) first.
-Short version:
-
-1. Back up `boot`, `recovery`, `efs`, `prodnv` over USB in TWRP
-   (`dd` to `/tmp`, then `adb pull`; no microSD needed).
-2. Flash `out/boot.img` over USB: `adb push out/boot.img /tmp/j3boot-boot.img`,
-   then in TWRP dd it to `/dev/block/platform/sdio_emmc/by-name/KERNEL`
-   (Samsung names the boot partition **KERNEL**, uppercase; TWRP's
-   "Install Image → Boot" maps to it), or flash `out/j3boot-odin.tar`
-   via Odin AP. Never flash bootloader/EFS.
-3. Reboot. After the Samsung splash you should see a black screen with
-   green `J3BOOT m1-diag - SM-J320FN` text, diagnostic lines, the 7-colour
-   strip at the bottom and a moving cyan heartbeat bar.
-4. Record the screen (photo/video) and, if needed, dump the RAM log at
-   `0x9ff00000` to `/tmp`, `adb pull` it, and decode with
-   `python3 tools/j3log.py dump.bin`.
-5. Report the on-screen values (`pre`/`post` DISPC, GIC, timer, any crash
-   screen). Those determine the next fix; see the troubleshooting table in
-   the debug doc.
+The first step of the project was a small program that starts instead of Android or iOS and shows the state of the hardware
+on the screen. It is still useful for testing without iOS: [`docs/DIAGNOSTIC-PAYLOAD.md`](docs/DIAGNOSTIC-PAYLOAD.md).
 
 ## Repository layout
 
@@ -193,6 +124,8 @@ docs/MILESTONES.md         M0..M6 roadmap and validation criteria
 docs/DEBUG-WITHOUT-UART.md panel console, crash screen, RAM log, flashing
 docs/BRINGUP-LOG.md        every run: what changed, what happened, what is proven
 docs/WIFI.md               Wi-Fi chip: start-up, messages, steps
+docs/SOUND.md              sound chip, amplifier, headphones, vibration
+docs/DIAGNOSTIC-PAYLOAD.md the bare-metal test program: build and test
 docs/M3*.md                notes from the kernel and launchd stages
 src/                       bare-metal payload (Makefile, linker script, C/asm)
   xnu_loader/              unpacks and starts the iOS kernel
@@ -201,8 +134,10 @@ src/                       bare-metal payload (Makefile, linker script, C/asm)
   lib/                     string, printf
 tools/mkxnu_j3.py          patches the iOS kernel and adds our drivers
 tools/xnushim_j3/          the drivers: display, eMMC, touch, buttons, battery,
-                           second core, graphics, Wi-Fi
+                           second core, graphics, Wi-Fi, sound, motion and
+                           proximity sensors
 tools/iosbin/              helper programs for iOS, trust cache lists
+tools/sound/, tools/sensors/  test programs for TWRP
 gpu/ios-gl/                OpenGL ES driver bundle (Mesa) and its test program
 tools/ios_fw.py, ios_dmg.py  decrypt your own IPSW locally
 tools/j3flash_diff.py      writes only the changed blocks

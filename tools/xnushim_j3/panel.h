@@ -7,6 +7,7 @@
  * Brightness (Run 219): the panel lights each line for only a part of the time; the number of dark lines goes from 0x00f (Samsung's
  * brightest step) to 0x4ee (its darkest), of about 0x500.  Unlock (f0 5a 5a), set (b2), take over (f7 03), lock (f0 a5 a5).  Samsung also
  * changes the colour curve and a supply voltage with each step, from values in the panel; that is not done here.
+ * At the ear (Run 267): something covers the proximity sensor.  Only 28, at once, and 29 when it is gone: no sleep, so the picture is back at once.
  * Called with every 60 Hz tick; it never waits.  The provider defines dsi_rd(offset) and dsi_wr(offset, value). */
 #define DSI_VERSION    0x00u
 #define DSI_LP_TIM     0x18u            /* room for commands: outside of the picture << 16 | in it, bytes */
@@ -91,6 +92,7 @@ static int panel_send(uint32_t cmd, uint32_t now, uint32_t ms, uint32_t state)
     return 1;
 }
 
+/* want_on: 0 = screen off, 1 = on, 2 = on, but covered */
 static void panel_tick(uint32_t want_on, uint32_t level, uint32_t now)
 {
     if (panel.waits) {                  /* has the last command gone out? */
@@ -118,6 +120,12 @@ static void panel_tick(uint32_t want_on, uint32_t level, uint32_t now)
             panel_bright();
             return;
         }
+        if (want_on == 2u) {
+            panel.dark = 0;
+            if (panel_host())
+                (void)panel_send(0x28u, now, 20u, PANEL_OFF);
+            return;
+        }
         if (want_on) {
             panel.dark = 0;
             if (panel.again && panel_send(0x29u, now, 500u, PANEL_ON))
@@ -140,6 +148,8 @@ static void panel_tick(uint32_t want_on, uint32_t level, uint32_t now)
         (void)panel_send(0x28u, now, 20u, PANEL_OFF);
         return;
     case PANEL_OFF:
+        if (want_on == 2u)
+            return;
         if (want_on) {
             if (panel_send(0x29u, now, 20u, PANEL_ON))
                 panel.dark = 0;
@@ -147,7 +157,7 @@ static void panel_tick(uint32_t want_on, uint32_t level, uint32_t now)
             panel.sleeps++;
         return;
     case PANEL_ASLEEP:
-        if (want_on)
+        if (want_on == 1u)
             if (panel_send(0x11u, now, 142u, PANEL_WAKING))
                 panel.sent = 0;
         return;

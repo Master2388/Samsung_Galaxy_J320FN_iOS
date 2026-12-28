@@ -121,10 +121,7 @@ IOKit HID driver. The power button switches the screen off and on (Run 160). The
 
 ## M5 — SpringBoard and daily usability (**in progress**)
 
-Working: Home Screen and several apps, starting from eMMC without a host, two CPU cores (Run 152), battery level
-(reading only, Run 155), the phone's own clock (Run 159), flashlight and screen off and on (Run 160), 4.9 GB of storage
-(Run 161), Control Center (Run 163), wallpaper (Run 167), the app switcher (Run 172), stopwatch and timers (Run 177),
-apps that use OpenGL on the graphics chip (Runs 178 to 186), Settings > About (Run 198), web pages in Safari over a lasting Wi-Fi connection (Run 206), Maps with streets, names and Satellite (Run 215) and 3D cities (Run 256), sound through the speaker (Runs 237 to 243), vibration (Run 244), alarms (Run 246), the microphone (Run 251) and the earpiece (Run 252).
+What works, with run numbers, is listed in the [README](../README.md#what-works-and-what-does-not). The details of the larger parts:
 
 * Mali-400 MP2 GPU driver + Mesa Lima GLES bundle (adapt m0xnu's Mali-400
   MP4 work: PP count 2 vs 4, same job/MMU architecture). **iOS puts its screen together with it since Run 162**, at up
@@ -148,15 +145,14 @@ apps that use OpenGL on the graphics chip (Runs 178 to 186), Settings > About (R
   | Map tiles: Maps draws streets, the graphics driver lets shaders read the picture | **done (Run 215)**: world view, streets and names load; iOS had thrown tiles away because the server no longer puts a checksum behind their files of names |
   | Satellite in Maps: the work of the iPhone's JPEG and scaler chips in software | **done (Run 215)**; 3D cities show their photos since Run 255 (HEIC, unpacked by our own decoder), in the right place since Run 256; Maps closed by itself once in Run 256 (fixed in Run 257, where it did not happen again); Maps gets 168 MB of graphics memory since Run 216 |
   | Graphics chip restarts itself after a hang (Run 208: opening a place in Maps froze the screen) | place pages are drawn without a failed job (Run 211); the restart itself was never needed |
-  | Wi-Fi without lost packets | first run without losses (Run 208), a longer test is still to come |
+  | Wi-Fi without lost packets | first run without losses (Run 208); the 45-minute test with the screen off is still to come |
   | Map tiles appear quickly | done (Run 216): nine files at once instead of three |
 
-* Sound (Spreadtrum codec over ADI): speaker, earpiece, microphone and vibration work; headphones work too (Runs 258 and 259); the microphone and the middle button of a headset too (Runs 260 and 263), and a whole song in Music (Run 263). **Sound is done.** Charging control (SM5701; the phone charges by itself), proximity sensor, saving time changes
-  to the clock.
-* Faster app opening (mostly the programs' own work on the CPU), automatic lock, choosing a wallpaper in Settings (crashes).
-* **Done (Run 198):** Settings > General > About with Wi-Fi address, serial number and model name. All three are read or
+* Sound (Spreadtrum codec over ADI, details in `SOUND.md`): **done (Run 263)**. Speaker, earpiece, microphone, vibration, headphones,
+  headset microphone and its middle button work, and Music plays a whole song.
+* Sensors: the screen turns with the phone (**done, Run 264**). At the ear the proximity sensor works and iOS is told (Run 266), but the screen stays lit.
+* Settings > General > About with Wi-Fi address, serial number and model name (**done, Run 198**). All three are read or
   set on the phone itself; the real address and serial number never go into this repository.
-* Done: Home Screen, apps, stable boot from eMMC without a host.
 
 ### Order of work (24 December 2026)
 
@@ -165,13 +161,18 @@ Things that share hardware or iOS services are done together. Risky parts still 
 | Batch | Contents |
 |---|---|
 | 1. Maps and graphics | **done (Run 216)**: streets, names, place pages, Satellite (Run 215), quicker tiles, more graphics memory for Maps, no stretched icons, Wi-Fi strength in the status bar |
-| 2. Power (paused for sound, continues) | real screen sleep (**done, Run 218**); brightness slider (**done, Run 220**); automatic lock; **processor sleep** (measured in Run 221: 265 mA with the screen off, 217 mA without Wi-Fi; **idle cores rest with the screen off since Run 223: 225 mA, 176 mA without Wi-Fi**; with the screen on too since Run 224; timers of iOS no longer go off late since Run 225, during start-up too since Run 226 (swiping is much smoother); Wi-Fi is up about a minute earlier since Run 227; Wi-Fi power saving is built in since Run 228, its effect is not measured yet; the phone switched itself off because the battery was empty (proven, down to 2.7 V), so a proper shut-down before that is built in since Run 229 ("slide to power off" was tried without a problem; the shut-down at low battery is not proven); Wi-Fi was lost after 37 minutes with the screen off and did not come back, processor speed, unused modem parts); then charging control (in a run of its own, reading only at first), together with the battery percentage in the status bar, which does not show even when it is switched on in Settings |
-| 3. Sound and vibration (**done, Run 263**: iOS plays ringtones and key clicks through the speaker since Run 237, lock click and charging sound since Run 243, vibration patterns since Run 244, alarm confirmed in Run 246, microphone in Voice Memos since Run 251, earpiece since Run 252, speaker button since Run 253, playback controls in Control Center and on the Lock Screen since Run 254, headphones since Run 258, ringtones there since Run 259; see `docs/SOUND.md`) | vibration, speaker, headphones, volume buttons, alarm sounds, microphone; the Music app (stays open since Run 233). headset microphone (Run 260), its middle button and a whole song in Music (Run 263). Not possible: plus and minus of Apple headphones |
-| 4. Sensors and GPS | turning the screen with the phone (**done, Run 264**), screen off at the ear, own position in Maps |
+| 2. Power (paused, comes back after batch 4) | **Done:** panel sleep (Run 218), brightness slider (Run 220), idle cores rest (Runs 223, 224), timers on time (Runs 225, 226). **Built in, not proven:** Wi-Fi power saving (Run 228), shutting down before the battery is empty (Run 229). **Left:** Wi-Fi lost after 37 minutes with the screen off, automatic lock, processor speed, unused modem parts, deep sleep, then charging control (in a run of its own, reading only at first) with the battery percentage in the status bar |
+| 3. Sound and vibration | **done (Run 263)**. Not possible: plus and minus of Apple headphones |
+| 4. Sensors and GPS (**now**) | turning the screen with the phone (**done, Run 264**), screen off at the ear (in progress), own position in Maps |
 | 5. Speed | 3D cities load quicker (keep unpacked photos), faster storage, cores 3 and 4, smoother scrolling, quicker opening of apps |
-| 6. App fixes | 3D cities in Maps (**done, Run 256**; crash fixed in Run 257; left: quicker loading, every photo is unpacked almost three times), choosing a wallpaper in Settings, Notes at the iCloud sign-in, apps with black bars, Wi-Fi networks without a password, saving time changes to the clock, separate graphics memory tables for each app |
+| 6. App fixes and passcode | **passcode** (see below), choosing a wallpaper in Settings, Notes at the iCloud sign-in, apps with black bars, Wi-Fi networks without a password, saving time changes to the clock, separate graphics memory tables for each app |
 | 7. Apple Account and USB | signing in with an Apple Account (iCloud, App Store); **USB in iOS**, so that a Mac or PC sees the phone (music, photos, backups, logs without TWRP) |
 | Later | the rest of M6 |
+
+**Passcode:** our replacement for Apple's key store (`tools/xnushim_j3/aks.c`) always tells iOS that no passcode is set and everything is
+unlocked. It must learn to set, check, change and remove one, remember it across restarts, count wrong tries and lock again with the screen. Two things to
+know: the keys of the iPhone's own security hardware do not exist here, so the passcode would protect the phone in iOS, but not its storage against someone with TWRP;
+and saved Wi-Fi passwords must stay readable before the first unlocking. A way back in without erasing the phone has to exist before it is tried.
 
 Batches 2 to 6 come before the rest of M6. Deep sleep, GPS and cores 3 and 4 belong to M6 but are done along with their batch; everything else in them is what is left of M5. Batch 7 comes after them and belongs to M6.
 
