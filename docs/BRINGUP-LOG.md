@@ -6657,7 +6657,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - `LOCK_PREFS` found a value for `SBDontDimOrLockOnAC` again. Guess: iOS's own registered default; to be seen when the phone locks on the charger.
 - The keypad height was not seen.
 
-## Run 288 (built 28 Dec, not flashed yet): graphics library knows the 1 GB layout
+## Run 288 (flashed 28 Dec, KERNEL and SYSTEM, started 21:50): graphics library knows the 1 GB layout
 
 - `gpu/ios-gl/pool.h`: one place for the addresses, used by both files. `mali_test.c` checks it against the kernel's numbers in both layouts; with a wrong address the test fails.
 - The build now always runs the graphics, memory and picture tests in the 1 GB form too.
