@@ -1649,15 +1649,46 @@ static void *get_mtx(void)
 /* Once, before the first transfer for iOS and with the storage to ourselves: is there a passcode record?  Reads only. */
 #include "passrec.h"
 volatile uint32_t j3_passrec = PR_UNREAD;
+extern uint32_t j3_pc_start(const uint8_t *rec);        /* aks.c; returns what it is */
+static uint8_t passrec_buf[512] __attribute__((aligned(64)));
 static void passrec_look(void)
 {
-    static uint8_t rec[512] __attribute__((aligned(8)));
     static uint32_t done;
     if (done)
         return;
     done = 1;
-    if (!emmc_read_blocks(PASSREC_LBA, 1, rec))
-        j3_passrec = passrec_kind(rec);
+    if (!emmc_read_blocks(PASSREC_LBA, 1, passrec_buf))
+        j3_passrec = j3_pc_start(passrec_buf);
+}
+/* Run 283, the only thing iOS ever writes outside /var: these 512 bytes, always to the same place, the last 4 KB of the KERNEL partition.
+ * Not a caller but this function knows the place, and it only replaces nothing or an earlier record of ours.  Read back; 0 = it is there. */
+_Static_assert(PASSREC_LBA == 200696u && PASSREC_LBA >= 159744u + 32768u && PASSREC_LBA + 8u == 159744u + 40960u, "not the end of KERNEL");
+int j3_passrec_store(const uint8_t *rec)
+{
+    void *mtx = get_mtx();
+    uint32_t i, k = passrec_kind(rec), bad = 1;
+    if (!mtx || !card_ready || (k != PR_NONE && k != PR_REAL))
+        return -1;
+    shim_lck_mtx_lock(mtx);
+    emmc_io_since_ms = syscnt_ms();
+    __asm__ volatile("dsb" ::: "memory");
+    emmc_io_busy = 1;
+    if (!emmc_read_blocks(PASSREC_LBA, 1, passrec_buf) && (passrec_kind(passrec_buf) == PR_NONE || passrec_word(passrec_buf, 0) == PASSREC_MAGIC)) {
+        for (i = 0; i < 512u; i++)
+            passrec_buf[i] = rec[i];
+        if (!emmc_write_blocks(PASSREC_LBA, 1, passrec_buf)) {
+            for (i = 0; i < 512u; i++)
+                passrec_buf[i] = 0x55u;
+            if (!emmc_read_blocks(PASSREC_LBA, 1, passrec_buf))
+                for (i = 0, bad = 0; i < 512u; i++)
+                    bad |= passrec_buf[i] ^ rec[i];
+        }
+    }
+    emmc_io_busy = 0;
+    shim_lck_mtx_unlock(mtx);
+    if (!bad)
+        j3_passrec = k;
+    return bad ? -1 : 0;
 }
 
 /* Replaces mdevbdevsw.d_strategy (0x80404908 -> 0x800d4461). */

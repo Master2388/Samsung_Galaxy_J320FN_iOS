@@ -23,8 +23,8 @@ a884c943e9723e97fea7f09e6977aca6c814143a
 923c5e44a6a03c4a324f348a5629235b1f671daf
 # /usr/libexec/j3touchd (Run267: no touches at the ear)
 f1936ac70ebf7f1b24903567f7212c4b2a0d70ef
-# /usr/lib/libj3probe.dylib (Run270: also full screen for Apple's apps)
-bb13bc2a926bf43a4e98f02c3dd6990f925eb00e
+# /usr/lib/libj3probe.dylib (Run283: passcode: never erase, never for ever, announce lock changes)
+2df7ba79e7c549b58bc7339c550861e73e306375
 # /usr/libexec/j3gltest (Run161: OpenGL ES test, speed breakdown)
 f3aef2965aa300c433c398fd7a3763d484268f5b
 # Mali400GLDriverEX.bundle (Run282: key store requests and the passcode record in the log)

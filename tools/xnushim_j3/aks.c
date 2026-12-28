@@ -7,6 +7,14 @@
  */
 #include <stdint.h>
 
+#include "passcode.h"
+static struct pc_state code;    /* the passcode; nothing set until emmc.c has read the record */
+uint32_t j3_pc_start(const uint8_t *rec)
+{
+    pc_start(&code, rec);
+    return code.kind;
+}
+
 /* AppleKeyStore get_device_state (sel 17, 0x80f9fef0): no passcode, unlocked. */
 int exy_aks_get_device_state(void *aks, void *uc, uint32_t handle, uint32_t flags,
                              uint8_t *out42)
@@ -15,8 +23,10 @@ int exy_aks_get_device_state(void *aks, void *uc, uint32_t handle, uint32_t flag
     if (out42) {
         for (unsigned i = 0; i < 42u; i++)
             out42[i] = 0u;
-        out42[4] = 3u;   /* kMobileLockStateDisabled: no passcode set */
-        out42[20] = 4u;  /* state_flags: unlocked since boot */
+        /* 3 no passcode, 1 locked, 0 unlocked.  "Unlocked since boot" is always said (4): nothing is encrypted here, so nothing has to wait
+         * for the first unlocking.  Failed tries and "erase" stay 0: no program may ever conclude from us that the phone is to be erased. */
+        out42[4] = code.kind != PR_REAL ? 3u : code.locked ? 1u : 0u;
+        out42[20] = code.kind == PR_REAL && code.locked ? 5u : 4u;
     }
     return 0;
 }
@@ -195,25 +205,98 @@ static uint32_t heard_lock;
 #define proc_selfpid  ((uint32_t (*)(void))0x802a72c9)
 #define proc_selfname ((void (*)(char *, int))0x802a7451)
 
-/* Run 282, the test of the way back in: with a stand-in record (passrec.h) there is a system key bag, number 0 as in Apple's answer, but
- * nothing can be done with it.  So "is there a bag" shows whether the record was found, and no passcode can be set.  Without a record: as before. */
-#include "passrec.h"
+/* The passcode (Run 283, passcode.h): our own answers to the requests that need the system key bag, which is number 0.
+ * Apple's own rule is kept: only programs with the key store's permission (byte 0x8c of the connection) may lock, unlock or change. */
 extern volatile uint32_t j3_passrec;
-static int standin(uint32_t sel, struct aks_args *a, uint32_t *ret)
+extern int j3_passrec_store(const uint8_t *rec);
+#define aks_read_random ((void (*)(void *, uint32_t))0x800b1821)
+#define aks_uptime      ((uint64_t (*)(void))0x800cb655)                                        /* mach_absolute_time */
+#define aks_date        ((void (*)(uint32_t *, uint32_t *))0x8001e541)                          /* clock_get_calendar_microtime */
+#define aks_osdata      ((void *(*)(const void *, uint32_t))0x80fb6a05)                         /* OSData::withBytes */
+#define aks_hand_out    ((uint32_t (*)(void *, void *, struct aks_args *))0x80fa1c49)           /* data -> the caller's block, lets go of it */
+#define aks_tell        ((void (*)(void *, int, uint32_t, uint32_t))0x80f9ff5d)                 /* 4: "bag 0 has changed" to who listens (j3probe.c) */
+static void code_salt(uint8_t salt[16])
 {
-    if (j3_passrec != PR_STANDIN || !a)
+    /* This kernel starts with the same random numbers every time, so the moment is mixed in: the date to a microsecond and the running time. */
+    struct sha c;
+    struct { uint8_t r[32]; uint64_t t; uint32_t s, us; } m = { { 0 }, 0, 0, 0 };
+    uint8_t o[32];
+    aks_read_random(m.r, 32);
+    m.t = aks_uptime();
+    aks_date(&m.s, &m.us);
+    sha_init(&c);
+    sha_add(&c, code.rec, 512);
+    sha_add(&c, (const uint8_t *)&m, sizeof(m));
+    sha_end(&c, o);
+    for (uint32_t i = 0; i < 16u; i++)
+        salt[i] = o[i];
+}
+static int code_answer(uint8_t *aks, uint32_t sel, struct aks_args *a, uint32_t *ret)
+{
+    static const char blob[32] = "SM-J320FN: nothing is kept here";
+    static uint32_t busy;
+    struct pc_part part[2];
+    uint8_t salt[16];
+    void *od;
+    if (!a || !(sel == 3u || sel == 7u || sel == 8u || sel == 9u || sel == 12u || sel == 14u || sel == 15u || sel == 32u || sel == 42u))
         return 0;
-    if (sel == 14u && a->scalar_out && a->scalar_out_cnt >= 1u && (!a->scalar_in_cnt || (a->scalar_in && !(uint32_t)a->scalar_in[0]))) {
+    if (sel == 14u ? a->scalar_in_cnt && (!a->scalar_in || (uint32_t)a->scalar_in[0]) : !a->scalar_in_cnt || !a->scalar_in || (int32_t)a->scalar_in[0] > 0)
+        return 0;                       /* another key bag: Apple's code */
+    if (sel == 14u) {
+        if (!a->scalar_out || a->scalar_out_cnt < 1u)
+            return 0;
         a->scalar_out[0] = 0;
         a->scalar_out_cnt = 1;
         *ret = 0;
         return 1;
     }
-    if (sel == 3u || sel == 9u || sel == 12u || sel == 15u || sel == 42u) {     /* save, unlock, change, check: Apple's code has no such bag */
-        *ret = 0xe00002f0u;             /* not ready */
+    if (sel == 7u) {
+        if (code.kind != PR_REAL || !a->scalar_out || a->scalar_out_cnt < 1u)
+            return 0;
+        a->scalar_out[0] = code.locked ? 5u : 4u;
+        *ret = 0;
         return 1;
     }
-    return 0;
+    if (!aks[0x8c]) {
+        *ret = PC_DENIED;
+        return 1;
+    }
+    if (sel == 8u || sel == 32u) {      /* lock; without a passcode as before */
+        if (code.kind != PR_REAL)
+            return 0;
+        code.locked = 1;
+        *ret = 0;
+    } else if (sel == 3u) {             /* keybagd wants to put its bag into a file: a line of text, the record is somewhere else */
+        od = aks_osdata(blob, sizeof(blob));
+        *ret = od ? aks_hand_out(aks, od, a) : PC_IOERR;
+        return 1;
+    } else {
+        if (__atomic_exchange_n(&busy, 1u, __ATOMIC_ACQUIRE)) {
+            *ret = 0xe00002d5u;         /* another try is running on the other core */
+            return 1;
+        }
+        *ret = PC_BADARG;
+        if (a->in_desc || (a->in_cnt && !a->in))
+            ;
+        else if (sel == 15u) {
+            if (pc_unpack((const uint8_t *)a->in, a->in_cnt, part, 2) && a->scalar_out && a->scalar_out_cnt >= 1u) {
+                code_salt(salt);
+                *ret = pc_change(&code, part[0], part[1], salt, j3_passrec_store);
+                a->scalar_out[0] = passrec_word(code.rec, 20);
+                a->scalar_out_cnt = 1;
+            }
+        } else if (sel == 42u) {
+            if (pc_unpack((const uint8_t *)a->in, a->in_cnt, part, 1))
+                *ret = pc_check(&code, part[0].p, part[0].n, 0);
+        } else
+            *ret = pc_check(&code, (const uint8_t *)a->in, a->in_cnt, 1);
+        __atomic_store_n(&busy, 0u, __ATOMIC_RELEASE);
+        if (*ret || sel == 42u)
+            return 1;
+    }
+    if (*(void **)(aks + 0x78))
+        aks_tell(*(void **)(aks + 0x78), 0, 4u, 0);
+    return 1;
 }
 
 uint32_t exy_aks_request(void *aks, uint32_t sel, const struct aks_args *a, uint32_t r3)
@@ -223,7 +306,7 @@ uint32_t exy_aks_request(void *aks, uint32_t sel, const struct aks_args *a, uint
     if (a && a->scalar_in && a->scalar_in_cnt <= 16u)
         for (i = 0; i < 2u && i < a->scalar_in_cnt; i++)
             e.a[i] = (uint32_t)a->scalar_in[i];     /* before the answer: the original may use the place */
-    if (!standin(sel, (struct aks_args *)a, &ret))
+    if (!code_answer((uint8_t *)aks, sel, (struct aks_args *)a, &ret))
         ret = exy_aks_original(aks, sel, a, r3);
     e.sel = sel;
     e.pid = proc_selfpid();

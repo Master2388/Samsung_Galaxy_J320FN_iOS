@@ -1,5 +1,7 @@
 """tools/j3passcode.py against the kernel's reader (passrec.h), and with a pretended phone."""
+import hashlib
 import os
+import struct
 import subprocess
 import sys
 import tempfile
@@ -49,6 +51,22 @@ class PasscodeTests(unittest.TestCase):
             for r in (bytes(4096), jp.record(1), jp.record(2), jp.record(7), bytes(bad), b"\xff" * 4096):
                 open(f, "wb").write(r)
                 self.assertEqual(int(subprocess.run([exe, f], check=True, stdout=subprocess.PIPE).stdout), jp.kind(r))
+
+    def test_real_record(self):
+        """What the kernel stores can be checked with Python's own PBKDF2, and the tool knows and removes it."""
+        with tempfile.TemporaryDirectory() as d:
+            exe, f = d + "/t", d + "/r"
+            subprocess.run(["cc", "-std=gnu99", "-Wall", "-Wextra", ROOT + "/tests/passcode_test.c", "-o", exe], check=True)
+            subprocess.run([exe, f], check=True)
+            r = open(f, "rb").read()
+        rounds, changes = struct.unpack_from("<2I", r, 16)
+        self.assertEqual((rounds, changes, r[24:40]), (20000, 7, b"saltsaltsaltsalt"))
+        self.assertEqual(r[40:72], hashlib.pbkdf2_hmac("sha256", b"2580", r[24:40], rounds))
+        self.assertFalse(any(r[72:508]) or any(r[12:16]))
+        p = Phone(r + bytes(4096 - 512))
+        self.assertEqual(jp.kind(p.block), 2)
+        run(p, "remove")
+        self.assertEqual(p.block, bytes(4096))
 
     def test_remove(self):
         bad = bytearray(jp.record(2)); bad[100] ^= 1

@@ -226,8 +226,8 @@ static void rep_wipe_req(id self, SEL cmd, id model)
     if (model)
         wkv("WIPE_REQ model", "pendingWipe", bivar(model, "_pendingWipe"));
     wsecurity("WIPE_REQ security");
-    orig_wipe_req(self, cmd, model);
-    wmsg("WIPE_REQ exit");
+    (void)orig_wipe_req;        /* Run 283: this phone is never erased for wrong passcodes, whatever a setting or profile says */
+    wmsg("WIPE_REQ refused");
 }
 
 ORIG(sb_wipe, void_fn_t);
@@ -235,8 +235,8 @@ static void rep_sb_wipe(id self, SEL cmd)
 {
     wmsg("SB_WIPE enter");
     wsecurity("SB_WIPE security");
-    orig_sb_wipe(self, cmd);
-    wmsg("SB_WIPE exit");
+    (void)orig_sb_wipe;         /* the same, one step later */
+    wmsg("SB_WIPE refused");
 }
 
 ORIG(wipe_now, void_fn_t);
@@ -271,6 +271,52 @@ static void rep_keybag_changed(id self, SEL cmd, unsigned int state)
 }
 
 ORIG(jd_load, void_fn_t);
+/* Run 283.  SpringBoard counts wrong passcodes: from the 6th on it waits 1, 5, 15, then 60 minutes, after the 11th for ever ("connect to iTunes"), and
+ * at the 10th it erases the phone if that switch is on.  There is no iTunes here to help, so its counter never gets past the 60 minutes. */
+static void (*orig_jd_charge)(id, SEL);
+static void rep_jd_charge(id self, SEL cmd)
+{
+    Ivar iv = find_ivar(object_getClass(self), "_securityDefaults");
+    id d = iv ? object_getIvar(self, iv) : 0;
+    id n = d ? ((id (*)(id, SEL))objc_msgSend)(d, S("numberOfFailedPasscodeAttempts")) : 0;
+    if (n && ((int (*)(id, SEL))objc_msgSend)(n, S("intValue")) > 8)
+        ((void (*)(id, SEL, id))objc_msgSend)(d, S("setNumberOfFailedPasscodeAttempts:"),
+            ((id (*)(id, SEL, int))objc_msgSend)((id)objc_getClass("NSNumber"), S("numberWithInt:"), 8));
+    orig_jd_charge(self, cmd);
+}
+/* The kernel says "locked, unlocked or changed"; Apple's UserEventAgent, which is switched off here, makes the announcement of it that apps wait for. */
+extern void *dlsym(void *, const char *);
+static unsigned (*lock_post)(const char *);
+static void lock_changed(void *ref, unsigned service, unsigned type, void *arg)
+{
+    (void)ref; (void)service; (void)arg;
+    if (type == 0xe3ffd00du)
+        lock_post("com.apple.mobile.keybagd.lock_status");
+}
+static void lock_listen(void)
+{
+#define F(ret, name, args) ret (*p_##name) args = (ret (*) args)dlsym((void *)-2, #name)
+    F(void *, IOServiceMatching, (const char *));
+    F(unsigned, IOServiceGetMatchingService, (unsigned, void *));
+    F(void *, IONotificationPortCreate, (unsigned));
+    F(void, IONotificationPortSetDispatchQueue, (void *, void *));
+    F(int, IOServiceAddInterestNotification, (void *, unsigned, const char *, void (*)(void *, unsigned, unsigned, void *), void *, unsigned *));
+    F(void *, dispatch_get_global_queue, (long, unsigned long));
+#undef F
+    static unsigned note;
+    unsigned s;
+    void *port;
+    lock_post = (unsigned (*)(const char *))dlsym((void *)-2, "notify_post");
+    if (!p_IOServiceMatching || !p_IOServiceGetMatchingService || !p_IONotificationPortCreate || !p_IONotificationPortSetDispatchQueue ||
+        !p_IOServiceAddInterestNotification || !p_dispatch_get_global_queue || !lock_post)
+        return wmsg("lock_listen: missing");
+    s = p_IOServiceGetMatchingService(0, p_IOServiceMatching("AppleKeyStore"));
+    port = s ? p_IONotificationPortCreate(0) : 0;
+    if (!port)
+        return wmsg("lock_listen: no key store");
+    p_IONotificationPortSetDispatchQueue(port, p_dispatch_get_global_queue(2, 0));
+    wkv("lock_listen", "answer", (unsigned long)p_IOServiceAddInterestNotification(port, s, "IOGeneralInterest", lock_changed, 0, &note));
+}
 static void rep_jd_load(id self, SEL cmd)
 {
     wkv("JD_LOAD enter", "pendingWipe", bivar(self, "_pendingWipe"));
@@ -1700,6 +1746,8 @@ __attribute__((constructor)) static void probe_init(void)
     install_inst("SpringBoard", "wipeDeviceNow", (IMP)rep_wipe_now, (IMP *)&orig_wipe_now);
     install_inst("SBResetManager", "beginReset", (IMP)rep_begin_reset, (IMP *)&orig_begin_reset);
     install_inst("SBSyncController", "beginResetting:", (IMP)rep_begin_resetting, (IMP *)&orig_begin_resetting);
+    lock_listen();
+    install_inst("SBFDeviceLockModelJournaledDefaults", "_persistentStateQueue_beginSpeculativeFailureCharge", (IMP)rep_jd_charge, (IMP *)&orig_jd_charge);
     install_inst("SBFDeviceLockModelJournaledDefaults", "_persistentStateQueue_loadLockState", (IMP)rep_jd_load, (IMP *)&orig_jd_load);
     install_inst("SBFDeviceLockModelJournaledDefaults", "_persistentStateQueue_evaluatePendingWipe", (IMP)rep_jd_eval, (IMP *)&orig_jd_eval);
     install_inst("SBFDeviceLockModelSEP", "_refreshStateForMkbState:notify:", (IMP)rep_sep_refresh, (IMP *)&orig_sep_refresh);

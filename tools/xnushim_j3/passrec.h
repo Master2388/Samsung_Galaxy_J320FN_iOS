@@ -2,7 +2,7 @@
  * The passcode record (Run 282): 512 bytes, 8 sectors before the end of the KERNEL partition, far behind the kernel image.
  * tools/j3passcode.py removes it from TWRP; that is the way back in after a forgotten passcode.  No user data depends on it.
  * Anything that is not a whole, correct record counts as "no passcode".
- *   0 "J3PC", 4 version, 8 kind (1 stand-in for tests, 2 a real passcode: not before the way back is proven), 508 CRC-32 of the rest
+ *   0 "J3PC", 4 version, 8 kind (1 stand-in for tests, 2 a real passcode, passcode.h), 508 CRC-32 of the rest
  */
 #ifndef PASSREC_H
 #define PASSREC_H

@@ -6522,3 +6522,19 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 **Still a guess**
 - What iOS does after a successful change: saving the bag (3), the lock screen's check, and how locking the screen is announced.
 - The pull again showed wrong bits in the storage's map of free blocks (132), as in some earlier pulls after switching off; so far iOS repaired them at the next start.
+
+## Run 283 (built 28 Dec, not flashed yet): a real passcode
+
+- **The key store now answers the passcode requests itself** (`aks.c`, `passcode.h`): there is always a system key bag (14); set, change and turn off (15), check (42, 12), unlock (9), lock (8, 32), and the lock state for all programs (7, 17, 35). Apple's rule stays: only programs with the key store's permission may do this.
+- **What is stored:** a random salt and 32 bytes of PBKDF2-HMAC-SHA256 (20,000 rounds), in the record of Run 282. Not the passcode, and not how long it is. Turning the passcode off fills the 512 bytes with zeros.
+- **What it is worth:** iOS asks for it. The storage is not encrypted, so it does not protect against someone who has the phone in TWRP; there the record can be removed, and a short code could be found by trying all of them.
+- **iOS writes outside `/var` for the first time:** `j3_passrec_store` in `emmc.c` knows the one place itself (LBA 200696, no caller can name another), writes only over an empty block or our own record, and reads it back. If that fails, nothing changes and Settings gets an error.
+- **After a restart the phone is locked,** but we still say "was unlocked since the start". Nothing is encrypted, so no service has to wait for the first unlocking.
+- **Wrong tries:** SpringBoard counts them and waits 1, 5, 15, then 60 minutes from the sixth on (Apple's own table). Changed in `j3probe.c`: its counter stops there, so the phone is never disabled for ever, and both steps that would erase the phone after wrong tries are refused, also with "Erase Data" switched on. "Erase All Content and Settings" is not touched.
+- **Announcing a change:** the kernel sends Apple's own message for it. Apple's `UserEventAgent`, which passes it on to the apps, is switched off here, so `j3probe.c` in SpringBoard does that (`com.apple.mobile.keybagd.lock_status`).
+- **`keybagd` saves its key bag after each change (3).** It gets a line of text without any secret, and the device description now says that Apple's erasable storage does not exist (`no-effaceable-storage`), so it uses a plain file.
+- **Logged:** request numbers, answers and record kind, as before. Never the passcode, never its length.
+- **Tests on the Mac:** `tests/passcode_test.c` (known hash values, cut-off and lying data blocks, set, change, turn off, failed writes, restart, many wrong tries, damaged records) and `tests/test_passcode.py` (Python's own PBKDF2 finds the same check value; the TWRP command knows and removes the record). 21 unit tests OK.
+- **Not proven yet:** everything on the phone. Guesses: that the lock screen shows the keypad, that Settings accepts the answers, and that one check takes about 0.15 s.
+- **Way back:** in TWRP, `python3 tools/j3passcode.py remove`. Until this works, only a made-up code.
+- Kernel and SYSTEM (`libj3probe.dylib` only) change.

@@ -170,6 +170,9 @@ DT_SET = {
 }
 
 DT_RENAME = {
+    # Run 283: keybagd may save its key bag in a plain file; Apple's erasable storage chip does not exist here.  Both entries are empty flags, and
+    # the old one is about Apple's partition driver, which has no disk here.
+    ("defaults", "no-lwvm-offset-mgmt"): "no-effaceable-storage",
     ("device-tree", "secure-root-prefix"): "x-secure-root-prefix",
     ("arm-io", "bus-timeout"): "x-bus-timeout",
 }
