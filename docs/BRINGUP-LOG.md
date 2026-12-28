@@ -6663,3 +6663,18 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - The build now always runs the graphics, memory and picture tests in the 1 GB form too.
 - KERNEL (only the list of allowed programs) and SYSTEM (only the graphics library) change against Run 287.
 - 23 unit tests and all C tests OK. **Not proven:** everything on the phone. Way back: kernel and SYSTEM of Run 286.
+
+### Result of Run 288 (pull 290): 1 GB of memory works; the display stood still once
+
+- **1 GB works:** lock screen, wallpaper, all pictures right, Wi-Fi and the rest as before. Safari kept its page while other apps were used. At least 508 MiB stayed free in every reading; no drawing job failed in 33,000 or more.
+- **Automatic lock on the charger works.** So the value `LOCK_PREFS` found again for `SBDontDimOrLockOnAC` does no harm.
+- **Maps crashed once and the phone stood still for up to a minute** (19:54:57 to 19:55:53 UTC in the log). Proven: the main thread of Maps waited in `CA::Context::commit_transaction` for an answer from `backboardd`, at 0 processor time,
+  and `backboardd` drew almost nothing in that time. iOS ended Maps after about 20 s (watchdog). SpringBoard went on, memory was free. **Not known:** what `backboardd` waited for, and whether the new memory layout has to do with it.
+- **Satellite:** new tiles are black first, then get lighter. The finished pictures are right. Not looked into yet; whether it was so before is not known.
+- **Passcode screen, from the user's photo:** the title stands 106 points from the top as before (it hangs on the screen, not on the keypad), now close to the dots. Emergency and Cancel are 72 points below the 0.
+
+## Run 289 (built 28 Dec, not flashed yet): passcode title and buttons, a watcher for the display server
+
+- `rep_title_y`: the title goes up by the same 20 points as the keys. `rep_pad_buttons`: Emergency, Cancel and Delete another 16 points up.
+- `gpu/ios-gl/bb_stuck.h`: every 1.5 s it looks at the threads of `backboardd`; one that has not moved for three looks goes to the log once, with the time. Only code addresses, no content. For finding the cause; comes out again later.
+- KERNEL (only the list of allowed programs) and SYSTEM (two files) change. 23 unit tests and all C tests OK (new: `stuck`). **Not proven:** everything on the phone.

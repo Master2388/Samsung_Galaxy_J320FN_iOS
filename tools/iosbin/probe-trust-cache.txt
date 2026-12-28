@@ -23,12 +23,12 @@ a884c943e9723e97fea7f09e6977aca6c814143a
 923c5e44a6a03c4a324f348a5629235b1f671daf
 # /usr/libexec/j3touchd (Run267: no touches at the ear)
 f1936ac70ebf7f1b24903567f7212c4b2a0d70ef
-# /usr/lib/libj3probe.dylib (Run287: keypad 20 points higher)
-8fb96dc0cfe01362657f61acf7a8b04d446968c0
+# /usr/lib/libj3probe.dylib (Run289: passcode title and buttons higher)
+55a1f34cf79306bcdb7079074a1681c5cec87b28
 # /usr/libexec/j3gltest (Run161: OpenGL ES test, speed breakdown)
 f3aef2965aa300c433c398fd7a3763d484268f5b
-# Mali400GLDriverEX.bundle (Run288: graphics memory in the 1 GB layout)
-74b236efeb86bcec590f94913d2ba201111f37af
+# Mali400GLDriverEX.bundle (Run289: tells where backboardd waits)
+8a50a65f0f688d06d06d29e962db82e8b5c7da40
 # /Applications/Tips.app/Tips (Run269: the cube, steered by tilt, tools/cube)
 51b79dd5c1b40284a98e2427c182ad0577662094
 # /usr/lib/libj3wifid.dylib (Run200: also Wi-Fi passwords in memory when the keychain fails)

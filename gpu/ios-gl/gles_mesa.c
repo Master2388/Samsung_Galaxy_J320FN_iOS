@@ -69,6 +69,7 @@ static int is_backboardd_proc(void);
 #ifdef J3_PROFILE
 #include "bb_sampler.h"
 #endif
+#include "bb_stuck.h"
 /* An app's standard error goes nowhere: its lines go to Library/Logs/j3gl.log in its own folder, at most 256 KB a start. */
 static void app_log(const char *b, size_t n)
 {
@@ -1320,6 +1321,7 @@ static int flush_current_fbo_iosurf(char tag)
                 }
                 if (!s->shown)
                     bb_copy_back(s->surf, src_lres);
+                bb_stuck_start();
                 g_pictures++;
                 if (g_sc_log < 24u) {
                     uint32_t t1 = now_ms();

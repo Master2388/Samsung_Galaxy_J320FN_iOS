@@ -1009,11 +1009,32 @@ static void stop_reconnect_loops(void)
  * most of the services behind them are disabled.  Remove both when the port is fast enough. */
 /* Run 284: iOS takes every screen higher than 568 points for an iPhone 6 (667).  Ours has 640, so the passcode keypad sat about 10 points
  * below the middle.  Title, buttons, Emergency and Delete all hang on this one number. */
+#define PAD_UP 20.0f
 static float (*orig_pad_top)(id, SEL);
 static float rep_pad_top(id self, SEL cmd)
 {
     float y = orig_pad_top(self, cmd);
-    return y > 20.0f ? y - 20.0f : y;      /* Run 284: 10, still a little low; Run 287: 20 */
+    return y > PAD_UP ? y - PAD_UP : y;    /* Run 284: 10, still a little low; Run 287: 20 */
+}
+/* Run 289: the title hangs on the top of the screen, not on the keypad: it has to go up as far as the keys.  Emergency, Cancel and Delete go up
+ * with the keys, but keep the distance of a higher screen; 16 points more put them in the middle between the 0 and the edge (photo of Run 288). */
+static float (*orig_title_y)(id, SEL, BOOL), (*orig_title_y2)(id, SEL, BOOL);
+static float rep_title_y(id self, SEL cmd, BOOL tall) { float y = orig_title_y(self, cmd, tall); return tall && y > PAD_UP ? y - PAD_UP : y; }
+static float rep_title_y2(id self, SEL cmd, BOOL tall) { float y = orig_title_y2(self, cmd, tall); return tall && y > PAD_UP ? y - PAD_UP : y; }
+struct j3_affine { float a, b, c, d, tx, ty; };
+static void (*orig_pad_buttons)(id, SEL);
+static void rep_pad_buttons(id self, SEL cmd)
+{
+    static const char *const names[] = { "_cancelButton", "_backspaceButton", "_emergencyCallButton" };
+    struct j3_affine up = { 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, -16.0f };
+    unsigned i;
+    orig_pad_buttons(self, cmd);
+    for (i = 0; i < 3; i++) {
+        Ivar iv = class_getInstanceVariable(object_getClass(self), names[i]);
+        id b = iv ? *(id *)((char *)self + ivar_getOffset(iv)) : 0;
+        if (b && responds(b, "setTransform:"))
+            ((void (*)(id, SEL, struct j3_affine))objc_msgSend)(b, S("setTransform:"), up);
+    }
 }
 ORIG(user_idle, void0_step_fn_t);
 /* Words from tools/xnushim_j3/disp.c: magic, dark, times off, times on again, requests, empty frames. */
@@ -1799,6 +1820,9 @@ __attribute__((constructor)) static void probe_init(void)
     install_inst("FBApplicationProcessWatchdogPolicy", "watchdogIntervalForProcess:eventContext:", (IMP)rep_wd_interval, (IMP *)&orig_wd_interval);
     install_inst("SBTelephonyManager", "_serverConnectionDidError:", (IMP)rep_ct_error, (IMP *)&orig_ct_error);
     install_inst("SBUIPasscodeLockViewWithKeypad", "_numberPadOffsetFromTopOfScreen", (IMP)rep_pad_top, (IMP *)&orig_pad_top);
+    install_inst("SBUIPasscodeLockNumberPad", "_configureAdditionalButtons", (IMP)rep_pad_buttons, (IMP *)&orig_pad_buttons);
+    install_class("SBFLockScreenMetrics", "pinKeypadStatusTitleBaselineOffset:", (IMP)rep_title_y, (IMP *)&orig_title_y);
+    install_class("SBFLockScreenMetrics", "pinKeypadStatusTitleBaselineOffsetIncludingSubtitle:", (IMP)rep_title_y2, (IMP *)&orig_title_y2);
     install_inst("SBBacklightController", "autoLockPrefsChanged", (IMP)rep_lock_prefs, (IMP *)&orig_lock_prefs);
     install_inst("SBBacklightController", "_userEventsDidIdle", (IMP)rep_user_idle, (IMP *)&orig_user_idle);
     install_inst("SBApplication", "autoLaunchIfNecessaryOnBootOrInstall:", (IMP)rep_autolaunch, (IMP *)&orig_autolaunch);
