@@ -1,5 +1,6 @@
 /* Host test for the checks in tools/xnushim_j3/mali.c. */
 #define J3_HOST_TEST
+#include "../gpu/ios-gl/pool.h"
 #include "../tools/xnushim_j3/mali.c"
 #include <assert.h>
 #include <stdio.h>
@@ -15,6 +16,11 @@ static uint32_t walk(uint32_t va)
 int main(void)
 {
     uint32_t used = 0, s, n = 0, b = POOL_PA + APP_POOL;
+    /* the graphics library must find the same addresses (Run 287: it did not, black screen) */
+    assert(J3_POOL_LEN == POOL_LEN && J3_POOL_VA == POOL_VA);
+    for (uint32_t k = 0; k < CLIENTS; k++)
+        assert(j3_pool_of(POOL_PA + k * APP_POOL) == POOL_PA);
+    assert(j3_pool_of(POOL_PA + POOL_LEN - 1u) == POOL_PA && !j3_pool_of(POOL_PA - 1u) && !j3_pool_of(POOL_PA + POOL_LEN));
     struct pp_submit p = {0};
     uint64_t va;
     {   /* an app's geometry job stays in its own memory */

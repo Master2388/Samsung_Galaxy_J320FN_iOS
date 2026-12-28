@@ -6647,3 +6647,18 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - Kernel with `J3_MEM=max` (see Run 285, whose first image was never flashed and is replaced by this one): programs get 898 MiB instead of 386. The TWRP check showed Linux using the same upper memory.
 - `rep_pad_top`: 20 points above Apple's value for the iPhone 6 instead of 10. SYSTEM changes only in `libj3probe.dylib`.
 - 23 unit tests and all C tests OK, the memory tests also in the 1 GB form. **Not proven:** everything on the phone.
+
+### Result of Run 287 (pull 289): iOS runs with 1 GB, but the screen stays black
+
+- The user saw a black screen. **iOS itself was running:** lock screen loaded after 57 s, touch worked, sound service up, and the log goes on until 91 s, when the user went to TWRP. 678 MiB were free. No crash report.
+- **Cause, proven by the log:** every drawing job was refused with "bad argument" (0xe00002c2), from the first picture on. The kernel had moved the graphics memory to 0xc0000000, but the graphics library still had
+  0xa0000000 in two places (`drm_mali.c`, `gles_mesa.c`) and worked out chip addresses 16 MiB too low. Our mistake: the library was not looked at when the memory moved, and no test compared the two sides.
+- `LOCK_PREFS` found a value for `SBDontDimOrLockOnAC` again. Guess: iOS's own registered default; to be seen when the phone locks on the charger.
+- The keypad height was not seen.
+
+## Run 288 (built 28 Dec, not flashed yet): graphics library knows the 1 GB layout
+
+- `gpu/ios-gl/pool.h`: one place for the addresses, used by both files. `mali_test.c` checks it against the kernel's numbers in both layouts; with a wrong address the test fails.
+- The build now always runs the graphics, memory and picture tests in the 1 GB form too.
+- KERNEL (only the list of allowed programs) and SYSTEM (only the graphics library) change against Run 287.
+- 23 unit tests and all C tests OK. **Not proven:** everything on the phone. Way back: kernel and SYSTEM of Run 286.

@@ -19,6 +19,7 @@
 #include <dlfcn.h>
 #include <time.h>
 #include "mach_threads.h"
+#include "pool.h"
 #include <sys/time.h>
 
 extern uint32_t mali_iokit_conn;
@@ -1281,7 +1282,7 @@ static int flush_current_fbo_iosurf(char tag)
                 src_lres->levels[0].stride == 2880u &&
                 (s->pt->format == PIPE_FORMAT_B8G8R8A8_UNORM || s->pt->format == PIPE_FORMAT_B8G8R8X8_UNORM)) {
                 uint32_t pa = (uint32_t)src_lres->bo->offset + src_lres->levels[0].offset;
-                if (pa >= 0xa0000000u && pa < 0xbc000000u && (pa & 0xfffu) == 0u)
+                if (j3_pool_of(pa) && (pa & 0xfffu) == 0u)
                     direct_pa = pa;
             }
             if (direct_pa) {

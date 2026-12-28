@@ -17,6 +17,7 @@
 #include <xf86drm.h>
 #include <lima_drm.h>
 #include "mali_abi.h"
+#include "pool.h"
 
 #define MALI_FAKE_DRM_FD 999
 
@@ -168,8 +169,8 @@ static void drm_klog(const char *s)
 
 static uint32_t mali_va_base(void)
 {
-    if (mali_work_pa >= 0xa0000000u && mali_work_pa < 0xbc000000u)
-        return 0x04000000u + (mali_work_pa - 0xa0000000u);
+    if (j3_pool_of(mali_work_pa))
+        return J3_POOL_VA + (mali_work_pa - j3_pool_of(mali_work_pa));
     if (mali_work_pa >= 0x56000000u && mali_work_pa < 0x5f000000u)
         return 0x04000000u + (mali_work_pa - 0x56000000u);
     return 0x04000000u;
