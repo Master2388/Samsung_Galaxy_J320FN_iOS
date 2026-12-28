@@ -6142,7 +6142,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - Values: nothing 0, hand about 3 cm away 24 to 27, touching the glass 134. Near from 18 on, far again below 12 (device tree). The interrupt line (GPIO 95) is low while something is near.
 - So the guess from the first check was right: it read 0 because it was off.
 
-## Run 265 (built 28 Dec, not flashed yet): screen off at the ear
+## Run 265 (flashed 28 Dec, KERNEL and SYSTEM, started 02:10:37): screen off at the ear
 
 - **Read on the Mac:** `backboardd` finds no separate proximity sensor and then takes the event from the touch screen's sender, which `j3touchd` already is. It listens only while iOS wants the sensor, and it tells any program that asks whether that is so. No Apple program is patched for this.
 - **Kernel** (`prox.h`, `battery.c`): the sensor hangs on two GPIO lines of its own, so the I2C signals are made by hand. It is on only while iOS wants it. First writes to this chip from our side: the same five registers and values as Samsung's driver, read back once. After that only the near/far line is looked at, ten times a second. After five failures it is left alone.
