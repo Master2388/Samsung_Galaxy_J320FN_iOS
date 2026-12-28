@@ -6761,3 +6761,7 @@ The user asked for a game (Angry Birds 8.0.0) to be installed. iOS here has no A
 - To check before the next app attempt: owner and mode of new files, the installer's check in full, one new thing per run.
 - `tools/dev/sbstack.py` (new) names the functions in a stuck SpringBoard stack.
 - Next: back to a start that works, then find out whether two or four cores make the difference.
+
+## Back to Run 291 (flashed 29 Dec, KERNEL and SYSTEM, started 00:31): two cores
+
+- After the hang of Run 293 the phone has Run 291's kernel and system again, both read back and compared. Whether it starts normally is still to be seen.
