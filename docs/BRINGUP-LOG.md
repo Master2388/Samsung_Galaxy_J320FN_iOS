@@ -6329,7 +6329,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - "kept back" in the `[APP]` lines is a number of times since the start, not a time.
 - **Next:** note single slow pictures with where their time went and the app in front; split Maps' time; find which passes make the extra jobs.
 
-## Run 274 (built 28 Dec, not flashed yet): notes about single slow pictures
+## Run 274 (flashed 28 Dec, KERNEL and SYSTEM, started 13:54:49): notes about single slow pictures
 
 - Only measuring; how things are drawn does not change. `gpu/ios-gl/slowpic.h`, `app_sampler.h`; test `tests/slowpic_test.c`.
 - **`[SLOW]` lines** in `backboardd`'s log and in each app's `j3gl.log`: a picture that came 20 to 250 ms after the one before, with the time of day, the time for handing jobs to the kernel and waiting for the chip, processor time, draw calls, app pictures copied, and for each drawing job its size, target, start and whether it began with the old content of its target (`L`). Every 120th quick picture is noted too (`[QUICK]`). At most 15 lines in 10 s, so that the last test still has room.
