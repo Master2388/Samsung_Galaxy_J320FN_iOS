@@ -23,8 +23,8 @@ a884c943e9723e97fea7f09e6977aca6c814143a
 923c5e44a6a03c4a324f348a5629235b1f671daf
 # /usr/libexec/j3touchd (Run267: no touches at the ear)
 f1936ac70ebf7f1b24903567f7212c4b2a0d70ef
-# /usr/lib/libj3probe.dylib (Run284: automatic lock always, keypad 10 points higher)
-2a8df5bb823ed5cb62b9d0f1b4da845c597ae871
+# /usr/lib/libj3probe.dylib (Run286: old lock settings removed)
+6917a349519f26a24d710e6c313cad0cf6d0a3cc
 # /usr/libexec/j3gltest (Run161: OpenGL ES test, speed breakdown)
 f3aef2965aa300c433c398fd7a3763d484268f5b
 # Mali400GLDriverEX.bundle (Run282: key store requests and the passcode record in the log)

@@ -1025,6 +1025,29 @@ static void rep_user_idle(id self, SEL cmd)
     if (disp_ok()) { if (n++ < 40) wtime("IDLE_LOCK"); orig_user_idle(self, cmd); return; }
     if (n++ < 10) wtime("IDLE_LOCK skipped");
 }
+/* Run 286.  In the Setup days horizon.c saved "never dim", "do not dim or lock on the charger" and "lock screen on for an hour".  They were still there
+ * and won over Settings > General > Auto-Lock (Run 284).  Every loading of the lock times goes through this method: throw our old values away first, once. */
+static void (*orig_lock_prefs)(id, SEL);
+static void rep_lock_prefs(id self, SEL cmd)
+{
+    static const char *const ours[] = { "SBAutoDimTime", "SBDontDimOrLockOnAC", "defaultLockScreenDimInterval", "SBAutoLockTime" };
+    static BOOL done;
+    id ud = done ? 0 : m0((id)objc_getClass("NSUserDefaults"), "standardUserDefaults");
+    if (ud) {
+        unsigned i, gone = 0;
+        done = 1;
+        for (i = 0; i < sizeof(ours) / sizeof(ours[0]); i++) {
+            id key = ((id (*)(id, SEL, const char *))objc_msgSend)((id)objc_getClass("NSString"), S("stringWithUTF8String:"), ours[i]);
+            if (!key || !((id (*)(id, SEL, id))objc_msgSend)(ud, S("objectForKey:"), key))
+                continue;
+            ((void (*)(id, SEL, id))objc_msgSend)(ud, S("removeObjectForKey:"), key);
+            gone |= 1u << i;
+        }
+        wkv("LOCK_PREFS old values", "removed", gone);
+        if (gone) mb0(ud, "synchronize");
+    }
+    orig_lock_prefs(self, cmd);
+}
 typedef void (*void_bool_fn_t)(id, SEL, BOOL);
 ORIG(autolaunch, void_bool_fn_t);
 static void rep_autolaunch(id self, SEL cmd, BOOL boot)
@@ -1776,6 +1799,7 @@ __attribute__((constructor)) static void probe_init(void)
     install_inst("FBApplicationProcessWatchdogPolicy", "watchdogIntervalForProcess:eventContext:", (IMP)rep_wd_interval, (IMP *)&orig_wd_interval);
     install_inst("SBTelephonyManager", "_serverConnectionDidError:", (IMP)rep_ct_error, (IMP *)&orig_ct_error);
     install_inst("SBUIPasscodeLockViewWithKeypad", "_numberPadOffsetFromTopOfScreen", (IMP)rep_pad_top, (IMP *)&orig_pad_top);
+    install_inst("SBBacklightController", "autoLockPrefsChanged", (IMP)rep_lock_prefs, (IMP *)&orig_lock_prefs);
     install_inst("SBBacklightController", "_userEventsDidIdle", (IMP)rep_user_idle, (IMP *)&orig_user_idle);
     install_inst("SBApplication", "autoLaunchIfNecessaryOnBootOrInstall:", (IMP)rep_autolaunch, (IMP *)&orig_autolaunch);
     install_inst("BBLocalDataProviderStore", "loadAllDataProvidersAndPerformMigration:", (IMP)rep_bb_load, (IMP *)&orig_bb_load);
