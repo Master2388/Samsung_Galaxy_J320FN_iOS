@@ -184,3 +184,45 @@ int exy_aks_unwrap_key(void *aks, void *uc, int32_t bag, uint32_t keyclass,
     *out_len = plen;
     return 0;
 }
+
+/* Every request of a program goes through 0x80fa204c (this, number, arguments).  We come first, let the original answer (exy_aks_original,
+ * taps.S) and note number, program, answer and two plain numbers.  See aks_listen.h for what is never noted. */
+#include "aks_listen.h"
+struct aks_args { uint32_t version, selector, wake, *async, async_cnt; const uint64_t *scalar_in; uint32_t scalar_in_cnt; };   /* the start of IOExternalMethodArguments */
+extern uint32_t exy_aks_original(void *aks, uint32_t sel, const struct aks_args *a, uint32_t r3);
+static struct al_ring heard;
+static uint32_t heard_lock;
+#define proc_selfpid  ((uint32_t (*)(void))0x802a72c9)
+#define proc_selfname ((void (*)(char *, int))0x802a7451)
+
+uint32_t exy_aks_request(void *aks, uint32_t sel, const struct aks_args *a, uint32_t r3)
+{
+    struct al_event e = { 0 };
+    uint32_t i, ret;
+    if (a && a->scalar_in && a->scalar_in_cnt <= 16u)
+        for (i = 0; i < 2u && i < a->scalar_in_cnt; i++)
+            e.a[i] = (uint32_t)a->scalar_in[i];     /* before the answer: the original may use the place */
+    ret = exy_aks_original(aks, sel, a, r3);
+    e.sel = sel;
+    e.pid = proc_selfpid();
+    e.ret = ret;
+    proc_selfname(e.who, sizeof(e.who));
+    if (__atomic_exchange_n(&heard_lock, 1u, __ATOMIC_ACQUIRE))
+        heard.lost++;                   /* the other core is writing: never wait here */
+    else {
+        al_put(&heard, &e);
+        __atomic_store_n(&heard_lock, 0u, __ATOMIC_RELEASE);
+    }
+    return ret;
+}
+
+/* For the graphics service (mali.c, request 56): the whole list.  Returns its size, 0 if there is no room. */
+uint32_t j3_aks_heard(void *out, uint32_t room)
+{
+    uint32_t i;
+    if (room < sizeof(heard))
+        return 0;
+    for (i = 0; i < sizeof(heard) / 4u; i++)
+        ((uint32_t *)out)[i] = ((const volatile uint32_t *)&heard)[i];
+    return sizeof(heard);
+}

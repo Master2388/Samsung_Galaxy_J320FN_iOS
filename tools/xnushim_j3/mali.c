@@ -1161,6 +1161,13 @@ uint32_t exy_mali_external_method(void *self, uint32_t sel, struct ext_args *a, 
         a->scalar_out_cnt = 4;
         return j3_sound_call(op, a->struct_in, a->struct_in_cnt, a->scalar_out) ? KR_IO : KR_OK;
     }
+    if (sel == 56u) {                   /* requests to the key store, for the log (Run 280); no data, so no passcode */
+        extern uint32_t j3_aks_heard(void *out, uint32_t room);
+        if (!is_named("backboardd", 11u) || !a->struct_out)
+            return KR_BAD_ARG;
+        a->struct_out_cnt = j3_aks_heard(a->struct_out, a->struct_out_cnt);
+        return a->struct_out_cnt ? KR_OK : KR_BAD_ARG;
+    }
     if (sel == 52u) {                   /* what is switched on: read only */
         if (allowed() != 2 || !a->scalar_out || a->scalar_out_cnt < 16u)
             return KR_BAD_ARG;

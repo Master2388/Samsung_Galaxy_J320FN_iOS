@@ -129,6 +129,8 @@ void kperf_log(const char *fmt, ...)
     }
 }
 
+#include "aks_log.h"
+
 __attribute__((format(printf, 1, 2)))
 void mali_log(const char *fmt, ...);
 void mali_log(const char *fmt, ...)
@@ -1354,6 +1356,7 @@ static int flush_current_fbo_iosurf(char tag)
                                      cpu1 - cpu0, draws, g_tex_n[0] - up0, (g_tex_t[0] - up_t0) / 33u);
                             cpu0 = cpu1; up0 = g_tex_n[0]; up_t0 = g_tex_t[0];
                             slow_picture(m);
+                            aks_log_start();
                             tl_picture();
                             tl_event('E', 0);
                         }

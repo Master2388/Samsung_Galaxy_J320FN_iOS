@@ -6446,3 +6446,14 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - No new drawing errors in the log of the screen's program, no crash line, no wrong bitmap blocks.
 - **In the code:** the test is off and its start time is corrected; the phone still has the test until the next build.
 - **With this every point of the graphics list has been dealt with.** What stays for the Speed step: Maps at about 22 pictures a second, passes that read their own target, and the waiting when apps close.
+
+## Run 280 (built 28 Dec, not flashed yet): listening to the key store, first step to a passcode
+
+- **What it is for:** iOS goes through the steps of adding a passcode, but none is set. This run shows which requests its programs make then, and what our key store answers.
+- **How** (`aks.c`, `aks_listen.h`, `taps.S`): every request of a program goes through one function of Apple's key store (0x80fa204c). We come first, let Apple's code answer as before, and note the number of the request, the program, the answer and two plain numbers (handles and flags). The graphics driver in `backboardd` fetches the list twice a second and writes `[AKS]` lines.
+- **Never noted, not even as a length: the data blocks.** The passcode is only in them (checked in Apple's code for requests 5, 9, 12, 15 and 42).
+- **Numbers of the requests** (from `MobileKeyBag`): 2 new key bag, 3 save, 6 load, 5 make it the system's, 7 lock state, 8 lock, 9 unlock the phone, 12 unlock a bag, 13 lock a bag, 15 change the secret, 17 and 35 state of the phone, 30 and 31 write and read the settings, 33 to 37 and 51 to 54 stash, 38 token, 42 check the passcode.
+- **Nothing changes for iOS:** a passcode still cannot be set in this run.
+- **Also:** the test of Run 279 is off, so the chip runs at 384 MHz again. The timeline of Run 277 is off too; it stopped the drawing thread for a moment 250 times a second.
+- **Not proven yet:** everything on the phone. Danger: all programs that need keys go through the new code; with a mistake there the phone would hang while starting. Way back: Run 278 from TWRP.
+- Kernel and SYSTEM (the graphics driver only) change.

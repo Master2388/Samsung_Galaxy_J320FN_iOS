@@ -4,7 +4,10 @@
 #define TL_LINES 1000u                  /* in all, about 400 bytes each; an app's log ends at 256 KB anyway */
 static struct tl g_tl;
 static volatile uint32_t tl_thread;
-static uint32_t tl_done;                /* enough lines: no more events */
+#ifndef J3_TIMELINE
+#define J3_TIMELINE 0                   /* 1 to measure again: it stops the drawing thread for a moment 250 times a second */
+#endif
+static uint32_t tl_done = !J3_TIMELINE; /* enough lines: no more events */
 
 static void tl_write(const char *b, uint32_t n)
 {
@@ -97,6 +100,8 @@ static void tl_picture(void)
     static uint32_t started;
     static __thread uint32_t me;
     pthread_t t;
+    if (!J3_TIMELINE)
+        return;
     if (!me)
         me = mach_thread_self();        /* kept: a thread that has ended only makes the questions fail */
     tl_thread = me;

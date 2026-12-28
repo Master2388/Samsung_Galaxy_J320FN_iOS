@@ -103,3 +103,16 @@ exy_idle_wait:
         pop     {r0-r3, r12, lr}
 1:      b       0x800c8390
         .ltorg
+
+/* The key store's own answer to a request: the first 8 bytes of 0x80fa204c, which our hook replaced, then the rest of it. */
+        .thumb
+        .balign 4
+        .thumb_func
+        .global exy_aks_original
+exy_aks_original:
+        push    {r4, r5, r6, r7, lr}
+        add     r7, sp, #12
+        push.w  {r8, r10, r11}
+        ldr.w   r12, =0x80fa2055
+        bx      r12
+        .ltorg
