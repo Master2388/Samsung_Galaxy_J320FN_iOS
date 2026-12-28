@@ -44,7 +44,7 @@ int main(void)
     assert(!px_switch(0) && regs[3] == 1 && regs[4] == 0x4310);
     assert(starts == 2 + 5 + 2 + 1 && stops == 1 + 5 + 1 + 1 && scl && sda);
     present = 0;
-    assert(px_switch(1) && px_word(8, &v) && scl && sda);      /* no chip: an error, and both lines are free again */
+    assert(px_switch(1) && px_bad == (1u | 3u << 4 | 1u << 8) && px_word(8, &v) && scl && sda);      /* no chip: an error, and both lines are free again */
     puts("prox OK");
     return 0;
 }

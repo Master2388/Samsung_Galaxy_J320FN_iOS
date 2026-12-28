@@ -392,10 +392,12 @@ static void *near_watch(void *arg)
     while (wanted && conn) {
         uint32_t now = wanted() != 0;
         if (now != last) {
-            uint64_t in = now;
-            int kr = call(conn, 54, &in, 1, 0, 0, 0, 0, 0, 0);
-            if (lines++ < 100u)
-                LOG("proximity: wanted %u, kernel says %x\n", now, kr);
+            uint64_t in = now, o[8] = { 0 };
+            uint32_t n = 8;
+            int kr = call(conn, 54, &in, 1, 0, 0, o, &n, 0, 0);
+            if (lines++ < 100u)         /* the numbers are from the time before this request: see px_log in battery.c */
+                LOG("proximity: wanted %u, kernel says %x; power %x pins %x %x %x %x loops %x lines %x failure %x\n", now, kr, (uint32_t)o[0], (uint32_t)o[1],
+                    (uint32_t)o[2], (uint32_t)o[3], (uint32_t)o[4], (uint32_t)o[5], (uint32_t)o[6], (uint32_t)o[7]);
             last = kr ? ~0u : now;
         }
         usleep(400000);

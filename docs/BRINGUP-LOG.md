@@ -6151,3 +6151,14 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Voice Memos** (`memoprox.h`): nothing in this port asks for the sensor yet, because there are no phone calls. So Voice Memos now asks for it while a recording plays through the earpiece. That is our addition, made with iOS's public switch.
 - **Tests on the Mac:** the bus code against a simulated chip, also with no chip there; Voice Memos asks only for the earpiece and stops asking afterwards; all other host tests.
 - **Not proven yet:** everything on the phone; whether iOS's "active" answer covers this kind of request; whether SpringBoard's darkening for the ear reaches our screen driver as the power button's does.
+
+### Result of Run 265: rotation in every direction, the proximity sensor did not answer
+
+- **Rotation (user, log):** works; iOS was now also told "top to the right" (twice), which was missing in Run 264. The Home Screen does not turn: normal for iOS 9 on an iPhone of this size.
+- **Wi-Fi (user):** works, also after the change to its GPIO writes.
+- **Screen off at the ear (user):** did not happen.
+- **Log:** the way through iOS works. Voice Memos asked, iOS wanted the sensor four times, the kernel was told each time. The kernel then got no answer from the chip and gave up after five tries, as meant.
+- **Suspected cause 1:** Samsung's kernel makes a line an output and then writes 0, every time. Our code wrote the 0 once, while the line was still an input. If the chip ignores that, the lines never went low.
+- **Suspected cause 2:** the four pins may be set up differently without Samsung's kernel. In TWRP they are GPIO, the two bus lines with pull-ups.
+- Storage clean (0 wrong blocks).
+- **Next:** both repaired in the code; `tools/sensors/proxtest.c` runs the same bus code in TWRP and can show whether cause 1 is real.

@@ -160,6 +160,7 @@ void j3_gpio_bits(uintptr_t reg, uint32_t mask, int set)
 }
 #ifndef J3_BATTERY
 void j3_prox_want(uint32_t on) { (void)on; }
+void j3_prox_read(uint64_t *out) { (void)out; }
 void j3_battery_start(void) { }
 int j3_torch_set(uint32_t want) { (void)want; return -1; }
 #else
@@ -369,12 +370,23 @@ static int chg_write(uint32_t reg, uint32_t v) { return bus_write(SM5701_ADDR, r
 #define PX_LED_BANK  0x400u             /* GPIO 141; Wi-Fi uses other bits of it */
 #define PMIC_PD28    0x810u             /* bit 10: vdd28 off */
 #define VDD28_PD     (1u << 10)
+#define PIN_PA       0x402a0000u
+static const uint32_t px_pin[4][2] = {  /* GPIO 8, 10: GPIO with pull-up; 95; 141; as Samsung's kernel has them in TWRP */
+    { 0x3cu, 0x000820bau }, { 0x44u, 0x000820bau }, { 0x248u, 0x00082032u }, { 0x2a4u, 0x00082031u } };
+static uint32_t px_log[8];              /* for j3touchd's log: power before, pins before, loops for 5 us, failure */
+void j3_prox_read(uint64_t *out) { uint32_t i; for (i = 0; i < 8u; i++) out[i] = px_log[i]; }
 static uintptr_t px_gpio;
 static uint32_t px_loops = 60u, acc_says, px_says;
 static volatile uint32_t px_want;
 void j3_prox_want(uint32_t on) { px_want = on; }
 static const uint32_t px_line[2] = { 1u << 8, 1u << 10 };
-static void px_pull(int line, int low) { j3_gpio_bits(px_gpio + PX_BANK + GPIO_DIR, px_line[line], low); }      /* its output is always 0 */
+/* Output and then 0, every time, as Samsung's kernel does it.  Run 265 wrote the 0 only once, while the line was still an input. */
+static void px_pull(int line, int low)
+{
+    j3_gpio_bits(px_gpio + PX_BANK + GPIO_DIR, px_line[line], low);
+    if (low)
+        j3_gpio_bits(px_gpio + PX_BANK + GPIO_DATA, px_line[line], 0);
+}
 static uint32_t px_read(void) { return !!(rd(px_gpio + PX_BANK) & px_line[0]); }
 static void px_wait(void)               /* about 5 us */
 {
@@ -389,10 +401,20 @@ static void says(void) { *(volatile uint32_t *)(commpage_ptr + ACC_SHARE_OFF + 4
 static int px_ready(void)
 {
     uint32_t i, k, t, pd, best = 0;
+    uintptr_t pin;
     if (px_gpio)
         return 0;
     if (j3_pmic_read(PMIC_PD28, &pd) || (pd & VDD28_PD && j3_pmic_write(PMIC_PD28, pd & ~VDD28_PD)))
         return -1;
+    px_log[0] = pd;
+    pin = bat_io_map(PIN_PA, 0x1000u);
+    if (!pin)
+        return -1;
+    for (i = 0; i < 4u; i++) {
+        px_log[1u + i] = rd(pin + px_pin[i][0]);
+        if (px_log[1u + i] != px_pin[i][1])
+            wr(pin + px_pin[i][0], px_pin[i][1]);
+    }
     px_gpio = bat_io_map(GPIO_PA, 0x1000u);
     if (!px_gpio)
         return -1;
@@ -401,7 +423,7 @@ static int px_ready(void)
             (void)rd(px_gpio + PX_BANK);
         best = i > best ? i : best;
     }
-    px_loops = best / 200u + 1u;
+    px_log[5] = px_loops = best / 200u + 1u;
     for (i = 0; i < 2u; i++) {
         j3_gpio_bits(px_gpio + PX_BANK + GPIO_DIR, px_line[i], 0);
         j3_gpio_bits(px_gpio + PX_BANK + GPIO_MASK, px_line[i], 1);
@@ -420,17 +442,17 @@ static int px_ready(void)
 static int prox_step(void)
 {
     static uint32_t on, fails, since;
-    uint32_t want = px_want, i;
+    uint32_t want = px_want;
     if (want != on && fails < 5u) {
         if (px_ready()) {
             fails++;
         } else {
-            for (i = 0; i < 2u; i++)    /* what the two lines give when pulled: 0 */
-                j3_gpio_bits(px_gpio + PX_BANK + GPIO_DATA, px_line[i], 0);
             if (want)
                 j3_gpio_bits(px_gpio + PX_LED_BANK, 1u << 13, 1);
+            px_log[6] = rd(px_gpio + PX_BANK) & 0xffffu;    /* both lines free: bits 8 and 10 must be 1 */
             if (px_switch((int)want)) {
                 fails++;
+                px_log[7] = px_bad;
             } else {
                 fails = 0;
                 on = want;
