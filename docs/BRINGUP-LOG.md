@@ -6749,3 +6749,15 @@ The user asked for a game (Angry Birds 8.0.0) to be installed. iOS here has no A
 - Build: `tools/iosbin/build_install.sh`; the stub `libSystem` gained `pread`/`read`/`lseek`/`fsync`.
 
 **Not proven yet:** everything on the phone — whether the helper reads CACHE under iOS, whether `installd` accepts the ad-hoc app, and whether the icon appears and the game runs. The log to read next time is `/var/log/j3install.log`. The four-core kernel (Run 292) is unchanged.
+
+### Result of Run 293 (pull 295): stuck on the Apple logo, Angry Birds not installed
+
+- **User:** the phone stayed on the Apple logo.
+- **Proven:** the kernel and iOS's services started. SpringBoard's main thread then waited for good in `TCCAccessPreflight` (reached from the address book, IMCore and IMAVCore while a class was being set up): it had asked the permission service `tccd` and no answer came. 29 of its 30 samples, up to the end, show that wait. `tccd` was there and used no processor time any more.
+- **Never before:** the kept log holds 176 starts. Eight others show this wait, each in a single sample.
+- **Suspicion, not proven:** four cores. This was the second start with them, and in the first one (Run 292) Clock also hung while the phone was idle. A lost message or wake-up between cores would fit both. The new helper cannot be ruled out, but it left no log and is in none of the process lists.
+- **Mistakes in the build:** `com.j3.install.plist` belongs to user 501 (launchd wants root; our others have it) and `j3install` is not executable (our others are). So the helper probably never ran. The entry above states how `installd` treats the app as if it were known; it is only read from names in the program: which of its checks refuse an ad-hoc signature was not worked out.
+- `CACHE` was overwritten without a copy of what was in it. The notes list it as scratch space; the kernel here does not use it.
+- To check before the next app attempt: owner and mode of new files, the installer's check in full, one new thing per run.
+- `tools/dev/sbstack.py` (new) names the functions in a stuck SpringBoard stack.
+- Next: back to a start that works, then find out whether two or four cores make the difference.

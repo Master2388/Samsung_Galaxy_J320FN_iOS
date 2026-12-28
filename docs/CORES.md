@@ -38,3 +38,5 @@ The way back is the two-core kernel; only KERNEL changes.
 Run 292 tests it by itself: the kernel of Run 291 with four cores in place of two, nothing else changed. Then compare: opening apps, scrolling, a 3D city, battery use.
 
 **Run 292, 28 Dec:** all four cores run and the phone feels much smoother to the user. Only about five and a half minutes long; Clock hung once for 24 s, cause open. Heat and use on battery are not tested.
+
+**Run 293, 29 Dec:** the second start with four cores stuck on the Apple logo: SpringBoard waited for an answer from `tccd` that never came, which none of the 174 recorded starts before Run 292 did. Four cores are the main suspect, not proven. Do not use them for normal use until this is understood.

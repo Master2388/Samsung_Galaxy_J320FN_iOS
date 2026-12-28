@@ -70,7 +70,7 @@ As of Run 292 (28 December 2026). The number in brackets is the test run in whic
 |---|---|
 | Being worked on | GPS |
 | Sensors | tilt in websites and in apps without OpenGL. This phone has no compass, gyroscope or light sensor |
-| Speed | apps take about a second to open; often 35 to 50 pictures a second, fewer at busy moments; 3D cities take a while to load; cores 3 and 4 run (292, short test, Clock hung once) |
+| Speed | apps take about a second to open; often 35 to 50 pictures a second, fewer at busy moments; 3D cities take a while to load; cores 3 and 4 run but are not reliable yet (292; the next start hung) |
 | Power | deep sleep (about 221 mA with the screen off and Wi-Fi on, Run 225), charging controlled by iOS (the phone charges by itself), battery percentage in the status bar. Shutting down before the battery is empty is built in, but not proven |
 | Security | the storage is not encrypted, so the passcode does not protect it against someone with TWRP. After six different wrong codes the phone makes you wait one minute (Run 286); the longer waits are not tried |
 | Music | songs can only be put on the phone with a build, one so far. Plus and minus on Apple headphones do nothing (a signal of Apple's own that this sound chip cannot hear); the phone's volume buttons work |
