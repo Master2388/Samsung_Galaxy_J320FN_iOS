@@ -6279,7 +6279,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Log of Run 271 (pull 273):** Photos opened and closed normally, nothing crashed. `assetsd` started once, stayed alive and used about 2.5 seconds of processor time in all. At the start iOS's own check repaired a wrong length of our `SpringBoard.log`, as after cutting iOS off for TWRP; the pull itself is clean.
 - **App Store:** the older logs show it opening on 23 December without a crash; how it looked is not noted.
 
-## Run 272 (built 28 Dec, not flashed yet): each app gets its own graphics memory map
+## Run 272 (flashed 28 Dec, KERNEL only, started 13:18:16): each app gets its own graphics memory map
 
 - **Before:** all programs' drawing jobs ran on one map (page directory) of the graphics memory. The kernel checked where a job writes its picture, but not every address inside the job's own commands, so a faulty or hostile app could reach another app's pictures.
 - **Now** (`mali.c`, `chip.h`): each program has its own directory. It holds the program's own part of the memory and its own shared pictures, nothing else. A place for a shared picture that belongs to another app reads as an empty page.
