@@ -138,6 +138,7 @@ tools/xnushim_j3/          the drivers: display, eMMC, touch, buttons, battery,
                            proximity sensors
 tools/iosbin/              helper programs for iOS, trust cache lists
 tools/sound/, tools/sensors/  test programs for TWRP
+tools/motion/              the motion sensor for apps
 gpu/ios-gl/                OpenGL ES driver bundle (Mesa) and its test program
 tools/ios_fw.py, ios_dmg.py  decrypt your own IPSW locally
 tools/j3flash_diff.py      writes only the changed blocks

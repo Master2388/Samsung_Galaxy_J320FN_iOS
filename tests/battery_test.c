@@ -10,6 +10,14 @@ int main(void)
     /* motion sensor: chip x -> y of the phone, chip y -> -x; -128 must not turn over */
     assert(acc_word(64, 0, 0) == (1u << 24 | 64u << 8) && acc_word(0, (uint8_t)-64, 5) == (1u << 24 | 64u | 5u << 16));
     assert((acc_word(0, 0x80, 0) & 0xffu) == 127 && (acc_word(0, 64, 0) & 0xffu) == (uint8_t)-64);
+    {   /* for apps: upright (chip x = 1 g) is y = -1 g, screen up is z = -1 g, top to the left (chip y = -1 g) is x = -1 g; the lowest four bits are flags */
+        uint64_t v = acc_fine(0x400f, 0, 0, 1);
+        assert((int16_t)(v >> 16) == -1024 && !(uint16_t)v && !(uint16_t)(v >> 32) && v >> 48 == 1);
+        v = acc_fine(0, 0xc001, 0x4000, 0x10002);
+        assert((int16_t)v == -1024 && !(uint16_t)(v >> 16) && (int16_t)(v >> 32) == -1024 && v >> 48 == 2);
+        v = acc_fine(0x8000, 0x8000, 0x7ff0, 0);
+        assert((int16_t)v == -2048 && (int16_t)(v >> 16) == 2048 && (int16_t)(v >> 32) == -2047);
+    }
     /* torch: this phone's registers, chip revision 9 */
     assert(j3_torch_reg(0x09, 0xe4, 3, 1, 9, 0x1e4) == 0xe5 && j3_torch_reg(0x09, 0xe4, 3, 0, 9, 0x1e4) == 0xe1);
     assert(j3_torch_reg(0x09, 0xe4, 3, 1, 4, 0x1e4) == 0xe1 && j3_torch_reg(0x09, 0xe5, 0, 1, 9, 0x1e4) == 0xe4);

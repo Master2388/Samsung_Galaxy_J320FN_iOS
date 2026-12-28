@@ -481,9 +481,24 @@ static int prox_step(void)
 
 /* The motion sensor: five times a second while the screen is lit, else suspended.  1 = working.  After five failures in a row it is left alone. */
 extern volatile uint32_t j3_dark;       /* disp.c */
+/* An app asks for the motion sensor (mali.c, selector 55): read 30 times a second until nobody has asked for a second. */
+static volatile uint32_t mo_want, mo_at;
+static uint64_t mo_now __attribute__((aligned(8)));
+static int mo_fast(void) { return mo_want && ticks() - mo_at < 32768u; }
+void j3_motion_read(uint64_t *out)
+{
+    uint64_t v = __atomic_load_n(&mo_now, __ATOMIC_RELAXED);
+    uint32_t i;
+    mo_at = ticks();
+    __asm__ volatile("" ::: "memory");
+    mo_want = 1;
+    for (i = 0; i < 4u; i++)
+        out[i] = v >> (16u * i) & 0xffffu;
+}
 static int acc_step(void)
 {
-    static uint32_t on, fails, n;
+    static uint32_t on, fails, n, bw, fine, told;
+    uint32_t fast = (uint32_t)mo_fast();
     volatile uint32_t *o = (volatile uint32_t *)(commpage_ptr + ACC_SHARE_OFF);
     uint32_t x = 0, y = 0, z = 0, id = 0;
     if (fails >= 5u || !i2c2)
@@ -498,14 +513,34 @@ static int acc_step(void)
     }
     if (!on) {
         if (bus_read(ACC_ADDR, ACC_ID, 1, &id) || id != 0xfau || bus_write(ACC_ADDR, ACC_MODE, 0) || bus_write(ACC_ADDR, ACC_RANGE, 3u) ||
-            bus_write(ACC_ADDR, ACC_BW, 8u)) {
+            bus_write(ACC_ADDR, ACC_BW, ACC_BW_SLOW)) {
             acc_says = ++fails << 28 | id;  /* for the log: no reading, but what the chip said */
             return 0;
         }
         on = 1;
+        bw = ACC_BW_SLOW;
         return 1;                       /* its first values are not ready yet */
     }
-    if (bus_read(ACC_ADDR, 3u, 1, &x) || bus_read(ACC_ADDR, 5u, 1, &y) || bus_read(ACC_ADDR, 7u, 1, &z)) {
+    if (!fast)
+        mo_want = 0;
+    if (bw != (fast ? ACC_BW_APPS : ACC_BW_SLOW)) {
+        bw = fast ? ACC_BW_APPS : ACC_BW_SLOW;
+        (void)bus_write(ACC_ADDR, ACC_BW, bw);          /* without it the values only follow more slowly */
+    }
+    if (fast) {                         /* low byte first: the chip then keeps the high one that belongs to it */
+        if (bus_read(ACC_ADDR, 2u, 2, &x) || bus_read(ACC_ADDR, 4u, 2, &y) || bus_read(ACC_ADDR, 6u, 2, &z)) {
+            fails++;
+            on = 0;
+            acc_says = fails << 28;
+            return 0;
+        }
+        __atomic_store_n(&mo_now, acc_fine(x, y, z, ++fine), __ATOMIC_RELAXED);
+        fails = 0;
+        if (ticks() - told < 6000u)     /* j3touchd goes on at its own speed */
+            return 1;
+        told = ticks();
+        x >>= 8; y >>= 8; z >>= 8;
+    } else if (bus_read(ACC_ADDR, 3u, 1, &x) || bus_read(ACC_ADDR, 5u, 1, &y) || bus_read(ACC_ADDR, 7u, 1, &z)) {
         fails++;
         on = 0;
         acc_says = fails << 28;
@@ -701,14 +736,14 @@ static void bat_step(void *p0, void *p1)
             if (!charger_same())
                 bat_poll();
         }
-        if (!acc || ticks() - acc_at >= 6000u) {
+        if (!acc || mo_fast() || ticks() - acc_at >= 6000u) {
             acc_at = ticks();
             acc = acc_step();
         }
         prox = prox_step();
     }
     __atomic_store_n(&busy, 0u, __ATOMIC_RELEASE);
-    bat_deadline(torch_want != ts.want && bt && !(bt->err & 12u) ? 20u : prox ? 100u : acc ? 200u : 1000u, 1000000u, &dl);
+    bat_deadline(torch_want != ts.want && bt && !(bt->err & 12u) ? 20u : acc && mo_fast() ? 31u : prox ? 100u : acc ? 200u : 1000u, 1000000u, &dl);
     bat_tc_enter(bat_tc, 0u, 0u, 0u, (uint32_t)dl, (uint32_t)(dl >> 32), 0u, 0u, 1u);
 }
 

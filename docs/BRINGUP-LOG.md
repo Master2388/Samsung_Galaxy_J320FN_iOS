@@ -6204,7 +6204,12 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Not reported:** touches at the ear, and the power button afterwards.
 - Storage clean (0 wrong blocks), no crash reports from this run.
 
-## Plan for Run 268: the motion sensor for apps
+## Run 268 (built 28 Dec, not flashed yet): the motion sensor for apps
 
-- **Read on the Mac:** `UIAccelerometer` (old apps) and apps with CoreMotion both end in `CMMotionManager`, which looks for Apple's sensor and finds none.
-- **Test app:** a small level app supplied by the user, unencrypted, 32-bit, `UIAccelerometer`. It is not in this repository.
+- **Read on the Mac:** `UIAccelerometer` (old apps) and apps with CoreMotion both end in `CMMotionManager`, which looks for Apple's sensor and finds none here.
+- **Kernel** (`accel.h`, `battery.c`, `mali.c`): while an app asks, the sensor is read 30 times a second with all 12 bits (1024 steps for 1 g), otherwise five times a second as before. A second after the last question it goes back. New selector 55, open to every app, as the sensor is on every iPhone.
+- **`libj3motion.dylib`** (`tools/motion`): loaded by the app. It says that there is a sensor and hands the readings to Apple's own code, which passes them to the app. Its log holds a few tilt values and nothing else.
+- **Only for apps that load it.** No gyroscope and no compass, because the phone has none, so CoreMotion's "device motion" stays unavailable.
+- **Test app:** a small level app supplied by the user, unencrypted, made for the oldest iPhones (ARMv6), with `UIAccelerometer`. It takes the place of the cube in Tips, because a new app would need a change to iOS's app list. The app itself is not in this repository.
+- **Tests on the Mac:** the turning and signs of the axes, who gets readings and how often; all other host tests.
+- **Not proven yet:** everything on the phone, also whether iOS 9 starts such an old program here.

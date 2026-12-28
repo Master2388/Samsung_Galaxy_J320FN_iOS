@@ -17,3 +17,13 @@ static __attribute__((unused)) uint32_t acc_word(uint32_t x, uint32_t y, uint32_
 {
     return (uint8_t)acc_neg(y) | (x & 0xffu) << 8 | (z & 0xffu) << 16 | 1u << 24;
 }
+
+/* For apps (Run 268): all 12 bits, 1024 for 1 g, as iOS counts them: the pull of the earth, so upright is y = -1 g and screen up is z = -1 g.
+ * lo, hi: registers 2/3, 4/5, 6/7.  Bits 0-15 x, 16-31 y, 32-47 z, 48-63 a counter. */
+#define ACC_BW_SLOW  8u         /* 7.8 Hz */
+#define ACC_BW_APPS  10u        /* 31 Hz */
+static __attribute__((unused)) int32_t acc_12(uint32_t v) { return (int32_t)(int16_t)(v & 0xfff0u) / 16; }
+static __attribute__((unused)) uint64_t acc_fine(uint32_t x, uint32_t y, uint32_t z, uint32_t n)
+{
+    return (uint64_t)(uint16_t)acc_12(y) | (uint64_t)(uint16_t)-acc_12(x) << 16 | (uint64_t)(uint16_t)-acc_12(z) << 32 | (uint64_t)(n & 0xffffu) << 48;
+}
