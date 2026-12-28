@@ -6764,4 +6764,4 @@ The user asked for a game (Angry Birds 8.0.0) to be installed. iOS here has no A
 
 ## Back to Run 291 (flashed 29 Dec, KERNEL and SYSTEM, started 00:31): two cores
 
-- After the hang of Run 293 the phone has Run 291's kernel and system again, both read back and compared. Whether it starts normally is still to be seen.
+- After the hang of Run 293 the phone has Run 291's kernel and system again, both read back and compared. **User:** the lock screen works. One good start with two cores after the hang with four; that fits the suspicion against four cores but does not prove it, because the helper of Run 293 went away in the same step.
