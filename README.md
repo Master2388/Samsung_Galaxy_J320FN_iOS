@@ -60,7 +60,7 @@ As of Run 288 (28 December 2026). The number in brackets is the test run in whic
 | Photos and wallpapers | Photos opens and works, a wallpaper can be chosen in Settings (271). Taking photos needs the camera, which does not work yet |
 | Motion sensor in apps | tilt, shown with a level app (268); apps that draw with OpenGL, such as 3D games, get it by themselves (269), no game tried yet |
 | Buttons and light | Home, volume, power, "slide to power off" (229), flashlight (160) |
-| Hardware | two CPU cores (152), 491 MiB of memory for iOS, 4.9 GB of storage (161), battery level and charging symbol (155) |
+| Hardware | two CPU cores (152), 1 GB of memory for iOS (288), 4.9 GB of storage (161), battery level and charging symbol (155) |
 | Passcode | set, change and turn off in Settings; the lock screen asks for it, also after a restart (283). A forgotten one is removed from TWRP with `python3 tools/j3passcode.py remove`, without losing data |
 | Settings > About | model, serial number, Wi-Fi address (198) |
 
@@ -107,6 +107,7 @@ kernel is built.
 | `J3_VAR=big` | 4.9 GB for apps and data, on `userdata` (which must be prepared for it first) |
 | `J3_CPUS=2` | second CPU core |
 | `J3_MEM=big` | 491 MiB for iOS instead of 418 MiB |
+| `J3_MEM=max` | 1 GB for iOS, the most its kernel takes |
 | `J3_BATTERY=1` | battery gauge and charger, reading only |
 | `J3_GPU_TEST=1..3` | switch the graphics chip on; 2 adds a colour fill, 3 a triangle |
 | `J3_GL=1`, `2` | 1: offer the graphics chip to a test program; 2: iOS itself (`backboardd`) draws with it (needs `J3_GPU_TEST`) |
