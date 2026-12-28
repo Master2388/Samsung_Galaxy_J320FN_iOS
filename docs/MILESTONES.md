@@ -150,7 +150,7 @@ What works, with run numbers, is listed in the [README](../README.md#what-works-
 
 * Sound (Spreadtrum codec over ADI, details in `SOUND.md`): **done (Run 263)**. Speaker, earpiece, microphone, vibration, headphones,
   headset microphone and its middle button work, and Music plays a whole song.
-* Sensors: the screen turns with the phone (**done, Run 264**). At the ear the proximity sensor works and iOS is told (Run 266), but the screen stays lit.
+* Sensors: the screen turns with the phone (**done, Run 264**). The screen goes dark at the ear (**done, Run 267**). Left: apps that read the motion sensor themselves.
 * Settings > General > About with Wi-Fi address, serial number and model name (**done, Run 198**). All three are read or
   set on the phone itself; the real address and serial number never go into this repository.
 
@@ -163,7 +163,7 @@ Things that share hardware or iOS services are done together. Risky parts still 
 | 1. Maps and graphics | **done (Run 216)**: streets, names, place pages, Satellite (Run 215), quicker tiles, more graphics memory for Maps, no stretched icons, Wi-Fi strength in the status bar |
 | 2. Power (paused, comes back after batch 4) | **Done:** panel sleep (Run 218), brightness slider (Run 220), idle cores rest (Runs 223, 224), timers on time (Runs 225, 226). **Built in, not proven:** Wi-Fi power saving (Run 228), shutting down before the battery is empty (Run 229). **Left:** Wi-Fi lost after 37 minutes with the screen off, automatic lock, processor speed, unused modem parts, deep sleep, then charging control (in a run of its own, reading only at first) with the battery percentage in the status bar |
 | 3. Sound and vibration | **done (Run 263)**. Not possible: plus and minus of Apple headphones |
-| 4. Sensors and GPS (**now**) | turning the screen with the phone (**done, Run 264**), screen off at the ear (in progress), own position in Maps |
+| 4. Sensors and GPS (**now**) | turning the screen with the phone (**done, Run 264**), screen off at the ear (**done, Run 267**), the motion sensor for apps, own position in Maps |
 | 5. Speed | 3D cities load quicker (keep unpacked photos), faster storage, cores 3 and 4, smoother scrolling, quicker opening of apps |
 | 6. App fixes and passcode | **passcode** (see below), choosing a wallpaper in Settings, Notes at the iCloud sign-in, apps with black bars, Wi-Fi networks without a password, saving time changes to the clock, separate graphics memory tables for each app |
 | 7. Apple Account and USB | signing in with an Apple Account (iCloud, App Store); **USB in iOS**, so that a Mac or PC sees the phone (music, photos, backups, logs without TWRP) |

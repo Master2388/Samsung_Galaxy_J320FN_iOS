@@ -6196,3 +6196,15 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 
 - Settings goes through all the steps of adding a passcode, but in the end none is set.
 - Fits the code: `aks.c` always answers "no passcode set". Not traced further; planned in batch 6.
+
+### Result of Run 267: the screen goes dark at the ear
+
+- **User:** the screen goes dark at the ear now.
+- **Log:** near six times and far five times, all sent, no failures. The panel reported its light off during the test. The sensor was switched off when the memo ended.
+- **Not reported:** touches at the ear, and the power button afterwards.
+- Storage clean (0 wrong blocks), no crash reports from this run.
+
+## Plan for Run 268: the motion sensor for apps
+
+- **Read on the Mac:** `UIAccelerometer` (old apps) and apps with CoreMotion both end in `CMMotionManager`, which looks for Apple's sensor and finds none.
+- **Test app:** a small level app supplied by the user, unencrypted, 32-bit, `UIAccelerometer`. It is not in this repository.
