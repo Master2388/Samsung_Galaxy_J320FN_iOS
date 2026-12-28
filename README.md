@@ -67,7 +67,7 @@ As of Run 271 (28 December 2026). The number in brackets is the test run in whic
 
 | Area | What |
 |---|---|
-| Being worked on | GPS |
+| Being worked on | finishing the graphics chip; then a passcode, then GPS |
 | Sensors | tilt in websites and in apps without OpenGL. This phone has no compass, gyroscope or light sensor |
 | Speed | apps take about a second to open; often 35 to 50 pictures a second, fewer at busy moments; 3D cities take a while to load; cores 3 and 4 |
 | Power | deep sleep (about 221 mA with the screen off and Wi-Fi on, Run 225), automatic lock, charging controlled by iOS (the phone charges by itself), battery percentage in the status bar. Shutting down before the battery is empty is built in, but not proven |
