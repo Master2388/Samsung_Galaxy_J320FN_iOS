@@ -41,21 +41,21 @@ supply your own legal iOS 9.3.5 IPSW and stock firmware/backups.
 
 ## What works and what does not
 
-As of Run 271 (28 December 2026). The number in brackets is the test run in which it was first seen working.
+As of Run 272 (28 December 2026). The number in brackets is the test run in which it was first seen working.
 
 ### Works
 
 | Area | What |
 |---|---|
 | System | Lock Screen, Home Screen, search, keyboard, app switcher (172), Control Center (163, opened by a workaround), wallpaper (167), date and time from the phone's own clock (159) |
-| Apps | Settings, Calculator, Clock with stopwatch, timers and alarm (177, 246), Calendar, Health, Notes, Weather, Stocks (204), Safari (205), Voice Memos (251), Music (263) |
+| Apps | Settings, Calculator, Clock with stopwatch, timers and alarm (177, 246), Calendar, Health, Notes, Weather, Stocks (204), Safari (205), Voice Memos (251), Music (263). App Store: opens and shows apps in Top Charts (272); not Featured or Explore, installing not tried |
 | Maps | streets and names, Satellite (215), place pages (211), 3D cities with their photos (256) |
 | Wi-Fi, 2.4 GHz | list of networks (196), WPA2 with password (202), internet in apps (204), a connection that lasts (206), saved passwords (200) |
 | Sound | speaker (237), volume buttons and slider (238, 240), lock click and charging sound (243), microphone (251), earpiece (252), pause and play in Control Center and on the Lock Screen (254) |
 | Music | a whole song without gaps (263) |
 | Headphones | left and right, volume, noticed when plugged in or pulled out (258), headset microphone (260), middle button for pause and play (263) |
 | Vibration | ringtones and alerts (244) |
-| Graphics chip | puts the screen together (162) and draws for apps with OpenGL, such as Maps; a test cube reached 56 pictures a second (184) |
+| Graphics chip | puts the screen together (162) and draws for apps with OpenGL, such as Maps; a test cube reached 56 pictures a second (184). Each app has a graphics memory map of its own (272) |
 | Screen | off and on with the panel asleep (218), brightness slider (219), turns with the phone, rotation lock (264), goes dark at the ear while a voice memo plays through the earpiece (267) |
 | Photos and wallpapers | Photos opens and works, a wallpaper can be chosen in Settings (271). Taking photos needs the camera, which does not work yet |
 | Motion sensor in apps | tilt, shown with a level app (268); apps that draw with OpenGL, such as 3D games, get it by themselves (269), no game tried yet |
@@ -71,11 +71,11 @@ As of Run 271 (28 December 2026). The number in brackets is the test run in whic
 | Sensors | tilt in websites and in apps without OpenGL. This phone has no compass, gyroscope or light sensor |
 | Speed | apps take about a second to open; often 35 to 50 pictures a second, fewer at busy moments; 3D cities take a while to load; cores 3 and 4 |
 | Power | deep sleep (about 221 mA with the screen off and Wi-Fi on, Run 225), automatic lock, charging controlled by iOS (the phone charges by itself), battery percentage in the status bar. Shutting down before the battery is empty is built in, but not proven |
-| Security | passcode: Settings goes through the steps, but none is set. Apps also share one set of graphics memory tables |
+| Security | passcode: Settings goes through the steps, but none is set |
 | Music | songs can only be put on the phone with a build, one so far. Plus and minus on Apple headphones do nothing (a signal of Apple's own that this sound chip cannot hear); the phone's volume buttons work |
-| Apps | Notes crashed once at the iCloud sign-in (206), the Camera app does not start, Maps crashed once while starting (269), not seen since the fix in 270 |
+| Apps | Notes crashed once at the iCloud sign-in (206), the Camera app does not start, Maps crashed once in Run 272; the cause is found, the fix (Run 273) is not tested yet |
 | Wi-Fi | networks without a password or with WPA3 only; the connection was lost once after about 37 minutes with the screen off (227) |
-| Clock | time changes made in iOS are not saved to the phone's clock |
+| Clock | time changes made in iOS are not saved to the phone's clock, and iOS does not correct the time over the internet yet (19 s ahead after five days) |
 | Not started | Bluetooth, mobile network, camera, NFC, USB in iOS, Apple Account sign-in |
 
 ## Build and install iOS

@@ -249,6 +249,8 @@ void wrap_WaitSync(void *sync, GLbitfield flags, uint32_t tlo, uint32_t thi);
 #include "gl_disp_entries.h"
 #include "tex_fresh.h"
 #include "texstat.h"
+#include "ctx_life.h"
+#include "glapi/glapi/glapi.h"
 
 #define MAX_CTX     32
 #define MAX_IOSURF  512
@@ -272,6 +274,7 @@ struct mali_gles_ctx {
     GLuint dirty_fbo_id;
     uint32_t dirty_fbo_gen;
     struct pipe_resource *dirty_fbo_pt;
+    struct ctx_life life;
 };
 
 struct iosurf_binding {
@@ -438,11 +441,30 @@ static void clear_fast_path_locked(void)
     __atomic_store_n(&g_fast_ctx, (struct mali_gles_ctx *)NULL, __ATOMIC_RELEASE);
 }
 
+/* Another thread deleted this thread's context: Mesa must not look at it any more. */
+static uint32_t g_ctx_forgotten;
+static void forget_dead_ctx_locked(void)
+{
+    if (!life_gone_locked())
+        return;
+    _mesa_glapi_set_dispatch(NULL);
+    _mesa_glapi_set_context(NULL);
+    tls_cur_gli = NULL;
+    tls_cur_ctx = NULL;
+    if (++g_ctx_forgotten <= 8u)
+        mali_log("[MALI] context deleted by another thread, forgotten here (%u)\n", g_ctx_forgotten);
+}
+
 static void mali_ensure_current_by_gli(void *gli_ctx)
 {
-    if (!gli_ctx || gli_ctx == tls_cur_gli)
+    if (!gli_ctx || (gli_ctx == tls_cur_gli && life_quiet()))
         return;
     pthread_mutex_lock(&gles_mtx);
+    forget_dead_ctx_locked();
+    if (gli_ctx == tls_cur_gli) {
+        pthread_mutex_unlock(&gles_mtx);
+        return;
+    }
     struct mali_gles_ctx *c = find_ctx_locked(gli_ctx);
     if (c && !g_tramp_fast.targets) {
         int bb_ne = is_backboardd_proc();
@@ -482,6 +504,8 @@ static void mali_ensure_current_by_gli(void *gli_ctx)
         __atomic_store_n(&g_tramp_fast.targets, (void *const *)g_tramp_targets, __ATOMIC_RELEASE);
     }
     struct st_context *st = c ? c->st : NULL;
+    struct ctx_life *old = c && st ? life_leave_locked() : NULL;
+    uint32_t number = c ? c->life.number : 0;
     pthread_mutex_unlock(&gles_mtx);
     if (c && st) {
         st_api_make_current(st, NULL, NULL);
@@ -489,6 +513,7 @@ static void mali_ensure_current_by_gli(void *gli_ctx)
         tls_cur_ctx = c;
         uintptr_t tid = fast_cur_tid();
         pthread_mutex_lock(&gles_mtx);
+        life_arrived_locked(old, &c->life, number);
         /* Keep fast-path active only while a single thread uses GL; once a second thread
          * enters, latch g_multi_tid and permanently clear fast globals so gl_tramp.S /
          * fast_cur_ctx() use TLS with zero cross-thread torn reads. */
@@ -732,6 +757,7 @@ void *mali_gles_create_context(void *gli_ctx, void *shared_st, void *sharegroup)
         pthread_mutex_unlock(&gles_mtx);
         return NULL;
     }
+    forget_dead_ctx_locked();
     struct mali_gles_ctx *slot = NULL;
     for (int i = 0; i < MAX_CTX; i++) {
         if (!g_ctxs[i].st) {
@@ -766,6 +792,7 @@ void *mali_gles_create_context(void *gli_ctx, void *shared_st, void *sharegroup)
         slot->gli_ctx = gli_ctx;
         slot->sharegroup = sharegroup;
         slot->st = st;
+        life_born_locked(&slot->life);
         slot->sw = -1;
         slot->sh = -1;
     }
@@ -777,7 +804,13 @@ void mali_gles_destroy_context(void *gli_ctx)
 {
     struct st_context *old_st = NULL;
     pthread_mutex_lock(&gles_mtx);
-    struct mali_gles_ctx *c = find_ctx_locked(gli_ctx);
+    forget_dead_ctx_locked();
+    struct mali_gles_ctx *c;
+    while ((c = find_ctx_locked(gli_ctx)) && c->life.leaving) {     /* another thread is just changing away from it */
+        pthread_mutex_unlock(&gles_mtx);
+        usleep(200);
+        pthread_mutex_lock(&gles_mtx);
+    }
     if (c) {
         clear_fast_path_locked();
         old_st = c->st;
@@ -786,7 +819,9 @@ void mali_gles_destroy_context(void *gli_ctx)
             st_api_make_current(NULL, NULL, NULL);
             tls_cur_gli = NULL;
             tls_cur_ctx = NULL;
+            life_cur = NULL;
         }
+        life_dead_locked(&c->life);
         for (int i = 0; i < g_fbo_hi; i++) {
             if (g_fbos[i].used && g_fbos[i].ctx == c)
                 g_fbos[i].used = 0;
@@ -814,10 +849,14 @@ void mali_gles_destroy_context(void *gli_ctx)
         rebuild_iosurf_fbo_mask_locked();
         g_iosurf_gen++;
     }
+    struct ctx_life *own = old_st ? life_leave_locked() : NULL;     /* Mesa changes away from this thread's context and back */
     pthread_mutex_unlock(&gles_mtx);
     if (old_st) {
         mali_wait_idle();
         st_destroy_context(old_st);
+        pthread_mutex_lock(&gles_mtx);
+        life_arrived_locked(own, life_cur, life_cur_number);
+        pthread_mutex_unlock(&gles_mtx);
     }
 }
 

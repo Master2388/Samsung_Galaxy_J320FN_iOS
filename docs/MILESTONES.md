@@ -163,7 +163,7 @@ This order was chosen on 28 December and goes before the table below it.
    * every app on the phone and the Home Screen has been opened, scrolled and closed, and is drawn correctly; every fault found is fixed;
    * no black bars in apps that should fill the screen (**done, Run 270**, for Apple's apps);
    * scrolling and opening apps no longer stutter because of the graphics driver;
-   * each app has its own graphics memory tables, so that no app can read another's pictures;
+   * each app has its own graphics memory tables, so that no app can read another's pictures (**done, Run 272**);
    * the driver recovers by itself after a hang (built in Run 208, never needed so far, so never tested).
 2. **Passcode** (see below).
 3. **GPS** (`GPS.md`).
@@ -183,7 +183,7 @@ Things that share hardware or iOS services are done together. Risky parts still 
 | 3. Sound and vibration | **done (Run 263)**. Not possible: plus and minus of Apple headphones |
 | 4. Sensors and GPS (GPS after graphics and passcode) | turning the screen with the phone (**done, Run 264**), screen off at the ear (**done, Run 267**), the motion sensor for apps (**done, Run 269**), own position in Maps |
 | 5. Speed | 3D cities load quicker (keep unpacked photos), faster storage, cores 3 and 4, smoother scrolling, quicker opening of apps |
-| 6. App fixes and passcode | **passcode** (see below), choosing a wallpaper in Settings and Photos (**both done, Run 271**), Notes at the iCloud sign-in, Wi-Fi networks without a password, saving time changes to the clock, separate graphics memory tables for each app |
+| 6. App fixes and passcode | **passcode** (see below), choosing a wallpaper in Settings and Photos (**both done, Run 271**), Notes at the iCloud sign-in, Wi-Fi networks without a password, saving time changes to the clock, correct time over the internet (Apple's `timed`) |
 | 7. Apple Account and USB | signing in with an Apple Account (iCloud, App Store); **USB in iOS**, so that a Mac or PC sees the phone (music, photos, backups, logs without TWRP) |
 | Later | the rest of M6 |
 

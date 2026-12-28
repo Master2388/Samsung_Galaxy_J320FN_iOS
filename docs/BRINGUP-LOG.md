@@ -6288,3 +6288,20 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Tests on the Mac:** every page that each of five programs can reach, twice, also after they had everything; 3,000 changes on a simulated chip that refuses a new directory while it runs, with units that do not stop, sleeps and restarts in between.
 - **Not proven yet:** everything on the phone. The danger is a wrong or frozen picture. Way back: the kernel of Run 271 from TWRP. The log counts the changes and the units that had to be reset.
 - Only the kernel changes; SYSTEM is the one of Run 271.
+
+**Result of Run 272.** Each app's own graphics memory map works.
+
+- **Confirmed by the user:** everything looked and acted normal (Home Screen, Maps, the cube, changing between them, screen off and on).
+- **Log (pull 274):** 67,281 drawing jobs, 0 failed, no fault. 6,226 changes from one program's map to another's, and no memory unit had to be reset.
+- **App Store:** opens, draws properly and shows apps in Top Charts. Featured says that it is not available in the store of the region that is set. Explore shows an error about an empty answer (cause not known). Without an Apple Account; installing is not tested.
+- **Clock:** about 30 s ahead in iOS by the user's estimate. Measured in TWRP: the clock chip is 19 s ahead of the Mac, whose own time was right within 0.3 s. The chip was last set in Run 159, about five days ago. Nothing corrects the time in iOS, because Apple's time service (`timed`) is switched off in our system image. Whether iOS itself also counts a little too fast is open.
+- **Maps crashed once** (13:21:30) and opened again. Not caused by this run: an app crashed at the same kind of place in the log of Run 251. See Run 273.
+
+## Run 273 (built 28 Dec, not flashed yet): contexts deleted by another thread
+
+- **Cause of the Maps crash, read from the log and the code:** Mesa keeps each thread's last drawing context and looks at it again when the thread changes to another one. When a different thread had deleted that context, the first thread still looked at the freed memory (`_mesa_make_current`, called from VectorKit's `OESContext`). Our driver only cleared the thread that did the deleting.
+- **Second danger at the same place:** iOS reuses addresses, so a new context could be taken for the deleted one.
+- **Fix (`gpu/ios-gl/ctx_life.h`, `gles_mesa.c`):** each context has a number of its own. A thread that finds its last context deleted forgets it without looking at it. A context that a thread is just leaving is deleted only when the thread is done.
+- **Tests on the Mac:** six threads change between contexts and delete each other's, over 60,000 deletions, with the address checker and with the thread checker.
+- **Not proven yet:** that this was the only cause of such crashes in Maps. `j3gl.log` notes when a thread forgot a deleted context.
+- Kernel (list of allowed programs) and SYSTEM (the graphics driver only) change.
