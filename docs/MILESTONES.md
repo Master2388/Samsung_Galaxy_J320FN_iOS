@@ -203,7 +203,7 @@ assumes that every goal here can be reached; nothing has been tried on the phone
 
 | Goal | What it needs | Main work |
 |---|---|---|
-| Camera: photos | drivers for the SC9830 camera interface, both sensors and autofocus; a replacement for Apple's camera driver below `mediaserverd` | iOS expects Apple's own image processor. The Camera app does not finish launching today |
+| Camera: photos | drivers for the SC9830 camera interface, both sensors and autofocus; a replacement for Apple's camera driver below `mediaserverd` | iOS expects Apple's own image processor. The Camera app opens since Run 275, without a picture. Both sensors and the way to memory are known from public source, plan in `docs/CAMERA.md`; nothing has been tried on the phone |
 | Camera: video | the above, plus hardware video encoding and decoding | a driver for a second undocumented block |
 | Calls, SMS, mobile data | starting the Spreadtrum modem with the phone's own firmware, and a translator between it and iOS's `CommCenter` | the hardest part: iOS only knows Apple's Qualcomm modem protocol. The modem's 67.5 MiB of memory at `0x89600000` is used by iOS today and must be given back |
 | GPS (batch 4) | a driver for the separate Broadcom BCM47520, and a way to hand positions to iOS's `locationd` | how it is started is known, what it sends is not (`docs/GPS.md`); nothing has been tried |

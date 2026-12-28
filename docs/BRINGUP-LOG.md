@@ -6568,3 +6568,9 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Not proven yet:** everything on the phone. Guesses: that `timed` manages without the mobile network service and is allowed to set the time, and that it needs little processor time.
 - Kernel (only the list of allowed programs) and SYSTEM (`libj3probe.dylib`, `timed` switched on) change.
 - At the same time, still with Run 283: 45 minutes with the screen off, to see whether Wi-Fi stays connected (Wi-Fi power saving of Run 228).
+
+## Camera: looked at on the Mac (28 Dec)
+
+- Sensors: S5K4H5YC (main, 8 megapixels, 4 data lines) and S5K5E3YX (front, 5 megapixels, 2 data lines), both raw. Switching on, receiver, camera unit and image processor are in Samsung's public kernel.
+- iOS: Apple's plug-in `H4ISP.mediacapture` in `mediaserverd` is a device with streams and a table of properties; the plan is to put our own in its place.
+- A test that reads the ID numbers of both sensors in TWRP is ready (`tools/camera`). **Not run on the phone.** Details and plan in `docs/CAMERA.md`.
