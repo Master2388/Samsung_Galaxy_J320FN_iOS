@@ -6247,7 +6247,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Black bars, list from the user:** Weather, Stocks, Health, Wallet, Calculator and Compass. All other apps fill the screen. Photos, Camera and App Store were not looked at.
 - Storage: iOS's own check at the start found no fault, and neither did ours in this pull.
 
-## Run 270 (built 28 Dec, not flashed yet): Apple's apps without black bars, Maps without its push helper
+## Run 270 (flashed 28 Dec, KERNEL and SYSTEM, started 12:54:27): Apple's apps without black bars, Maps without its push helper
 
 - **Black bars, cause:** five of the six apps list launch pictures for Apple's screen sizes only, and Wallet has a single fixed one. This screen has 360 x 640 points, which is on no list, so SpringBoard shows them small, like apps older than the screen. Nearly all full-screen apps have a stretching launch layout instead. Voice Memos has such a list too, but was not reported.
 - **Fix** (`j3probe.c`): SpringBoard asks `_disablesClassicMode` for each app, Apple's own switch against this. It is now on for Apple's apps. Other apps keep the old behaviour, because an old game may count on the size it was made for.
