@@ -6391,7 +6391,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Direct repeats of full-screen passes explained: reason `s`.** The pass reads the picture it is drawing into, so the driver has to finish it first. They touch 21 to 37 % of the screen on average, so they cost less than their number suggests. In all, a slow picture of the screen draws 2.8 (Maps) to 3.9 (rest) whole screens of pixels.
 - **Next:** a timeline in milliseconds of both programs (handed over, taken, drawn, shown, free again), and fetching the free picture just before drawing instead of right after handing over.
 
-## Run 277 (built 28 Dec, not flashed yet): a timeline of Maps and the screen
+## Run 277 (flashed 28 Dec, KERNEL and SYSTEM, started 14:47:41): a timeline of Maps and the screen
 
 - **Timeline in milliseconds** (`gpu/ios-gl/timeline.h`, `tl_sampler.h`, lines `[TL]`): both programs use the same clock. Maps: picture ready, handed over, asks for a free one, has it. Screen: first drawing, takes an app's picture, finished. A helper thread also looks every 4 ms whether the drawing thread runs or waits; each new waiting place is named once (`[TLP]`). Numbers only, 1,000 lines for each program at most. It replaces the looks of Run 274 in Maps (`app_sampler.h`).
 - **Kernel:** the counter of started pictures now also carries the number that reached the panel, written at that moment. So the second word after "binds" in `[J3F]` has two halves from now on: low half started, high half shown.
