@@ -6213,3 +6213,13 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Test app:** a small level app supplied by the user, unencrypted, made for the oldest iPhones (ARMv6), with `UIAccelerometer`. It takes the place of the cube in Tips, because a new app would need a change to iOS's app list. The app itself is not in this repository.
 - **Tests on the Mac:** the turning and signs of the axes, who gets readings and how often; all other host tests.
 - **Not proven yet:** everything on the phone, also whether iOS 9 starts such an old program here.
+
+### Result of Run 268: an app reads the motion sensor
+
+- **User:** the level app opens, the bubble moves, the level works. It fills only a part of the screen.
+- **Log:** the app started `UIAccelerometer` at 20 readings a second and got more than 3000. Lying flat it reads about 1.03 g downwards and 0.03 g to the side; that small error is not corrected.
+- **Old programs run:** this one was made for the first iPhones (ARMv6, a screen of 320 x 480), which is probably why it does not fill the screen.
+- **Rotation:** works as before, now also seen upside down, which was only worked out until now.
+- **Only prepared apps:** websites in Safari and all other apps get no readings.
+- Storage clean (0 wrong blocks), no crash reports from this run.
+- **Sensors are done,** as far as this phone has them. Next: GPS.

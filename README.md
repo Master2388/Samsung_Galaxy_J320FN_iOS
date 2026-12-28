@@ -19,7 +19,7 @@ analysis and differences from those Qualcomm/Exynos ports.
 | M2 Internal storage: reading and writing | done (Run 5) |
 | M3 iOS's kernel starts and brings up iOS | done (Run 149) |
 | M4 Display, touch, buttons, Lock Screen | done (Run 154) |
-| **M5 Daily use** | **in progress**: graphics chip, Wi-Fi, Maps, sound and screen rotation work. Now: the motion sensor for apps, then GPS. After that power saving, speed, a passcode and app fixes |
+| **M5 Daily use** | **in progress**: graphics chip, Wi-Fi, Maps, sound and screen rotation work. Now: GPS. After that power saving, speed, a passcode and app fixes |
 | M6 Camera, mobile network and the remaining hardware | planned, not started. GPS, USB in iOS and Apple Account sign-in come first |
 
 Details, the order of work and what is out of scope: [`docs/MILESTONES.md`](docs/MILESTONES.md).
@@ -41,7 +41,7 @@ supply your own legal iOS 9.3.5 IPSW and stock firmware/backups.
 
 ## What works and what does not
 
-As of Run 267 (28 December 2026). The number in brackets is the test run in which it was first seen working.
+As of Run 268 (28 December 2026). The number in brackets is the test run in which it was first seen working.
 
 ### Works
 
@@ -57,6 +57,7 @@ As of Run 267 (28 December 2026). The number in brackets is the test run in whic
 | Vibration | ringtones and alerts (244) |
 | Graphics chip | puts the screen together (162) and draws for apps with OpenGL, such as Maps; a test cube reached 56 pictures a second (184) |
 | Screen | off and on with the panel asleep (218), brightness slider (219), turns with the phone, rotation lock (264), goes dark at the ear while a voice memo plays through the earpiece (267) |
+| Motion sensor in apps | tilt, shown with a level app (268), so far only in apps that a build prepares for it |
 | Buttons and light | Home, volume, power, "slide to power off" (229), flashlight (160) |
 | Hardware | two CPU cores (152), 491 MiB of memory for iOS, 4.9 GB of storage (161), battery level and charging symbol (155) |
 | Settings > About | model, serial number, Wi-Fi address (198) |
@@ -65,7 +66,8 @@ As of Run 267 (28 December 2026). The number in brackets is the test run in whic
 
 | Area | What |
 |---|---|
-| Being worked on | apps that read the motion sensor themselves (level, games) get nothing yet |
+| Being worked on | GPS |
+| Sensors | tilt in websites and in apps that are not prepared for it. This phone has no compass, gyroscope or light sensor |
 | Speed | apps take about a second to open; often 35 to 50 pictures a second, fewer at busy moments; ordinary apps still draw their own parts with the CPU; 3D cities take a while to load; cores 3 and 4 |
 | Power | deep sleep (about 221 mA with the screen off and Wi-Fi on, Run 225), automatic lock, charging controlled by iOS (the phone charges by itself), battery percentage in the status bar. Shutting down before the battery is empty is built in, but not proven |
 | Security | passcode: Settings goes through the steps, but none is set. Apps also share one set of graphics memory tables |
@@ -73,7 +75,7 @@ As of Run 267 (28 December 2026). The number in brackets is the test run in whic
 | Apps | choosing a wallpaper crashes Settings, Notes crashed once at the iCloud sign-in (206), the Camera app does not start, some apps have black bars |
 | Wi-Fi | networks without a password or with WPA3 only; the connection was lost once after about 37 minutes with the screen off (227) |
 | Clock | time changes made in iOS are not saved to the phone's clock |
-| Not started | GPS, Bluetooth, mobile network, camera, NFC, USB in iOS, Apple Account sign-in |
+| Not started | Bluetooth, mobile network, camera, NFC, USB in iOS, Apple Account sign-in |
 
 ## Build and install iOS
 
