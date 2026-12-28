@@ -41,7 +41,7 @@ supply your own legal iOS 9.3.5 IPSW and stock firmware/backups.
 
 ## What works and what does not
 
-As of Run 288 (28 December 2026). The number in brackets is the test run in which it was first seen working.
+As of Run 289 (28 December 2026). The number in brackets is the test run in which it was first seen working.
 
 ### Works
 
@@ -74,7 +74,7 @@ As of Run 288 (28 December 2026). The number in brackets is the test run in whic
 | Power | deep sleep (about 221 mA with the screen off and Wi-Fi on, Run 225), charging controlled by iOS (the phone charges by itself), battery percentage in the status bar. Shutting down before the battery is empty is built in, but not proven |
 | Security | the storage is not encrypted, so the passcode does not protect it against someone with TWRP. After six different wrong codes the phone makes you wait one minute (Run 286); the longer waits are not tried |
 | Music | songs can only be put on the phone with a build, one so far. Plus and minus on Apple headphones do nothing (a signal of Apple's own that this sound chip cannot hear); the phone's volume buttons work |
-| Apps | Notes crashed once at the iCloud sign-in (206), the Camera app opens but has no picture and takes no photos (275), Maps crashed once in Run 272; the cause is found, fixed in 273: the same situation came up again in 274 and Maps carried on |
+| Apps | Notes crashed once at the iCloud sign-in (206), the Camera app opens but has no picture and takes no photos (275), Maps crashed once in Run 272; the cause is found, fixed in 273: the same situation came up again in 274 and Maps carried on. Since iOS uses 1 GB of memory (288) Maps can stop answering and close, and new satellite tiles turn black for a moment; both are being worked on |
 | Wi-Fi | networks without a password or with WPA3 only; the connection was lost once after about 37 minutes with the screen off (227) |
 | Clock | time changes made in iOS are not saved to the phone's clock, and iOS does not correct the time over the internet yet (19 s ahead after five days) |
 | Started on the Mac, nothing works yet | camera, mobile network, Bluetooth, NFC, cores 3 and 4 |

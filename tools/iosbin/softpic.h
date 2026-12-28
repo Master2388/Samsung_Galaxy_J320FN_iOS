@@ -260,19 +260,81 @@ static void sp_shrink(const unsigned char *s, unsigned long sb, unsigned sw, uns
     }
 }
 
+/* What a surface holds: 2 planes '420f', 16 bits a point 'L565', 32 bits BGRA; 0: anything else */
+static unsigned sp_kind(sp_ref s)
+{
+    unsigned long planes = sp_splanes(s), bpe = sp_sbpe(s);
+    return planes == 2ul ? SP_420F : planes > 2ul ? 0u : bpe == 2ul ? SP_L565 : bpe == 4ul ? SP_BGRA : 0u;
+}
+/* From one kind into another (Run 290: with 1 GB of memory Maps mixes '420f' and 'L565').  Averages in red, green and blue. */
+static int sp_convert(sp_ref src, unsigned from, sp_ref dst, unsigned to, const unsigned *r)
+{
+    const unsigned char *s = sp_sbase(src, 0), *c = from == SP_420F ? sp_sbase(src, 1) : s;
+    unsigned char *d = sp_sbase(dst, 0), *e = to == SP_420F ? sp_sbase(dst, 1) : d, *m;
+    unsigned long sb = sp_sbpr(src, 0), cb = from == SP_420F ? sp_sbpr(src, 1) : 0ul, db = sp_sbpr(dst, 0);
+    unsigned sw = (unsigned)sp_sw(src, 0), sh = (unsigned)sp_sh(src, 0), w = r[2], h = r[3], x, y, i, j, k;
+    if (!s || !c || !d || !e || !sw || !sh || w > SP_MAX || h > SP_MAX ||
+        (to == SP_420F && ((r[0] >> 1) + (w + 1u) / 2u > sp_sw(dst, 1) || (r[1] >> 1) + (h + 1u) / 2u > sp_sh(dst, 1))))
+        return 6;
+    if (!(m = sp_malloc(w * h * 4u)))
+        return 7;
+    for (y = 0; y < h; y++) {
+        unsigned y0 = y * sh / h, y1 = (y + 1u) * sh / h;
+        if (y1 <= y0) y1 = y0 + 1u;
+        for (x = 0; x < w; x++) {
+            unsigned x0 = x * sw / w, x1 = (x + 1u) * sw / w, sum[3] = { 0, 0, 0 }, cnt;
+            if (x1 <= x0) x1 = x0 + 1u;
+            cnt = (x1 - x0) * (y1 - y0);
+            for (j = y0; j < y1; j++)
+                for (i = x0; i < x1; i++) {
+                    const unsigned char *p = s + j * sb;
+                    if (from == SP_420F) {
+                        const unsigned char *q = c + (j >> 1) * cb + (i & ~1u);
+                        int Y = p[i], U = q[0] - 128, V = q[1] - 128;
+                        sum[0] += sp_clip(Y + ((116130 * U + 32768) >> 16));
+                        sum[1] += sp_clip(Y - ((22554 * U + 46802 * V + 32768) >> 16));
+                        sum[2] += sp_clip(Y + ((91881 * V + 32768) >> 16));
+                    } else if (from == SP_L565) {
+                        unsigned v = p[i * 2u] | (unsigned)p[i * 2u + 1u] << 8, g = v >> 5 & 63u;
+                        sum[0] += (v & 31u) << 3 | (v & 31u) >> 2;
+                        sum[1] += g << 2 | g >> 4;
+                        sum[2] += v >> 11 << 3 | v >> 13;
+                    } else
+                        for (k = 0; k < 3; k++)
+                            sum[k] += p[i * 4u + k];
+                }
+            for (k = 0; k < 3; k++)
+                m[(y * w + x) * 4u + k] = (unsigned char)((sum[k] + cnt / 2u) / cnt);
+            m[(y * w + x) * 4u + 3u] = 255;
+        }
+    }
+    if (to == SP_420F)
+        sp_to_420(m, w * 4u, w, h, d + r[1] * db + r[0], db, e + (r[1] >> 1) * sp_sbpr(dst, 1) + (r[0] & ~1u), sp_sbpr(dst, 1));
+    else if (to == SP_L565)
+        sp_to_565(m, w * 4u, w, h, d + r[1] * db + r[0] * 2u, db);
+    else
+        for (y = 0; y < h; y++)
+            for (x = 0; x < w * 4u; x++)
+                d[(r[1] + y) * db + r[0] * 4u + x] = m[y * w * 4u + x];
+    sp_mfree(m);
+    return 0;
+}
+
 /* The scaler: all of src into the rectangle r (x, y, width, height) of dst.  0, or what does not fit. */
 static int sp_scale(sp_ref src, sp_ref dst, const unsigned *r)
 {
     unsigned long planes, p;
-    unsigned dw, dh, bpe;
+    unsigned dw, dh, bpe, from, to;
     int err = 0;
     if (!src || !dst)
         return 1;
-    planes = sp_splanes(src);
-    bpe = (unsigned)sp_sbpe(src);
+    from = sp_kind(src);
+    to = sp_kind(dst);
+    planes = from == SP_420F ? 2ul : 0ul;
+    bpe = from == SP_L565 ? 2u : 4u;
     dw = (unsigned)sp_sw(dst, 0);
     dh = (unsigned)sp_sh(dst, 0);
-    if (planes != sp_splanes(dst) || planes > 2 || planes == 1 || (!planes && (bpe != (unsigned)sp_sbpe(dst) || (bpe != 2u && bpe != 4u))))
+    if (!from || !to)
         return 2;
     if (!r[2] || !r[3] || r[0] > dw || r[2] > dw - r[0] || r[1] > dh || r[3] > dh - r[1])
         return 3;
@@ -282,7 +344,9 @@ static int sp_scale(sp_ref src, sp_ref dst, const unsigned *r)
         sp_sunlock(src, 1, 0);
         return 5;
     }
-    for (p = 0; p < (planes ? planes : 1ul); p++) {
+    if (from != to)
+        err = sp_convert(src, from, dst, to, r);
+    else for (p = 0; p < (planes ? planes : 1ul); p++) {
         unsigned ch = planes ? (unsigned)p + 1u : bpe == 2u ? 0u : 4u, half = (unsigned)p;
         unsigned x = r[0] >> half, y = r[1] >> half, w = r[2] >> half, h = r[3] >> half;
         const unsigned char *s = sp_sbase(src, p);

@@ -6678,3 +6678,17 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - `rep_title_y`: the title goes up by the same 20 points as the keys. `rep_pad_buttons`: Emergency, Cancel and Delete another 16 points up.
 - `gpu/ios-gl/bb_stuck.h`: every 1.5 s it looks at the threads of `backboardd`; one that has not moved for three looks goes to the log once, with the time. Only code addresses, no content. For finding the cause; comes out again later.
 - KERNEL (only the list of allowed programs) and SYSTEM (two files) change. 23 unit tests and all C tests OK (new: `stuck`). **Not proven:** everything on the phone.
+
+### Result of Run 289 (pull 291): keypad right; Maps stopped again, but the display server was not stuck
+
+- Seen by the user: the passcode keypad looks right. Maps stopped answering while the map was simply left open, and closed by itself. In satellite view, new tiles turn black and then quickly fade in; first seen in Run 288.
+- **Proven, the stop:** from sample 4 to 13 (about 8 s apart) the main thread of Maps waits for an answer from the display server (`CA::Context::commit_transaction` → `receive_reply`); iOS then ends Maps (`PROC_EXIT`). During that time the server still showed about 7 pictures a second, no drawing job failed, and SpringBoard was served normally. The watcher wrote down no new place where a thread of `backboardd` stands still. It names each place only once, so a thread waiting at a place already named would not appear.
+- In the older logs still at hand (pulls 286 to 288, before 1 GB) no sample shows this wait. It happened in both 1 GB runs that had a picture. That the memory size causes it is **a guess**.
+- Read in QuartzCore: the server can put one program's message off until a given time and takes that program's port out of its set meanwhile (`delay_until`, `block_server_port`). A port that is not put back, or a wrong time, would look exactly like this. **A guess**; Run 290 measures it.
+- **Proven, the tiles:** since 1 GB our replacement for the picture scaler refused every job (510 in Run 288, 408 in Run 289, none before), always because source and target are of different kinds. The pictures Maps asks for are now partly `L565`; before, the ones in the log were all `420f`. Without the small picture the tile fades in from black.
+
+## Run 290 (built 28 Dec, not flashed yet): map pictures between two colour formats, what waits for the display server
+
+- `sp_scale` (`tools/iosbin/softpic.h`) now converts between `420f`, `L565` and BGRA while making pictures smaller. The log names each pair of kinds once. Tested on the Mac in both directions, whole and in quarters.
+- `bb_stuck.h` also looks at the ports of `backboardd`: messages nobody collects, a port kept out of its set (`[PORT]`), and entries in the server's list for later that are due in more than a second or overdue (`[LATER]`). It only reads; no contents, only numbers and times. This does not repair the stop.
+- KERNEL (only the list of allowed programs) and SYSTEM (two files) change. 23 unit tests and all C tests OK. **Not proven:** everything on the phone, also that the tiles no longer turn black.

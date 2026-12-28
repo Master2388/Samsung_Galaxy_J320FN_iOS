@@ -407,6 +407,13 @@ static int scaler_go(sp_ref acc, sp_ref src, sp_ref dst, sp_ref options, const s
     (void)acc; (void)options; (void)a; (void)b; (void)c;
     if (n <= 5)
         tile_line(e ? "not scaled, reason, to" : "scaled, to", e ? (unsigned)e : j->to[2], e ? j->to[2] : j->to[3], 0);
+    static unsigned pairs[8];           /* each pair of kinds once */
+    unsigned f = src ? sp_kind(src) : 0, k = dst ? sp_kind(dst) : 0, pair = f * 31u + k + 1u, i;
+    for (i = 0; i < 8 && pairs[i] && pairs[i] != pair; i++) ;
+    if (i < 8 && !pairs[i]) {
+        pairs[i] = pair;
+        tile_line("scaler: result, from, to", (unsigned)e, f, k);
+    }
     return e;
 }
 /* VectorKit asks the scaler's driver for its abilities and works out a filter from them, which scaler_filter then ignores. */

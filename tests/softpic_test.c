@@ -90,7 +90,7 @@ int main(void)
     for (unsigned i = 0; i < 4; i++) { unsigned r[4] = { i % 2 * 128, i / 2 * 128, 128, 128 }; assert(!sp_scale(sa, sc, r)); }
     unsigned all[4] = { 0, 0, 128, 128 }, over[4] = { 128, 0, 129, 128 }, wrap[4] = { 0xffffffffu, 0, 2, 2 };
     assert(!sp_scale(sc, se, all) && !sp_scale(sb, sf, all));
-    assert(sp_scale(sa, sc, over) == 3 && sp_scale(sa, sc, wrap) == 3 && sp_scale(sa, sf, all) == 2 && sp_scale(0, sf, all) == 1 && sp_scale(sa, 0, all) == 1);
+    assert(sp_scale(sa, sc, over) == 3 && sp_scale(sa, sc, wrap) == 3 && sp_scale(0, sf, all) == 1 && sp_scale(sa, 0, all) == 1);
     const struct { IOSurfaceRef s; unsigned k; } t[2] = { { sa, 1 }, { sc, 2 } };
     for (unsigned q = 0; q < 2; q++) {
         IOSurfaceLock(t[q].s, 1, 0);
@@ -111,6 +111,29 @@ int main(void)
       unsigned l = p[32 * r + 64] | p[32 * r + 65] << 8, m = p[96 * r + 192] | p[96 * r + 193] << 8;
       assert((l >> 11) >= 29 && (l & 31) <= 2 && (m >> 11) <= 2 && near(m & 31, 12, 2)); }
     IOSurfaceUnlock(sf, 1, 0);
+    /* between the kinds (Run 290): '420f' into 5-6-5, 5-6-5 into '420f', in four quarters and whole */
+    for (unsigned way = 0; way < 2; way++) {
+        IOSurfaceRef from = way ? sb : sa, to = way ? (IOSurfaceRef)CVPixelBufferGetIOSurface(e) : surf565(128);
+        IOSurfaceLock(to, 0, 0); memset(IOSurfaceGetBaseAddress(to), 0x55, IOSurfaceGetAllocSize(to)); IOSurfaceUnlock(to, 0, 0);
+        for (unsigned part = 0; part < 2; part++) {
+            if (part) for (unsigned i = 0; i < 4; i++) { unsigned r[4] = { i % 2 * 64, i / 2 * 64, 64, 64 }; assert(!sp_scale(from, to, r)); }
+            else assert(!sp_scale(from, to, all));
+            IOSurfaceLock(to, 1, 0);
+            unsigned z = part ? 64 : 128;
+            for (unsigned y = 0; y < 128; y++) for (unsigned x = 0; x < 128; x++) {
+                unsigned X = x % z, Y = y % z, l = X < z / 2, v = Y < z / 2 ? 255 : 100;
+                if (abs((int)X - (int)z / 2) < 3 || abs((int)Y - (int)z / 2) < 3) continue;     /* the edges between the colours */
+                if (way)
+                    rgb(IOSurfaceGetBaseAddressOfPlane(to, 0), IOSurfaceGetBytesPerRowOfPlane(to, 0), IOSurfaceGetBaseAddressOfPlane(to, 1), IOSurfaceGetBytesPerRowOfPlane(to, 1), x, y, o);
+                else {
+                    const unsigned char *q = (const unsigned char *)IOSurfaceGetBaseAddress(to) + y * IOSurfaceGetBytesPerRow(to) + x * 2; unsigned w = q[0] | q[1] << 8;
+                    o[0] = (int)(w >> 11) * 255 / 31; o[1] = (int)(w >> 5 & 63) * 255 / 63; o[2] = (int)(w & 31) * 255 / 31;
+                }
+                assert(near(o[0], l ? (int)v : 0, 14) && near(o[1], 0, 14) && near(o[2], l ? 0 : (int)v, 14));
+            }
+            IOSurfaceUnlock(to, 1, 0);
+        }
+    }
     /* gzip: right, cut off, damaged, followed by more, and too large */
     static unsigned char in[300000], z[310000]; unsigned sizes[] = { 0, 30, 5000, 300000 }, len;
     for (unsigned i = 0; i < sizeof(in); i++) in[i] = (unsigned char)(i * i >> 7);

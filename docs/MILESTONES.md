@@ -165,7 +165,7 @@ This order was chosen on 28 December and goes before the table below it.
    * scrolling and opening apps no longer stutter because of the graphics driver (**better, Run 278**: about half of the full-screen drawing in Maps was unnecessary and is gone; Maps went from about 16 to 22 pictures a second);
    * each app has its own graphics memory tables, so that no app can read another's pictures (**done, Run 272**);
    * the driver recovers by itself after a hang (built in Run 208; **tested on purpose, Run 279**: the chip lost its power in the middle of a picture and came back).
-2. **Passcode** (**done, Run 283**; waiting time after six different wrong codes Run 286; left: the keypad position).
+2. **Passcode** (**done, Run 283**; waiting time after six different wrong codes Run 286, keypad position Run 289).
 3. **GPS** (now, `GPS.md`; looked at the hardware, next: does the chip hear satellites).
 4. Then the rest of the table: power, speed, app fixes, Apple Account and USB.
 
