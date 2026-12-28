@@ -6170,7 +6170,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - Sensor switched off and both lines free afterwards; the test program is deleted.
 - **Still a guess:** whether the pins are set up the same without Samsung's kernel (cause 2). The driver sets them if they differ and logs what it found.
 
-## Run 266 (built 28 Dec, not flashed yet): screen off at the ear, repaired bus
+## Run 266 (flashed 28 Dec, KERNEL and SYSTEM, started 02:31:30): screen off at the ear, repaired bus
 
 - The repaired bus code from the TWRP test; the four pins are set as in TWRP if they differ.
 - `j3touchd` logs what the last try found: power, pins, line levels, and at which byte it failed.
