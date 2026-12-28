@@ -6495,3 +6495,14 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 
 **Still a guess**
 - That a system key bag is all that is missing. The steps after it (change, save, load at the next start, check at the lock screen) have never run here.
+
+## Run 282 (built 28 Dec, not flashed yet): the way back in after a forgotten passcode, tested before there is one
+
+- **Where a passcode will be kept:** one record of 512 bytes (`passrec.h`) in the last 4 KB of the KERNEL partition (LBA 200696), 11 MB behind the kernel image. The last 64 KB there were all zero on the phone, and flashing a kernel does not write there. Nothing of the user is encrypted with it.
+- **The way back:** in TWRP, `python3 tools/j3passcode.py remove`. It writes only this block, only if it is empty or holds our record, and reads it back. `status` only reads.
+- **The kernel reads the record once,** before iOS's first transfer (`passrec_look` in `emmc.c`), and never writes it in this run. No record, a damaged one or a failed read all mean: no passcode.
+- **For this test a stand-in record** (`standin`), which locks nothing. With it the key store says that there is a system key bag (request 14), but refuses to save, change, unlock and check (3, 15, 9, 12, 42) without asking Apple's code. So no passcode can be set, and iOS is never told that one is set.
+- **Test:** start with the stand-in, go to TWRP, `remove`, start again. The log then has to say `[AKS] passcode record: 1` for the first start and `0` for the second.
+- `tests/passrec_test.c` and `tests/test_passcode.py`: every single changed bit is noticed, the kernel and the command agree on what a record is, and the command refuses a wrong partition, a foreign block and a phone that is not in TWRP.
+- **Not proven yet:** everything on the phone except `status`, which reads "no passcode". A guess: how `securityd` and `keybagd` behave when there suddenly is a key bag.
+- Kernel and SYSTEM (the graphics driver only) change.

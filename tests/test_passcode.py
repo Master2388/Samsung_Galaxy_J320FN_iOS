@@ -1,0 +1,73 @@
+"""tools/j3passcode.py against the kernel's reader (passrec.h), and with a pretended phone."""
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import j3passcode as jp  # noqa: E402
+
+
+class Phone:
+    def __init__(self, block, state=b"recovery\n", start=b"159744"):
+        self.block, self.state, self.start, self.tmp, self.writes = block, state, start, b"", 0
+
+    def __call__(self, *a, **k):
+        c = a[-1]
+        if a[0] == "get-state":
+            return self.state
+        if "/sys/class/block" in c:
+            return self.start + b"\n40960\n"
+        if c.startswith("cat > "):
+            self.tmp = k["input"]
+        elif c.startswith("cat "):
+            return self.tmp
+        elif " of=" in c:
+            assert "seek=5119 count=1" in c
+            self.block, self.writes = self.tmp, self.writes + 1
+        else:
+            assert "skip=5119 count=1" in c
+            return self.block
+        return b""
+
+
+def run(phone, what):
+    with mock.patch.object(jp, "adb", phone), mock.patch.object(sys, "argv", ["x", what]), mock.patch("builtins.print"):
+        jp.main()
+
+
+class PasscodeTests(unittest.TestCase):
+    def test_same_as_kernel(self):
+        with tempfile.TemporaryDirectory() as d:
+            exe, f = d + "/t", d + "/r"
+            subprocess.run(["cc", "-std=gnu99", "-Wall", "-Wextra", ROOT + "/tests/passrec_test.c", "-o", exe], check=True)
+            subprocess.run([exe], check=True, stdout=subprocess.DEVNULL)
+            bad = bytearray(jp.record(2)); bad[100] ^= 1
+            for r in (bytes(4096), jp.record(1), jp.record(2), jp.record(7), bytes(bad), b"\xff" * 4096):
+                open(f, "wb").write(r)
+                self.assertEqual(int(subprocess.run([exe, f], check=True, stdout=subprocess.PIPE).stdout), jp.kind(r))
+
+    def test_remove(self):
+        bad = bytearray(jp.record(2)); bad[100] ^= 1
+        for r in (jp.record(1), jp.record(2), bytes(bad)):
+            p = Phone(r)
+            run(p, "remove")
+            self.assertEqual((p.block, p.writes), (bytes(4096), 1))
+        p = Phone(bytes(4096))
+        run(p, "remove"); run(p, "status")
+        self.assertEqual(p.writes, 0)
+        run(p, "standin")
+        self.assertEqual(jp.kind(p.block), 1)
+
+    def test_refuses(self):
+        for p in (Phone(b"\x55" * 4096), Phone(jp.record(2), state=b"device\n"), Phone(jp.record(2), start=b"1"), Phone(b"")):
+            with self.assertRaises(SystemExit):
+                run(p, "remove")
+            self.assertEqual(p.writes, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

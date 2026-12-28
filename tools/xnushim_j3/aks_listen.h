@@ -8,7 +8,7 @@
 #include <stdint.h>
 #define AL_N 64u
 struct al_event { uint32_t sel, pid, ret, a[2], again; char who[8]; };
-struct al_ring { uint32_t total, lost; struct al_event e[AL_N]; };
+struct al_ring { uint32_t total, lost, record /* what passrec.h found */; struct al_event e[AL_N]; };
 
 /* Asked all the time: one entry for the same question with the same answer, with a count */
 static int al_common(uint32_t sel)

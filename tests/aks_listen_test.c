@@ -13,7 +13,7 @@ int main(void)
     for (i = 0; i < 500; i++) { c.a[1] = i; al_put(&r, &c); }
     assert(r.total == 504 && r.e[503 % AL_N].a[1] == 499 && r.e[(504 - AL_N) % AL_N].a[1] == 500 - AL_N);
     q.ret = 0; al_put(&r, &q); assert(r.total == 505);                  /* the old one is long gone */
-    assert(sizeof(struct al_event) == 32 && sizeof r <= 2056);
+    assert(sizeof(struct al_event) == 32 && sizeof r == 2060);
     puts("aks_listen OK");
     return 0;
 }

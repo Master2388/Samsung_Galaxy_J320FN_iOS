@@ -188,12 +188,33 @@ int exy_aks_unwrap_key(void *aks, void *uc, int32_t bag, uint32_t keyclass,
 /* Every request of a program goes through 0x80fa204c (this, number, arguments).  We come first, let the original answer (exy_aks_original,
  * taps.S) and note number, program, answer and two plain numbers.  See aks_listen.h for what is never noted. */
 #include "aks_listen.h"
-struct aks_args { uint32_t version, selector, wake, *async, async_cnt; const uint64_t *scalar_in; uint32_t scalar_in_cnt; };   /* the start of IOExternalMethodArguments */
+struct aks_args { uint32_t version, selector, wake, *async, async_cnt; const uint64_t *scalar_in; uint32_t scalar_in_cnt; const void *in; uint32_t in_cnt; void *in_desc; uint64_t *scalar_out; uint32_t scalar_out_cnt; };   /* the start of IOExternalMethodArguments */
 extern uint32_t exy_aks_original(void *aks, uint32_t sel, const struct aks_args *a, uint32_t r3);
 static struct al_ring heard;
 static uint32_t heard_lock;
 #define proc_selfpid  ((uint32_t (*)(void))0x802a72c9)
 #define proc_selfname ((void (*)(char *, int))0x802a7451)
+
+/* Run 282, the test of the way back in: with a stand-in record (passrec.h) there is a system key bag, number 0 as in Apple's answer, but
+ * nothing can be done with it.  So "is there a bag" shows whether the record was found, and no passcode can be set.  Without a record: as before. */
+#include "passrec.h"
+extern volatile uint32_t j3_passrec;
+static int standin(uint32_t sel, struct aks_args *a, uint32_t *ret)
+{
+    if (j3_passrec != PR_STANDIN || !a)
+        return 0;
+    if (sel == 14u && a->scalar_out && a->scalar_out_cnt >= 1u && (!a->scalar_in_cnt || (a->scalar_in && !(uint32_t)a->scalar_in[0]))) {
+        a->scalar_out[0] = 0;
+        a->scalar_out_cnt = 1;
+        *ret = 0;
+        return 1;
+    }
+    if (sel == 3u || sel == 9u || sel == 12u || sel == 15u || sel == 42u) {     /* save, unlock, change, check: Apple's code has no such bag */
+        *ret = 0xe00002f0u;             /* not ready */
+        return 1;
+    }
+    return 0;
+}
 
 uint32_t exy_aks_request(void *aks, uint32_t sel, const struct aks_args *a, uint32_t r3)
 {
@@ -202,7 +223,8 @@ uint32_t exy_aks_request(void *aks, uint32_t sel, const struct aks_args *a, uint
     if (a && a->scalar_in && a->scalar_in_cnt <= 16u)
         for (i = 0; i < 2u && i < a->scalar_in_cnt; i++)
             e.a[i] = (uint32_t)a->scalar_in[i];     /* before the answer: the original may use the place */
-    ret = exy_aks_original(aks, sel, a, r3);
+    if (!standin(sel, (struct aks_args *)a, &ret))
+        ret = exy_aks_original(aks, sel, a, r3);
     e.sel = sel;
     e.pid = proc_selfpid();
     e.ret = ret;
@@ -222,6 +244,7 @@ uint32_t j3_aks_heard(void *out, uint32_t room)
     uint32_t i;
     if (room < sizeof(heard))
         return 0;
+    heard.record = j3_passrec;
     for (i = 0; i < sizeof(heard) / 4u; i++)
         ((uint32_t *)out)[i] = ((const volatile uint32_t *)&heard)[i];
     return sizeof(heard);

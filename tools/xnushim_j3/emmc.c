@@ -1646,6 +1646,20 @@ static void *get_mtx(void)
     return emmc_mtx;
 }
 
+/* Once, before the first transfer for iOS and with the storage to ourselves: is there a passcode record?  Reads only. */
+#include "passrec.h"
+volatile uint32_t j3_passrec = PR_UNREAD;
+static void passrec_look(void)
+{
+    static uint8_t rec[512] __attribute__((aligned(8)));
+    static uint32_t done;
+    if (done)
+        return;
+    done = 1;
+    if (!emmc_read_blocks(PASSREC_LBA, 1, rec))
+        j3_passrec = passrec_kind(rec);
+}
+
 /* Replaces mdevbdevsw.d_strategy (0x80404908 -> 0x800d4461). */
 void exy_md_strategy(buf_t bp)
 {
@@ -1739,6 +1753,7 @@ void exy_md_strategy(buf_t bp)
             emmc_io_since_ms = syscnt_ms();
             __asm__ volatile("dsb" ::: "memory");
             emmc_io_busy = 1;
+            passrec_look();
             if (write)
                 err = emmc_write_blocks(lba, count >> 9, va) ? 5 : 0;
             else
