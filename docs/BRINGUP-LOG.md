@@ -6305,3 +6305,26 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Tests on the Mac:** six threads change between contexts and delete each other's, over 60,000 deletions, with the address checker and with the thread checker.
 - **Not proven yet:** that this was the only cause of such crashes in Maps. `j3gl.log` notes when a thread forgot a deleted context.
 - Kernel (list of allowed programs) and SYSTEM (the graphics driver only) change.
+
+**Result of Run 273 (pull 275).** No app crashed. The storage in the pull is clean.
+
+- 91,049 drawing jobs, 0 failed, no fault; no memory unit had to be reset.
+- **Not proven:** the crash fix itself. No thread met a deleted context in this run (the driver notes it), so the case did not come up. Keep watching.
+- The clock chip was set before this run. The user left out the clock test: internet time comes later.
+
+**Where the stutter comes from (Runs 272 and 273, counters only).** The user sees it in Maps, at times while swiping, and at times in the app switcher.
+
+- The screen (`backboardd`), blocks of 30 pictures of Run 273:
+
+| Time for a picture | Blocks | Drawing jobs in a picture | Draw calls | `backboardd`'s processor time |
+|---|---|---|---|---|
+| up to 20 ms | 63 | 7.4 | 20 | 2.9 ms |
+| 20 to 25 ms | 20 | 13.2 | 49 | 6.7 ms |
+| 25 to 30 ms | 20 | 15.7 | 61 | 7.4 ms |
+| 30 to 50 ms | 82 | 15.4 | 54 | not usable |
+
+- A full-screen job keeps the chip busy for 7.1 ms on average, a small one for 0.26 ms. So the number of small jobs costs the chip little; full-screen jobs and the processor's work for each job cost more.
+- While pictures follow each other: 10.4 ms drawing, 5.3 ms until shown, 9.4 ms waiting for iOS, 25 ms in all.
+- Maps, Run 272: 44 to 115 ms a picture in the slow stretches; presenting takes 2 to 4 ms of it. The counters do not split the rest between Maps itself and our driver's work on its drawing commands.
+- "kept back" in the `[APP]` lines is a number of times since the start, not a time.
+- **Next:** note single slow pictures with where their time went and the app in front; split Maps' time; find which passes make the extra jobs.
