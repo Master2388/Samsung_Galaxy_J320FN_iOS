@@ -713,10 +713,10 @@ int drmIoctl(int fd, unsigned long request, void *arg)
             uint32_t gp_nr = 0;
             {
                 extern uint32_t lima_stat_reloads;
-                extern __thread uint32_t lima_job_why, lima_job_part;
+                extern __thread uint32_t lima_job_why, lima_job_part, lima_job_lost;
                 static uint32_t loads;
                 uint32_t l = lima_stat_reloads;
-                sp_add(&g_slow, (gpp.pp.frame[10] & 0xffffu) + 1u, (gpp.pp.frame[11] & 0xffffu) + 1u, gpp.pp.wb[1], l != loads, lima_job_part, lima_job_why, mali_now_ms());
+                sp_add(&g_slow, (gpp.pp.frame[10] & 0xffffu) + 1u, (gpp.pp.frame[11] & 0xffffu) + 1u, gpp.pp.wb[1], l != loads, lima_job_part, lima_job_why | lima_job_lost << 8, mali_now_ms());
                 loads = l;
             }
             int gp_overflow = 0;

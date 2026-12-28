@@ -27,8 +27,8 @@ f1936ac70ebf7f1b24903567f7212c4b2a0d70ef
 bb13bc2a926bf43a4e98f02c3dd6990f925eb00e
 # /usr/libexec/j3gltest (Run161: OpenGL ES test, speed breakdown)
 f3aef2965aa300c433c398fd7a3763d484268f5b
-# Mali400GLDriverEX.bundle (Run277: timeline of Maps and the screen)
-d5f9de4dac8e0bd6db6d4cd05e73dbe1bef02634
+# Mali400GLDriverEX.bundle (Run278: fewer full-screen passes)
+b321607f3b0e1f51c4a7292c23a98f65e33e9dea
 # /Applications/Tips.app/Tips (Run269: the cube, steered by tilt, tools/cube)
 51b79dd5c1b40284a98e2427c182ad0577662094
 # /usr/lib/libj3wifid.dylib (Run200: also Wi-Fi passwords in memory when the keychain fails)

@@ -11,7 +11,7 @@
 #define SP_JOBS 32u
 #define SP_SLOW 20u                     /* ms: a picture later than this missed its turn */
 #define SP_IDLE 250u                    /* ms: nothing was moving */
-struct sp_job { uint32_t target; uint16_t w, h, ms, loads, part, why; };   /* loads: started with the old content of the target; part: percent of it touched; why it ended: a letter */
+struct sp_job { uint32_t target; uint16_t w, h, ms, loads, part, why; };   /* loads: started with the old content of the target; part: percent of it touched; why it ended: a letter, and why it was not cut down to the part drawn: another */
 struct slowpic {
     uint32_t n, wait_us, sub_us, last_ms, quick, window, in_window, lines;
     struct sp_job job[SP_JOBS];
@@ -28,7 +28,11 @@ static inline void sp_add(struct slowpic *s, uint32_t w, uint32_t h, uint32_t ta
     s->job[i].ms = (uint16_t)(t > 9999u ? 9999u : t);
     s->job[i].loads = (uint16_t)loads;
     s->job[i].part = (uint16_t)part;
-    s->job[i].why = (uint16_t)(why > 32u && why < 127u ? why : '-');
+    if ((why & 255u) <= 32u || (why & 255u) >= 127u)
+        why = '-';
+    if (why >> 8 && (why >> 8 <= 32u || why >> 8 >= 127u))
+        why &= 255u;
+    s->job[i].why = (uint16_t)why;
 }
 
 /* The end of a picture.  Returns the length of the line in b, or 0.  more: what the caller knows (may be empty). */
@@ -51,7 +55,7 @@ __attribute__((unused)) static uint32_t sp_end(struct slowpic *s, uint32_t now, 
         k = r < 0 ? 0 : (uint32_t)r < len ? (uint32_t)r : len - 1u;
         for (i = 0; i < n && i < SP_JOBS && k && k + 56u < len; i++) {
             const struct sp_job *j = &s->job[i];
-            r = snprintf(b + k, len - k, " %ux%u%s@%x+%u,%u%c", j->w, j->h, j->loads ? "L" : "", (unsigned)(j->target >> 12), j->ms, j->part, j->why);
+            r = snprintf(b + k, len - k, " %ux%u%s@%x+%u,%u%c%.1s", j->w, j->h, j->loads ? "L" : "", (unsigned)(j->target >> 12), j->ms, j->part, j->why & 255, (const char[]){ (char)(j->why >> 8), 0 });
             k += r < 0 ? 0 : (uint32_t)r < len - k ? (uint32_t)r : len - k - 1u;
         }
         if (k && k + 1u < len) {

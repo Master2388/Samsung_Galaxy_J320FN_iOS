@@ -6399,3 +6399,21 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Checked on the Mac:** the timeline's own test (lines never too long, nothing lost, late reading, half-written events), all other tests.
 - **Not proven yet:** everything on the phone. The looks cost a little processor time themselves, so this run may feel the same or slightly slower than Run 276.
 - Kernel and SYSTEM (the graphics driver only) change. Way back: Run 276 from TWRP.
+
+**Result (28 Dec, pull 279):**
+
+- **User:** Maps "feels about the same". 0 failed jobs of 50,884, no crash line at the end of the log, no wrong bitmap blocks.
+- **The guess of Run 276 was wrong:** Maps and the screen do not wait for each other. Since the free picture is fetched late, Maps waits 0 ms for it (6 ms in the slowest tenth). Its pictures still follow each other after 64 ms in the middle, and the screen takes each one 14 ms after it was handed over.
+- **Where Maps waits:** its main thread hands the drawing to a helper queue (`ggl::GLRenderer::frame` in VectorKit) and waits for it, 61 % of the time. The helper in turn waits about 40 ms for each slow picture in our driver, for the graphics chip.
+- **The chip is the limit.** The counters of `[J3F]` (one line every 32 s) show 29.7 to 30.0 s of drawing in two of the periods with Maps: about 93 % busy. 3,163 to 3,354 full-screen jobs of 8.4 to 8.8 ms make up nearly all of it.
+- **Avoidable passes found:**
+  - Maps: every picture is split in two by a clear in the middle (reason `c`); the second half loads the whole screen again.
+  - The screen while Maps is used: 106 of 135 noted pictures have the same three full passes: the map, then twice "load everything, draw a blurred bar". The driver can limit a pass to the part drawn, but gave up here.
+
+## Run 278 (built 28 Dec, not flashed yet): fewer full-screen passes
+
+- **A clear of depth or stencil in the middle of a picture no longer splits it** (`lima_draw.c`, `st_cb_clear.c`). If nothing has used depth or stencil yet, it is cleared at the start of the same job; else a rectangle is drawn that clears it.
+- **Passes limited to the part drawn, more often:** shapes with up to 1,024 corners instead of 32, and in the screen's program also shaders with more constants than the matrix.
+- **The notes say why a pass was not limited** (second letter): `c` a clear, `g` it really covers everything, `m` no plain matrix, `u` no matrix, `x` more constants (apps only), `n` too many corners, `l` lines or points, `v` corners not readable.
+- **Not proven yet:** everything on the phone, also whether the two bars are now limited; that was decided from reading the code. Dangers: missing or cut-off parts on the Home Screen, in blurred bars or in the app switcher; wrong overlaps in Maps, mostly in 3D and around labels.
+- Kernel (list of allowed programs) and SYSTEM (the graphics driver only) change. Way back: Run 277 from TWRP.
