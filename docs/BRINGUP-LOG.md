@@ -6574,3 +6574,10 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - Sensors: S5K4H5YC (main, 8 megapixels, 4 data lines) and S5K5E3YX (front, 5 megapixels, 2 data lines), both raw. Switching on, receiver, camera unit and image processor are in Samsung's public kernel.
 - iOS: Apple's plug-in `H4ISP.mediacapture` in `mediaserverd` is a device with streams and a table of properties; the plan is to put our own in its place.
 - A test that reads the ID numbers of both sensors in TWRP is ready (`tools/camera`). **Not run on the phone.** Details and plan in `docs/CAMERA.md`.
+
+## Mobile network: looked at on the Mac (28 Dec)
+
+- How the modem is started, its memory and its message link are in Samsung's public kernel. It speaks Samsung's IPC packets, not AT commands.
+- iOS: `CommCenter` speaks Qualcomm's QMI. `CommCenterClassic` speaks AT, but also a binary Infineon protocol, so a simple AT translator is probably not enough. Three ways are listed, none chosen.
+- The modem's memory (67.5 + 5 MiB) is used by iOS today.
+- First code: `tools/cell/modemlink.h` (message ring and packets), tested on the Mac only. **Nothing has been started or tried on the phone.** Details in `docs/CELLULAR.md`.
