@@ -8,16 +8,16 @@
 #include <stdint.h>
 #include <stdio.h>
 
-#define SP_JOBS 24u
+#define SP_JOBS 32u
 #define SP_SLOW 20u                     /* ms: a picture later than this missed its turn */
 #define SP_IDLE 250u                    /* ms: nothing was moving */
-struct sp_job { uint32_t target; uint16_t w, h, ms, loads; };   /* loads: started with the old content of the target */
+struct sp_job { uint32_t target; uint16_t w, h, ms, loads, part, why; };   /* loads: started with the old content of the target; part: percent of it touched; why it ended: a letter */
 struct slowpic {
     uint32_t n, wait_us, sub_us, last_ms, quick, window, in_window, lines;
     struct sp_job job[SP_JOBS];
 };
 
-static inline void sp_add(struct slowpic *s, uint32_t w, uint32_t h, uint32_t target, uint32_t loads, uint32_t now)
+static inline void sp_add(struct slowpic *s, uint32_t w, uint32_t h, uint32_t target, uint32_t loads, uint32_t part, uint32_t why, uint32_t now)
 {
     uint32_t i = __atomic_fetch_add(&s->n, 1u, __ATOMIC_RELAXED), t = now - __atomic_load_n(&s->last_ms, __ATOMIC_RELAXED);
     if (i >= SP_JOBS)
@@ -27,6 +27,8 @@ static inline void sp_add(struct slowpic *s, uint32_t w, uint32_t h, uint32_t ta
     s->job[i].h = (uint16_t)h;
     s->job[i].ms = (uint16_t)(t > 9999u ? 9999u : t);
     s->job[i].loads = (uint16_t)loads;
+    s->job[i].part = (uint16_t)part;
+    s->job[i].why = (uint16_t)(why > 32u && why < 127u ? why : '-');
 }
 
 /* The end of a picture.  Returns the length of the line in b, or 0.  more: what the caller knows (may be empty). */
@@ -47,9 +49,9 @@ __attribute__((unused)) static uint32_t sp_end(struct slowpic *s, uint32_t now, 
         r = snprintf(b, len, "[%s] %02u:%02u:%02u %u ms, submit %u wait %u%s | %u jobs", slow ? "SLOW" : "QUICK", clock_s / 3600u % 24u, clock_s / 60u % 60u,
                      clock_s % 60u, gap, s->sub_us / 1000u, s->wait_us / 1000u, more, n);
         k = r < 0 ? 0 : (uint32_t)r < len ? (uint32_t)r : len - 1u;
-        for (i = 0; i < n && i < SP_JOBS && k && k + 40u < len; i++) {
+        for (i = 0; i < n && i < SP_JOBS && k && k + 56u < len; i++) {
             const struct sp_job *j = &s->job[i];
-            r = snprintf(b + k, len - k, " %ux%u%s@%x+%u", j->w, j->h, j->loads ? "L" : "", (unsigned)(j->target >> 12), j->ms);
+            r = snprintf(b + k, len - k, " %ux%u%s@%x+%u,%u%c", j->w, j->h, j->loads ? "L" : "", (unsigned)(j->target >> 12), j->ms, j->part, j->why);
             k += r < 0 ? 0 : (uint32_t)r < len - k ? (uint32_t)r : len - k - 1u;
         }
         if (k && k + 1u < len) {

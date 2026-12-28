@@ -96,7 +96,7 @@ extern struct slowpic g_slow;
 /* A picture is finished: note it if it was slow.  more: draws, and what the caller measured. */
 static void slow_picture(const char *more)
 {
-    char b[420];
+    char b[900];
     uint32_t n = sp_end(&g_slow, now_ms(), (uint32_t)(time(NULL) % 86400), more, b, sizeof(b));
     if (!n)
         return;
@@ -1959,9 +1959,11 @@ void wrap_DeleteTextures(GLsizei n, const GLuint *texs)
     _mesa_DeleteTextures(n, texs);
 }
 
+static void direct_target(void);
 void wrap_Clear(GLbitfield mask)
 {
     g_bb_clears++;
+    direct_target();
     if (is_backboardd_proc()) _mesa_Clear_no_error(mask);
     else _mesa_Clear(mask);
     mark_current_fbo_dirty();
@@ -2082,6 +2084,7 @@ static void ts_draw(uint32_t mode, uint32_t count)
 void wrap_DrawArrays(GLenum mode, GLint first, GLsizei count)
 {
     refresh_textures();
+    direct_target();
     ts_draw(mode, (uint32_t)count);
     _mesa_DrawArrays(mode, first, count);
     mark_current_fbo_dirty();
@@ -2090,6 +2093,7 @@ void wrap_DrawArrays(GLenum mode, GLint first, GLsizei count)
 void wrap_DrawElements(GLenum mode, GLsizei count, GLenum type, const void *indices)
 {
     refresh_textures();
+    direct_target();
     ts_draw(mode, (uint32_t)count);
     _mesa_DrawElements(mode, count, type, indices);
     mark_current_fbo_dirty();
@@ -2703,6 +2707,8 @@ static uint8_t swiz_texImageIOSurface(void *self, void *cmd,
     return surface_to_gl(surf, target, ifmt, w, h, fmt, type, plane, invert);
 }
 
+static int direct_layer(void);
+static void direct_note(struct pipe_resource *pt);
 static uint8_t surface_to_gl(void *surf, uint32_t target, uint32_t ifmt, uint32_t w, uint32_t h, uint32_t fmt,
                              uint32_t type, uint32_t plane, uint32_t invert)
 {
@@ -2776,6 +2782,9 @@ static uint8_t surface_to_gl(void *surf, uint32_t target, uint32_t ifmt, uint32_
         struct pipe_resource *rb_pt = NULL;
         if (!is_backboardd_proc() && glctx && invert)
             zc_va = map_iosurf_zc_va(surf, w, h, &zc_bpr);
+        int direct = zc_va && invert && direct_layer();
+        if (direct)
+            invert = 0;                 /* drawn the right way round at once: direct_target */
         /* For invert==1 + zc_va, keep app RB tiled for faster Mali-400 3D rendering and HW Y-flip blit to zc_va.
          * For invert==0 + zc_va, allocate 0-pool-byte external BO pointing directly at zc_va. */
         int prev_lin = lima_force_linear;
@@ -2802,6 +2811,8 @@ static uint8_t surface_to_gl(void *surf, uint32_t target, uint32_t ifmt, uint32_
                 zc_bpr = 0u;
             }
         }
+        if (!is_backboardd_proc())
+            direct_note(direct && rb_pt && lima_resource(rb_pt)->bo->va == zc_va ? rb_pt : NULL);
         bind_iosurf_slot(owner, 1, tls_cur_ctx->bound_rb, surf, w, h, plane, invert, 0x80e1u, GL_UNSIGNED_BYTE, 0u, rb_pt, zc_va, zc_bpr);
         {
             static uint32_t g_rbb_log = 0;
@@ -3060,8 +3071,60 @@ struct nw_bind {
     uint32_t w, h;
     int need_begin;
     uint32_t prev_seq;
+    struct pipe_resource *direct;       /* Run 276: the renderbuffer is the layer's free picture itself */
+    uint32_t free_ms;                   /* waited for the next picture after handing one over */
 };
 static struct nw_bind g_nw_binds[MAX_NW_BINDS];
+
+/* Run 276, Maps only.  OpenGL counts lines from the bottom, the screen from the top; so far a second full-screen pass turned each picture over.
+ * Mesa can draw turned over (GL_MESA_framebuffer_flip_y): then Maps draws straight into the layer's free picture.  That one must be there before
+ * drawing starts, so it is fetched right after the last one was handed over.  Anything unexpected: back to the old way for good. */
+static int g_direct_off;
+static int direct_layer(void)
+{
+    struct mali_gles_ctx *c = tls_cur_ctx;
+    int r = 0;
+    if (g_direct_off || !is_maps_proc() || !c || !c->bound_rb)
+        return 0;
+    pthread_mutex_lock(&gles_mtx);
+    for (int i = 0; i < MAX_NW_BINDS; i++)
+        r |= g_nw_binds[i].used && g_nw_binds[i].ctx == c && g_nw_binds[i].rb_id == c->bound_rb;
+    pthread_mutex_unlock(&gles_mtx);
+    return r;
+}
+
+/* The layer's renderbuffer has new storage: pt if drawn into directly, else NULL.  The reference keeps the address from coming back for another one. */
+static void direct_note(struct pipe_resource *pt)
+{
+    struct mali_gles_ctx *c = tls_cur_ctx;
+    pthread_mutex_lock(&gles_mtx);
+    for (int i = 0; c && i < MAX_NW_BINDS; i++)
+        if (g_nw_binds[i].used && g_nw_binds[i].ctx == c && g_nw_binds[i].rb_id == c->bound_rb)
+            pipe_resource_reference(&g_nw_binds[i].direct, pt);
+    pthread_mutex_unlock(&gles_mtx);
+    if (is_maps_proc())
+        kperf_log("[DIRECT] layer rb=%u: %s\n", c ? c->bound_rb : 0u, pt ? "drawn into directly" : "turned over in a second pass");
+}
+
+/* Before drawing: is the target the layer's picture?  Then Mesa turns everything over, else not. */
+static void direct_target(void)
+{
+    struct mali_gles_ctx *c;
+    struct gl_context *glctx;
+    struct gl_framebuffer *fb;
+    struct gl_renderbuffer *rb;
+    int want = 0;
+    if (!is_maps_proc() || !(c = tls_cur_ctx) || !c->st || !(glctx = c->st->ctx) || !(fb = glctx->DrawBuffer) || !fb->Name)
+        return;
+    rb = fb->Attachment[BUFFER_COLOR0].Type == GL_RENDERBUFFER ? fb->Attachment[BUFFER_COLOR0].Renderbuffer : NULL;
+    if (rb && rb->texture)
+        for (int i = 0; i < MAX_NW_BINDS && !want; i++)
+            want = g_nw_binds[i].direct == rb->texture;
+    if (!!fb->FlipY != want) {
+        fb->FlipY = want;
+        glctx->NewState |= _NEW_BUFFERS;
+    }
+}
 
 static int layer_picture_locked(void *owner, uint32_t rb_id)
 {
@@ -3074,8 +3137,10 @@ static int layer_picture_locked(void *owner, uint32_t rb_id)
 static void cleanup_nw_binds_locked(struct mali_gles_ctx *c)
 {
     for (int i = 0; i < MAX_NW_BINDS; i++) {
-        if (g_nw_binds[i].used && g_nw_binds[i].ctx == c)
+        if (g_nw_binds[i].used && g_nw_binds[i].ctx == c) {
+            pipe_resource_reference(&g_nw_binds[i].direct, NULL);
             memset(&g_nw_binds[i], 0, sizeof(g_nw_binds[i]));
+        }
     }
 }
 
@@ -3123,6 +3188,48 @@ static uint32_t map_iosurf_zc_va(void *surf, uint32_t w, uint32_t h, uint32_t *o
     return zc_va;
 }
 
+/* The layer's next free picture; waits until there is one. */
+static void *fetch_picture(void *self, struct nw_bind *nb, void *owner, uint32_t *ms)
+{
+    uint32_t t0 = now_ms();
+    void *rs = nb->win->begin(nb->win);
+    *ms = now_ms() - t0;
+    if (!rs)
+        return NULL;
+    nb->need_begin = 0;
+    uint32_t nw = (uint32_t)IOSurfaceGetWidth(rs);
+    uint32_t nh = (uint32_t)IOSurfaceGetHeight(rs);
+    if (nb->win->version >= 2u && nb->win->properties && (nb->win->properties(nb->win) & 4u)) {
+        uint32_t t = nw; nw = nh; nh = t;
+    }
+    if (nw == nb->w && nh == nb->h && nw && nh) {
+        uint32_t zc_bpr = 0u;
+        uint32_t zc_va = map_iosurf_zc_va(rs, nw, nh, &zc_bpr);
+        if (nb->direct && !zc_va) {     /* the chip cannot reach it: the old way from now on, with new storage */
+            g_direct_off = 1;
+            swiz_texImageIOSurface(self, NULL, rs, GL_RENDERBUFFER, GL_RGBA8, nw, nh, 0x80e1u, GL_UNSIGNED_BYTE, 0, 1);
+            return rs;
+        }
+        pthread_mutex_lock(&gles_mtx);
+        struct iosurf_binding *b = find_iosurf_locked(owner, 1, nb->rb_id);
+        if (b) {
+            if (b->surf != rs) { CFRetain(rs); if (b->surf) CFRelease(b->surf); b->surf = rs; }
+            b->zc_va = zc_va; b->zc_bpr = zc_bpr;
+        }
+        if (nb->direct) {               /* no job waits for its target here: the last picture has been handed to the kernel */
+            struct lima_resource *lr = lima_resource(nb->direct);
+            lr->bo->va = zc_va;
+            lr->levels[0].stride = zc_bpr;
+        }
+        pthread_mutex_unlock(&gles_mtx);
+    } else if (nw && nh) {
+        nb->w = nw; nb->h = nh;
+        swiz_texImageIOSurface(self, NULL, rs, GL_RENDERBUFFER, GL_RGBA8,
+                               nw, nh, 0x80e1u, GL_UNSIGNED_BYTE, 0, 1);
+    }
+    return rs;
+}
+
 static uint8_t swiz_presentRenderbuffer(void *self, void *cmd, uint32_t target)
 {
     void *priv = get_priv(self);
@@ -3156,34 +3263,10 @@ static uint8_t swiz_presentRenderbuffer(void *self, void *cmd, uint32_t target)
         int want_log = (g_nws_log < 12u);
         uint32_t beg_ms = 0;
         void *beg_surf = NULL;
+        int lost = 0;
         if (nb && nb->win && nb->need_begin && nb->win->begin) {
-            uint32_t tb0 = now_ms();
-            void *rs = nb->win->begin(nb->win);
-            beg_ms = now_ms() - tb0;
-            beg_surf = rs;
-            if (rs) {
-                nb->need_begin = 0;
-                uint32_t nw = (uint32_t)IOSurfaceGetWidth(rs);
-                uint32_t nh = (uint32_t)IOSurfaceGetHeight(rs);
-                if (nb->win->version >= 2u && nb->win->properties && (nb->win->properties(nb->win) & 4u)) {
-                    uint32_t t = nw; nw = nh; nh = t;
-                }
-                if (nw == nb->w && nh == nb->h && nw && nh) {
-                    uint32_t zc_bpr = 0u;
-                    uint32_t zc_va = map_iosurf_zc_va(rs, nw, nh, &zc_bpr);
-                    pthread_mutex_lock(&gles_mtx);
-                    struct iosurf_binding *b = find_iosurf_locked(owner, 1, nb->rb_id);
-                    if (b) {
-                        if (b->surf != rs) { CFRetain(rs); if (b->surf) CFRelease(b->surf); b->surf = rs; }
-                        b->zc_va = zc_va; b->zc_bpr = zc_bpr;
-                    }
-                    pthread_mutex_unlock(&gles_mtx);
-                } else if (nw && nh) {
-                    nb->w = nw; nb->h = nh;
-                    swiz_texImageIOSurface(self, NULL, rs, GL_RENDERBUFFER, GL_RGBA8,
-                                           nw, nh, 0x80e1u, GL_UNSIGNED_BYTE, 0, 1);
-                }
-            }
+            lost = nb->direct != NULL;  /* no free picture after the last one: this one was drawn into nothing useful */
+            beg_surf = fetch_picture(self, nb, owner, &beg_ms);
         }
         uint32_t at0 = now_ms(), at1, at2;
         flush_current_fbo_iosurf('P');
@@ -3218,7 +3301,7 @@ static uint8_t swiz_presentRenderbuffer(void *self, void *cmd, uint32_t target)
                 if (IOSurfaceLock(cur_surf, 0, NULL) == 0)
                     IOSurfaceUnlock(cur_surf, 0, NULL);
             }
-            int swap_rc = (!nb->need_begin && nb->win->swap) ? nb->win->swap(nb->win, 1u) : -1;
+            int swap_rc = (!nb->need_begin && !lost && nb->win->swap) ? nb->win->swap(nb->win, 1u) : -1;
             uint32_t ts2 = want_log ? now_ms() : 0u;
             if (cur_surf) {
                 if (want_log) {
@@ -3230,6 +3313,15 @@ static uint8_t swiz_presentRenderbuffer(void *self, void *cmd, uint32_t target)
             }
             if (swap_rc == 1)
                 nb->need_begin = 1;
+            beg_ms += nb->free_ms;
+            nb->free_ms = 0;
+            if (lost) {
+                static uint32_t n;
+                if (n++ < 20u)
+                    kperf_log("[DIRECT] picture left out (%u)\n", n);
+            }
+            if (nb->direct && nb->need_begin)
+                (void)fetch_picture(self, nb, owner, &nb->free_ms);
             {   /* an app's speed, every 60 pictures: all, drawing and copying, waiting for the chip, handing over */
                 static uint32_t n, t0, a, b, d, z, free_ms, cpu0, last_cpu, s0[4];
                 uint32_t t = now_ms(), cpu = thread_cpu_ms();
@@ -3296,6 +3388,7 @@ static uint8_t swiz_renderbufferStorageFromDrawable(void *self, void *cmd, uint3
             g_nw_binds[slot].ctx = NULL;
             g_nw_binds[slot].win = NULL;
             g_nw_binds[slot].prev_seq = 0u;
+            pipe_resource_reference(&g_nw_binds[slot].direct, NULL);
             pthread_mutex_unlock(&gles_mtx);
         }
         return 1;

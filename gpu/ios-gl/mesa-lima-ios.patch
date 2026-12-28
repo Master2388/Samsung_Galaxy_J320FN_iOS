@@ -298,7 +298,7 @@ index 03916bf..8ebc7fc 100644
     lima_job_add_bo(job, LIMA_PIPE_PP, src_res->bo, LIMA_SUBMIT_BO_READ);
     _mesa_hash_table_insert(ctx->write_jobs, &dst_res->base, job);
 diff --git a/src/gallium/drivers/lima/lima_bo.c b/src/gallium/drivers/lima/lima_bo.c
-index 4b1a78d..3b54717 100644
+index 4b1a78d..a5700e4 100644
 --- a/src/gallium/drivers/lima/lima_bo.c
 +++ b/src/gallium/drivers/lima/lima_bo.c
 @@ -75,11 +75,17 @@ void lima_bo_table_fini(struct lima_screen *screen)
@@ -524,6 +524,15 @@ index 4b1a78d..3b54717 100644
     p_atomic_set(&bo->refcnt, 1);
  
     if (!lima_bo_get_info(bo))
+@@ -341,6 +421,8 @@ void lima_bo_unreference(struct lima_bo *bo)
+ void *lima_bo_map(struct lima_bo *bo)
+ {
+    if (!bo->map) {
++      if (bo->handle & 0x80000000u)    /* a shared picture (lima_bo_create_external): the chip's address only */
++         return NULL;
+       bo->map = os_mmap(0, bo->size, PROT_READ | PROT_WRITE,
+                         MAP_SHARED, bo->screen->fd, bo->offset);
+       if (bo->map == MAP_FAILED)
 diff --git a/src/gallium/drivers/lima/lima_bo.h b/src/gallium/drivers/lima/lima_bo.h
 index 7bbd006..4ad93c5 100644
 --- a/src/gallium/drivers/lima/lima_bo.h
@@ -705,10 +714,18 @@ index 4c6164e..388780a 100644
     struct lima_context *ctx, struct pipe_resource *prsc);
  
 diff --git a/src/gallium/drivers/lima/lima_draw.c b/src/gallium/drivers/lima/lima_draw.c
-index 176726a..cdc6800 100644
+index 176726a..64152d1 100644
 --- a/src/gallium/drivers/lima/lima_draw.c
 +++ b/src/gallium/drivers/lima/lima_draw.c
-@@ -124,6 +124,8 @@ static void
+@@ -36,6 +36,7 @@
+ #include "util/u_vbuf.h"
+ #include "util/hash_table.h"
+ 
++extern __thread uint32_t lima_job_why;
+ #include "lima_context.h"
+ #include "lima_pack.h"
+ #include "lima_screen.h"
+@@ -124,6 +125,8 @@ static void
  lima_update_job_wb(struct lima_context *ctx, unsigned buffers)
  {
     struct lima_job *job = lima_job_get(ctx);
@@ -717,7 +734,7 @@ index 176726a..cdc6800 100644
     struct lima_context_framebuffer *fb = &ctx->framebuffer;
  
     /* add to job when the buffer is dirty and resolve is clear (not added before) */
-@@ -147,6 +149,15 @@ lima_update_job_wb(struct lima_context *ctx, unsigned buffers)
+@@ -147,6 +150,15 @@ lima_update_job_wb(struct lima_context *ctx, unsigned buffers)
     job->resolve |= buffers;
  }
  
@@ -733,7 +750,12 @@ index 176726a..cdc6800 100644
  static void
  lima_clear(struct pipe_context *pctx, unsigned buffers,
             uint32_t color_clear_mask, uint8_t stencil_clear_mask,
-@@ -163,6 +174,25 @@ lima_clear(struct pipe_context *pctx, unsigned buffers,
+@@ -159,10 +171,30 @@ lima_clear(struct pipe_context *pctx, unsigned buffers,
+    /* flush if this job already contains any draw, otherwise multi clear can be
+     * combined into a single job */
+    if (lima_job_has_draw_pending(job)) {
++      lima_job_why = 'c';
+       lima_do_job(job);
        job = lima_job_get(ctx);
     }
  
@@ -759,7 +781,7 @@ index 176726a..cdc6800 100644
     lima_update_job_wb(ctx, buffers);
  
     /* no need to reload if cleared */
-@@ -203,6 +233,7 @@ lima_clear(struct pipe_context *pctx, unsigned buffers,
+@@ -203,6 +235,7 @@ lima_clear(struct pipe_context *pctx, unsigned buffers,
  
     ctx->dirty |= LIMA_CONTEXT_DIRTY_CLEAR;
  
@@ -767,7 +789,7 @@ index 176726a..cdc6800 100644
     lima_damage_rect_union(&job->damage_rect,
                            0, ctx->framebuffer.base.width,
                            0, ctx->framebuffer.base.height);
-@@ -344,10 +375,22 @@ lima_pack_plbu_cmd(struct lima_context *ctx, const struct pipe_draw_info *info,
+@@ -344,10 +377,22 @@ lima_pack_plbu_cmd(struct lima_context *ctx, const struct pipe_draw_info *info,
     struct lima_job *job = lima_job_get(ctx);
     PLBU_CMD_BEGIN(&job->plbu_cmd_array, 32);
  
@@ -794,7 +816,7 @@ index 176726a..cdc6800 100644
  
     if (!info->index_size)
        PLBU_CMD_ARRAYS_SEMAPHORE_BEGIN();
-@@ -376,7 +419,7 @@ lima_pack_plbu_cmd(struct lima_context *ctx, const struct pipe_draw_info *info,
+@@ -376,7 +421,7 @@ lima_pack_plbu_cmd(struct lima_context *ctx, const struct pipe_draw_info *info,
  
     PLBU_CMD_RSW_VERTEX_ARRAY(
        lima_ctx_buff_va(ctx, lima_ctx_buff_pp_plb_rsw),
@@ -803,7 +825,7 @@ index 176726a..cdc6800 100644
  
     /* TODO
      * - we should set it only for the first draw that enabled the scissor and for
-@@ -384,15 +427,29 @@ lima_pack_plbu_cmd(struct lima_context *ctx, const struct pipe_draw_info *info,
+@@ -384,15 +429,29 @@ lima_pack_plbu_cmd(struct lima_context *ctx, const struct pipe_draw_info *info,
      */
  
     assert(cscissor->minx < cscissor->maxx && cscissor->miny < cscissor->maxy);
@@ -836,7 +858,7 @@ index 176726a..cdc6800 100644
  
     if ((info->mode == MESA_PRIM_POINTS && ctx->vs->state.point_size_idx == -1) ||
         ((info->mode >= MESA_PRIM_LINES) && (info->mode < MESA_PRIM_TRIANGLES)))
-@@ -403,9 +460,9 @@ lima_pack_plbu_cmd(struct lima_context *ctx, const struct pipe_draw_info *info,
+@@ -403,9 +462,9 @@ lima_pack_plbu_cmd(struct lima_context *ctx, const struct pipe_draw_info *info,
     }
  
     if (info->index_size) {
@@ -848,7 +870,7 @@ index 176726a..cdc6800 100644
  
        PLBU_CMD_INDICES(ctx->index_res->bo->va + draw->start * info->index_size + ctx->index_offset);
     }
-@@ -633,7 +690,43 @@ lima_pack_render_state(struct lima_context *ctx, const struct pipe_draw_info *in
+@@ -633,7 +692,43 @@ lima_pack_render_state(struct lima_context *ctx, const struct pipe_draw_info *in
        lima_ctx_buff_alloc(ctx, lima_ctx_buff_pp_plb_rsw,
                            LIMA_RENDER_STATE_LENGTH);
  
@@ -893,7 +915,7 @@ index 176726a..cdc6800 100644
        state.blend_color_b = ctx->blend_color.color[2];
        state.blend_color_g = ctx->blend_color.color[1];
        state.blend_color_r = ctx->blend_color.color[0];
-@@ -730,7 +823,7 @@ lima_pack_render_state(struct lima_context *ctx, const struct pipe_draw_info *in
+@@ -730,7 +825,7 @@ lima_pack_render_state(struct lima_context *ctx, const struct pipe_draw_info *in
        }
  
        state.shader_address = ctx->fs->bo->va;
@@ -902,7 +924,7 @@ index 176726a..cdc6800 100644
  
        state.varying_stride = ctx->vs->state.varying_stride;
  
-@@ -748,7 +841,8 @@ lima_pack_render_state(struct lima_context *ctx, const struct pipe_draw_info *in
+@@ -748,7 +843,8 @@ lima_pack_render_state(struct lima_context *ctx, const struct pipe_draw_info *in
           state.pixel_kill = false;
        }
  
@@ -912,7 +934,7 @@ index 176726a..cdc6800 100644
           state.pixel_kill = false;
  
        state.color_mask = rt->colormask & PIPE_MASK_RGBA;
-@@ -781,41 +875,45 @@ lima_pack_render_state(struct lima_context *ctx, const struct pipe_draw_info *in
+@@ -781,41 +877,45 @@ lima_pack_render_state(struct lima_context *ctx, const struct pipe_draw_info *in
           state.frag_color_1_register = fs->state.frag_color1_reg;
  
        if (ctx->vs->state.num_varyings) {
@@ -986,7 +1008,7 @@ index 176726a..cdc6800 100644
     struct lima_job *job = lima_job_get(ctx);
  
     lima_dump_command_stream_print(
-@@ -840,7 +938,19 @@ lima_update_gp_attribute_info(struct lima_context *ctx, const struct pipe_draw_i
+@@ -840,7 +940,19 @@ lima_update_gp_attribute_info(struct lima_context *ctx, const struct pipe_draw_i
        lima_ctx_buff_alloc(ctx, lima_ctx_buff_gp_attribute_info,
                            MAX2(1, ve->num_elements) * 8);
  
@@ -1006,7 +1028,7 @@ index 176726a..cdc6800 100644
     for (int i = 0; i < ve->num_elements; i++) {
        struct pipe_vertex_element *pve = ve->pipe + i;
  
-@@ -852,13 +962,12 @@ lima_update_gp_attribute_info(struct lima_context *ctx, const struct pipe_draw_i
+@@ -852,13 +964,12 @@ lima_update_gp_attribute_info(struct lima_context *ctx, const struct pipe_draw_i
  
        lima_job_add_bo(job, LIMA_PIPE_GP, res->bo, LIMA_SUBMIT_BO_READ);
  
@@ -1024,7 +1046,7 @@ index 176726a..cdc6800 100644
  
     lima_dump_command_stream_print(
        job->dump, attribute, n * 4, false, "update attribute info at va %x\n",
-@@ -873,25 +982,54 @@ lima_update_gp_uniform(struct lima_context *ctx)
+@@ -873,25 +984,54 @@ lima_update_gp_uniform(struct lima_context *ctx)
     struct lima_vs_compiled_shader *vs = ctx->vs;
     int uniform_size = MIN2(vs->state.uniform_size, ccb->size);
  
@@ -1097,7 +1119,7 @@ index 176726a..cdc6800 100644
  
     if (lima_debug & LIMA_DEBUG_GP) {
        float *vs_const_buff_f = vs_const_buff;
-@@ -916,24 +1054,49 @@ static void
+@@ -916,24 +1056,49 @@ static void
  lima_update_pp_uniform(struct lima_context *ctx)
  {
     const float *const_buff = ctx->const_buffer[MESA_SHADER_FRAGMENT].buffer;
@@ -1160,7 +1182,7 @@ index 176726a..cdc6800 100644
  
     lima_dump_command_stream_print(
        job->dump, fp16_const_buff, const_buff_size * 2,
-@@ -958,28 +1121,28 @@ lima_update_varying(struct lima_context *ctx, const struct pipe_draw_info *info,
+@@ -958,28 +1123,28 @@ lima_update_varying(struct lima_context *ctx, const struct pipe_draw_info *info,
        lima_ctx_buff_alloc(ctx, lima_ctx_buff_gp_varying_info,
                            vs->state.num_outputs * 8);
     int n = 0;
@@ -1204,7 +1226,7 @@ index 176726a..cdc6800 100644
     /* gl_Position is always present, allocate space for it */
     gp_output_size = align(4 * 4 * num, 0x40);
  
-@@ -995,33 +1158,57 @@ lima_update_varying(struct lima_context *ctx, const struct pipe_draw_info *info,
+@@ -995,33 +1160,57 @@ lima_update_varying(struct lima_context *ctx, const struct pipe_draw_info *info,
        gp_output_size += 4 * num;
     }
  
@@ -1276,7 +1298,7 @@ index 176726a..cdc6800 100644
  
     lima_dump_command_stream_print(
        job->dump, varying, n * 4, false, "update varying info at va %x\n",
-@@ -1061,6 +1248,8 @@ lima_draw_vbo_update(struct pipe_context *pctx,
+@@ -1061,6 +1250,8 @@ lima_draw_vbo_update(struct pipe_context *pctx,
     }
  
     lima_update_varying(ctx, info, draw);
@@ -1285,7 +1307,7 @@ index 176726a..cdc6800 100644
  
     lima_pack_vs_cmd(ctx, info, draw);
  
-@@ -1114,7 +1303,59 @@ lima_draw_vbo_indexed(struct pipe_context *pctx,
+@@ -1114,7 +1305,59 @@ lima_draw_vbo_indexed(struct pipe_context *pctx,
     }
  
     if (needs_indices) {
@@ -1346,7 +1368,7 @@ index 176726a..cdc6800 100644
        if (!info->has_user_indices)
           pan_minmax_cache_add(ctx->index_res->index_cache, info->index_size,
                                draw->start, draw->count,
-@@ -1183,7 +1424,10 @@ lima_draw_vbo(struct pipe_context *pctx,
+@@ -1183,7 +1426,10 @@ lima_draw_vbo(struct pipe_context *pctx,
        return;
     }
  
@@ -1358,7 +1380,7 @@ index 176726a..cdc6800 100644
     if (lima_is_scissor_zero(ctx))
        return;
  
-@@ -1195,8 +1439,199 @@ lima_draw_vbo(struct pipe_context *pctx,
+@@ -1195,8 +1441,200 @@ lima_draw_vbo(struct pipe_context *pctx,
        return;
  
     struct lima_job *job = lima_job_get(ctx);
@@ -1389,6 +1411,7 @@ index 176726a..cdc6800 100644
 +               ctx->zero_tex_mask |= (uint16_t)(1u << i);
 +            } else {
 +               ctx->zero_tex_mask = 0;
++               lima_job_why = 's';
 +               lima_do_job(job);
 +               job = lima_job_get(ctx);
 +               break;
@@ -1558,8 +1581,16 @@ index 176726a..cdc6800 100644
     lima_dump_command_stream_print(
        job->dump, ctx->vs->bo->map, ctx->vs->state.shader_size, false,
        "add vs at va %x\n", ctx->vs->bo->va);
+@@ -1220,6 +1658,7 @@ lima_draw_vbo(struct pipe_context *pctx,
+     * hit tile heap size limit */
+    if (job->draws > MAX_DRAWS_PER_JOB) {
+       unsigned resolve = job->resolve;
++      lima_job_why = 'd';
+       lima_do_job(job);
+       /* Subsequent job will need to resolve the same buffers */
+       lima_update_job_wb(ctx, resolve);
 diff --git a/src/gallium/drivers/lima/lima_job.c b/src/gallium/drivers/lima/lima_job.c
-index 8e803f7..e6b61d6 100644
+index 8e803f7..905f277 100644
 --- a/src/gallium/drivers/lima/lima_job.c
 +++ b/src/gallium/drivers/lima/lima_job.c
 @@ -108,28 +108,47 @@ lima_job_create(struct lima_context *ctx,
@@ -1589,12 +1620,12 @@ index 8e803f7..e6b61d6 100644
 +      s = rzalloc(ctx, struct lima_job);
 +      if (!s)
 +         return NULL;
-+
-+      s->fd = lima_screen(ctx->base.screen)->fd;
-+      s->ctx = ctx;
  
 -   s->fd = lima_screen(ctx->base.screen)->fd;
 -   s->ctx = ctx;
++      s->fd = lima_screen(ctx->base.screen)->fd;
++      s->ctx = ctx;
++
 +      for (int i = 0; i < 2; i++) {
 +         util_dynarray_init(s->gem_bos + i, s);
 +         util_dynarray_init(s->bos + i, s);
@@ -1712,16 +1743,18 @@ index 8e803f7..e6b61d6 100644
     return cpu;
  }
  
-@@ -369,6 +415,8 @@ lima_fb_zsbuf_needs_reload(struct lima_job *job)
+@@ -369,6 +415,10 @@ lima_fb_zsbuf_needs_reload(struct lima_job *job)
     return false;
  }
  
 +uint32_t lima_stat_jobs, lima_stat_reloads, lima_stat_reload_skips;
++/* For notes about slow pictures: why the job ended here (a letter), and how much of its target it touches (percent). */
++__thread uint32_t lima_job_why, lima_job_part;
 +
  static void
  lima_pack_reload_plbu_cmd(struct lima_job *job, struct pipe_surface *psurf)
  {
-@@ -395,6 +443,43 @@ lima_pack_reload_plbu_cmd(struct lima_job *job, struct pipe_surface *psurf)
+@@ -395,6 +445,43 @@ lima_pack_reload_plbu_cmd(struct lima_job *job, struct pipe_surface *psurf)
                              PIPE_TEX_FILTER_NEAREST, false,
                              (1 << i), i);
        }
@@ -1765,7 +1798,7 @@ index 8e803f7..e6b61d6 100644
     } else {
        lima_pack_blit_cmd(job, &job->plbu_cmd_head,
                           psurf, &src, &dst,
-@@ -870,12 +955,62 @@ lima_pack_pp_frame_reg(struct lima_job *job, uint32_t *frame_reg,
+@@ -870,12 +957,69 @@ lima_pack_pp_frame_reg(struct lima_job *job, uint32_t *frame_reg,
        lima_pack_wb_zsbuf_reg(job, wb_reg, wb_idx++);
  }
  
@@ -1825,10 +1858,17 @@ index 8e803f7..e6b61d6 100644
 +      job->damage_rect.maxx = MIN2(job->damage_rect.maxx, job->exact_bounds.maxx);
 +      job->damage_rect.maxy = MIN2(job->damage_rect.maxy, job->exact_bounds.maxy);
 +   }
++
++   {
++      struct pipe_scissor_state *dr = &job->damage_rect;
++      uint32_t all = job->fb.width * job->fb.height;
++      lima_job_part = all && dr->minx < dr->maxx && dr->miny < dr->maxy ?
++         (uint32_t)((uint64_t)(MIN2(dr->maxx, job->fb.width) - dr->minx) * (MIN2(dr->maxy, job->fb.height) - dr->miny) * 100u / all) : 0;
++   }
  
     lima_pack_head_plbu_cmd(job);
     lima_finish_plbu_cmd(&job->plbu_cmd_array);
-@@ -883,33 +1018,36 @@ lima_do_job(struct lima_job *job)
+@@ -883,33 +1027,36 @@ lima_do_job(struct lima_job *job)
     lima_update_job_bo(job);
  
     int vs_cmd_size = job->vs_cmd_array.size;
@@ -1888,7 +1928,7 @@ index 8e803f7..e6b61d6 100644
     struct lima_screen *screen = lima_screen(ctx->base.screen);
     struct drm_lima_gp_frame gp_frame;
     struct lima_gp_frame_reg *gp_frame_reg = (void *)gp_frame.frame;
-@@ -1029,8 +1167,13 @@ lima_do_job(struct lima_job *job)
+@@ -1029,8 +1176,13 @@ lima_do_job(struct lima_job *job)
        res->reload |= (job->resolve & (PIPE_CLEAR_DEPTH | PIPE_CLEAR_STENCIL));
     }
  
@@ -1902,10 +1942,28 @@ index 8e803f7..e6b61d6 100644
  
     lima_job_free(job);
  }
-@@ -1055,6 +1198,18 @@ lima_flush_job_accessing_bo(
-    }
- }
- 
+@@ -1038,6 +1190,8 @@ lima_do_job(struct lima_job *job)
+ void
+ lima_flush(struct lima_context *ctx)
+ {
++   if (lima_job_why != 'b')
++      lima_job_why = 'f';
+    hash_table_foreach(ctx->jobs, entry) {
+       struct lima_job *job = entry->data;
+       lima_do_job(job);
+@@ -1050,9 +1204,24 @@ lima_flush_job_accessing_bo(
+ {
+    hash_table_foreach(ctx->jobs, entry) {
+       struct lima_job *job = entry->data;
+-      if (lima_job_has_bo(job, bo, write))
++      if (lima_job_has_bo(job, bo, write)) {
++         if (lima_job_why != 'b')
++            lima_job_why = 'a';
+          lima_do_job(job);
++      }
++   }
++}
++
 +bool
 +lima_bo_referenced_by_other_job(
 +   struct lima_context *ctx, struct lima_job *skip_job, struct lima_bo *bo)
@@ -1914,14 +1972,12 @@ index 8e803f7..e6b61d6 100644
 +      struct lima_job *job = entry->data;
 +      if (job != skip_job && lima_job_has_bo(job, bo, true))
 +         return true;
-+   }
+    }
 +   return false;
-+}
-+
+ }
+ 
  /*
-  * This is for current job flush previous job which write to the resource it wants
-  * to read. Tipical usage is flush the FBO which is used as current task's texture.
-@@ -1063,6 +1218,14 @@ void
+@@ -1063,14 +1232,24 @@ void
  lima_flush_previous_job_writing_resource(
     struct lima_context *ctx, struct pipe_resource *prsc)
  {
@@ -1936,6 +1992,17 @@ index 8e803f7..e6b61d6 100644
     struct hash_entry *entry = _mesa_hash_table_search(ctx->write_jobs, prsc);
  
     if (entry) {
+       struct lima_job *job = entry->data;
+ 
+       /* do not flush current job */
+-      if (job != ctx->job)
++      if (job != ctx->job) {
++         lima_job_why = 'p';
+          lima_do_job(job);
++      }
+    }
+ }
+ 
 diff --git a/src/gallium/drivers/lima/lima_job.h b/src/gallium/drivers/lima/lima_job.h
 index e25840c..279acea 100644
 --- a/src/gallium/drivers/lima/lima_job.h
@@ -2112,21 +2179,22 @@ index 6399c6a..7f9404c 100644
     ralloc_free(so);
  }
 diff --git a/src/gallium/drivers/lima/lima_resource.c b/src/gallium/drivers/lima/lima_resource.c
-index bb1a314..7fc3c13 100644
+index bb1a314..1e4615b 100644
 --- a/src/gallium/drivers/lima/lima_resource.c
 +++ b/src/gallium/drivers/lima/lima_resource.c
-@@ -158,6 +158,10 @@ setup_miptree(struct lima_resource *res,
+@@ -158,6 +158,11 @@ setup_miptree(struct lima_resource *res,
     return size;
  }
  
 +__thread uint32_t lima_external_va = 0;
 +__thread int lima_skip_bo_zero = 0;
++extern __thread uint32_t lima_job_why;
 +extern struct lima_bo *lima_bo_create_external(struct lima_screen *screen, uint32_t va, uint32_t size);
 +
  static struct pipe_resource *
  lima_resource_create_bo(struct pipe_screen *pscreen,
                          const struct pipe_resource *templat,
-@@ -181,15 +185,37 @@ lima_resource_create_bo(struct pipe_screen *pscreen,
+@@ -181,15 +186,37 @@ lima_resource_create_bo(struct pipe_screen *pscreen,
     uint32_t size = setup_miptree(res, width, height, align_to_tile);
     size = align(size, LIMA_PAGE_SIZE);
  
@@ -2165,7 +2233,7 @@ index bb1a314..7fc3c13 100644
  static struct pipe_resource *
  _lima_resource_create_with_modifiers(struct pipe_screen *pscreen,
                                       const struct pipe_resource *templat,
-@@ -197,7 +223,10 @@ _lima_resource_create_with_modifiers(struct pipe_screen *pscreen,
+@@ -197,7 +224,10 @@ _lima_resource_create_with_modifiers(struct pipe_screen *pscreen,
                                       int count)
  {
     struct lima_screen *screen = lima_screen(pscreen);
@@ -2177,6 +2245,22 @@ index bb1a314..7fc3c13 100644
     unsigned width, height;
     bool has_user_modifiers = true;
     bool align_to_tile = false;
+@@ -823,6 +853,7 @@ lima_blit(struct pipe_context *pctx, const struct pipe_blit_info *blit_info)
+    /* For a discussion about flushes here see
+     * https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/34054#note_2867478
+     */
++   lima_job_why = 'b';
+    lima_flush(ctx);
+ 
+    if (lima_do_blit(pctx, blit_info)) {
+@@ -851,6 +882,7 @@ lima_blit(struct pipe_context *pctx, const struct pipe_blit_info *blit_info)
+ 
+ done:
+    lima_flush(ctx);
++   lima_job_why = 0;
+ }
+ 
+ static void
 diff --git a/src/gallium/drivers/lima/lima_resource.h b/src/gallium/drivers/lima/lima_resource.h
 index 1c61519..823feba 100644
 --- a/src/gallium/drivers/lima/lima_resource.h
@@ -2593,7 +2677,7 @@ index 14575cc..c9e263d 100644
  # define GET_CURRENT_CONTEXT(C)  struct gl_context *C = (struct gl_context *) _mesa_glapi_get_context()
  #else
 diff --git a/src/mesa/glapi/shared-glapi/core.c b/src/mesa/glapi/shared-glapi/core.c
-index 04a0caa..8b9db28 100644
+index 04a0caa..e17c974 100644
 --- a/src/mesa/glapi/shared-glapi/core.c
 +++ b/src/mesa/glapi/shared-glapi/core.c
 @@ -152,6 +152,32 @@ __THREAD_INITIAL_EXEC struct _glapi_table *_mesa_glapi_tls_Dispatch
