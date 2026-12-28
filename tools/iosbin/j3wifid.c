@@ -686,6 +686,37 @@ static void *song_sign(void *arg)
     return arg;
 }
 
+/* Settings hands a new passcode to profiled (Run 281).  Only the answer goes to the log: yes or no, how long it took, and the error's number
+ * and kind.  The codes are passed on untouched; neither they nor their lengths are looked at. */
+static BOOL (*code_real)(id, SEL, id, id, id *);
+static BOOL code_change(id self, SEL cmd, id from, id to, id *err)
+{
+    extern unsigned long long mach_absolute_time(void);
+    id mine = 0, *e = err ? err : &mine;
+    unsigned long long t = mach_absolute_time();
+    BOOL r;
+    put("passcode: change asked\n");
+    r = code_real(self, cmd, from, to, e);
+    put("passcode: answer, ticks"); hex((unsigned)r & 0xff); hex((unsigned)(mach_absolute_time() - t));
+    if (!((unsigned)r & 0xff) && *e) {
+        id dom = ((id (*)(id, SEL))objc_msgSend)(*e, sel_registerName("domain"));
+        const char *s = dom ? ((const char *(*)(id, SEL))objc_msgSend)(dom, sel_registerName("UTF8String")) : 0;
+        put(" error"); hex((unsigned)ask(*e, "code")); put(" "); put(s ? s : "?");
+    }
+    put("\n");
+    return r;
+}
+static void code_hook(void)
+{
+    Class c = code_real ? 0 : objc_getClass("MCProfileConnection");
+    Method m = c ? class_getInstanceMethod(c, sel_registerName("changePasscodeFrom:to:outError:")) : 0;
+    if (!m)
+        return;
+    code_real = (BOOL (*)(id, SEL, id, id, id *))method_getImplementation(m);
+    method_setImplementation(m, (IMP)code_change);
+    put("hook passcode\n");
+}
+
 static BOOL yes_vib(id self, SEL cmd) { (void)self; (void)cmd; return 1; }
 static void hooks(void)
 {
@@ -1108,8 +1139,10 @@ static void *watch(void *arg)
             touch_hook();
             ends_hook();
         }
-        if (is_settings)
+        if (is_settings) {
+            code_hook();
             ends_hook();
+        }
         if (is_geo || is_maps) {
             tile_hook();
             put("tiles read, refused, big"); hex(tiles_read); hex(tiles_bad); hex(big_tiles); put("\n");
@@ -1184,6 +1217,8 @@ __attribute__((constructor)) static void start(void)
         out = open("/var/mobile/Library/Logs/j3settings.log", 0x0209, 0644);
     put("program starts\n");
     hooks();
+    if (is_settings)
+        code_hook();
     if (is_memo) {
         *(void **)&ms_send = dlsym(d, "objc_msgSend");
         memo_hook();

@@ -4,13 +4,15 @@ struct aks_event { uint32_t sel, pid, ret, a[2], again; char who[8]; };
 static void *aks_log(void *arg)
 {
     static struct { uint32_t total, lost; struct aks_event e[64]; } r;
-    uint32_t seen = 0, left = 3000;
+    uint32_t seen = 0, left = 3000, lost = 0;
     (void)arg;
     while (left) {
         size_t sz = sizeof(r);
         usleep(500000);
         if (!mali_iokit_conn || IOConnectCallStructMethod(mali_iokit_conn, 56u, NULL, 0, &r, &sz) || sz != sizeof(r))
             continue;
+        if (r.lost != lost)
+            kperf_log("[AKS] %u lost, both cores at once\n", lost = r.lost);
         if (r.total - seen > 64u) {
             kperf_log("[AKS] %u not seen\n", r.total - seen - 64u);
             seen = r.total - 64u;

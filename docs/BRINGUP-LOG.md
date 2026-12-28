@@ -6472,3 +6472,13 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - That the missing `profiled` is the only reason why Settings returns without a word. It fits, but was not tried.
 - What `profiled` needs besides, and whether it starts here at all.
 - The list counts entries it could not take because both cores wrote at once, but the log does not print that count yet.
+
+## Run 281 (built 28 Dec, not flashed yet): profiled switched on
+
+- **`profiled` is on** (`com.apple.managedconfiguration.profiled.plist`), Apple's service that sets the passcode for Settings. iOS starts it when a program asks for it and once when the Home Screen is ready.
+- Our hooks against endless connecting (Runs 138, 194) stay. In Apple's code they only stop the connecting again after a connection has ended for good; the first connection is made another way (`_queueCreateAndResumeXPCConnection`).
+- **Settings logs the answer** to a change of the passcode (`j3wifid.c`, `code_change`): yes or no, how long it took, the error's number and kind. The codes and their lengths are not looked at.
+- `[AKS]` lines go on, now also with the number of requests that could not be noted.
+- **Expected:** still no passcode, because there is no system key bag, but a request 15 or an error that says how far it got. The lock screen cannot ask for a code in this run: our key store always answers "no passcode set" (request 17).
+- **Not proven yet:** everything on the phone. Danger: `profiled` never ran here; it could end again and again, use much processor time, or change settings that iOS then follows. Way back: Run 280 from TWRP.
+- Kernel (trust list only) and SYSTEM change.
