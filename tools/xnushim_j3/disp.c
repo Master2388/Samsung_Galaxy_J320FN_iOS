@@ -300,6 +300,8 @@ static int flip_poll(void)
     return r;
 }
 
+static uint32_t on_panel;               /* pictures that reached the panel */
+static void perf_publish(void);
 static void pace_complete(void)
 {
     uint32_t now = pace_now(), all = now - pace_done;
@@ -311,6 +313,8 @@ static void pace_complete(void)
     }
     pace_done = now;
     pace_ask = 0;
+    on_panel++;
+    perf_publish();                     /* for the timeline of the graphics driver: now, not at the next tick */
 }
 
 static uint32_t surface_page(void *surf)
@@ -454,7 +458,7 @@ static void perf_publish(void)
     w[7] = (j3_flips[2] & 0xfffu) | j3_front[0] << 12;
     w[8] = (j3_flips[3] & 0xffffu) | j3_front[1] << 16;
     w[9] = j3_scan_binds;
-    w[10] = disp_swaps;
+    w[10] = (disp_swaps & 0xffffu) | on_panel << 16;
     for (i = 0; i < 8u; i++)
         w[11u + i] = j3_mali_stat[i];
     for (i = 0; i < 10u; i++)

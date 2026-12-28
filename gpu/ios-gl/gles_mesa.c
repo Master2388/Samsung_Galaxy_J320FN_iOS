@@ -92,7 +92,7 @@ static void app_log(const char *b, size_t n)
 
 #include "slowpic.h"
 extern struct slowpic g_slow;
-#include "app_sampler.h"
+#include "tl_sampler.h"
 /* A picture is finished: note it if it was slow.  more: draws, and what the caller measured. */
 static void slow_picture(const char *more)
 {
@@ -1354,6 +1354,8 @@ static int flush_current_fbo_iosurf(char tag)
                                      cpu1 - cpu0, draws, g_tex_n[0] - up0, (g_tex_t[0] - up_t0) / 33u);
                             cpu0 = cpu1; up0 = g_tex_n[0]; up_t0 = g_tex_t[0];
                             slow_picture(m);
+                            tl_picture();
+                            tl_event('E', 0);
                         }
                         if (draws && c->first_draw_ms && t1 >= c->first_draw_ms)
                             win_act += (t1 - c->first_draw_ms);
@@ -1649,6 +1651,8 @@ static void mark_current_fbo_dirty(void)
         extern int g_mali_bench_en;
         if (__builtin_expect(g_mali_bench_en, 0))
             c->first_draw_ms = now_ms();
+        if (is_backboardd_proc())
+            tl_event('C', 0);
     }
     c->draw_cnt++;
     if (__builtin_expect(c->bound_fbo < 64u && !(g_iosurf_fbo_mask & (1ull << c->bound_fbo)), 1))
@@ -3032,6 +3036,8 @@ static uint8_t surface_to_gl(void *surf, uint32_t target, uint32_t ifmt, uint32_
                 if (is_backboardd_proc()) {
                     int direct = zc_tex_va && uploaded_direct;
                     g_tex_n[direct]++;
+                    if (w >= 640u && h >= 640u)
+                        tl_event('T', surf_id(surf));
                     g_tex_t[direct] += mach_ticks() - zc_t0;
                 }
             }
@@ -3072,13 +3078,16 @@ struct nw_bind {
     int need_begin;
     uint32_t prev_seq;
     struct pipe_resource *direct;       /* Run 276: the renderbuffer is the layer's free picture itself */
-    uint32_t free_ms;                   /* waited for the next picture after handing one over */
+    uint32_t free_ms;                   /* waited for the next picture outside present */
+    int late;                           /* Run 277: the next picture is fetched at the first drawing into it; -1: right after handing one over */
+    void *obj;                          /* the EAGLContext, for that */
 };
 static struct nw_bind g_nw_binds[MAX_NW_BINDS];
 
 /* Run 276, Maps only.  OpenGL counts lines from the bottom, the screen from the top; so far a second full-screen pass turned each picture over.
  * Mesa can draw turned over (GL_MESA_framebuffer_flip_y): then Maps draws straight into the layer's free picture.  That one must be there before
- * drawing starts, so it is fetched right after the last one was handed over.  Anything unexpected: back to the old way for good. */
+ * drawing starts, so it is fetched at the first drawing into it (Run 276: right after the last one was handed over; then Maps could prepare nothing
+ * while waiting).  Anything unexpected: back to the old way for good. */
 static int g_direct_off;
 static int direct_layer(void)
 {
@@ -3107,6 +3116,7 @@ static void direct_note(struct pipe_resource *pt)
 }
 
 /* Before drawing: is the target the layer's picture?  Then Mesa turns everything over, else not. */
+static void *fetch_picture(void *self, struct nw_bind *nb, void *owner, uint32_t *ms);
 static void direct_target(void)
 {
     struct mali_gles_ctx *c;
@@ -3119,7 +3129,16 @@ static void direct_target(void)
     rb = fb->Attachment[BUFFER_COLOR0].Type == GL_RENDERBUFFER ? fb->Attachment[BUFFER_COLOR0].Renderbuffer : NULL;
     if (rb && rb->texture)
         for (int i = 0; i < MAX_NW_BINDS && !want; i++)
-            want = g_nw_binds[i].direct == rb->texture;
+            if (g_nw_binds[i].direct == rb->texture) {
+                struct nw_bind *nb = &g_nw_binds[i];
+                want = 1;
+                if (nb->late > 0 && nb->need_begin && nb->ctx == c && nb->obj && c->bound_rb == nb->rb_id) {
+                    uint32_t ms = 0;
+                    (void)fetch_picture(nb->obj, nb, ctx_owner(c), &ms);
+                    nb->free_ms += ms;
+                    want = nb->direct == rb->texture;       /* not after a fall back to the old way */
+                }
+            }
     if (!!fb->FlipY != want) {
         fb->FlipY = want;
         glctx->NewState |= _NEW_BUFFERS;
@@ -3192,8 +3211,12 @@ static uint32_t map_iosurf_zc_va(void *surf, uint32_t w, uint32_t h, uint32_t *o
 static void *fetch_picture(void *self, struct nw_bind *nb, void *owner, uint32_t *ms)
 {
     uint32_t t0 = now_ms();
+    if (is_maps_proc())
+        tl_event('F', 0);
     void *rs = nb->win->begin(nb->win);
     *ms = now_ms() - t0;
+    if (is_maps_proc())
+        tl_event('G', rs ? surf_id(rs) : 0u);
     if (!rs)
         return NULL;
     nb->need_begin = 0;
@@ -3269,6 +3292,10 @@ static uint8_t swiz_presentRenderbuffer(void *self, void *cmd, uint32_t target)
             beg_surf = fetch_picture(self, nb, owner, &beg_ms);
         }
         uint32_t at0 = now_ms(), at1, at2;
+        if (is_maps_proc()) {
+            tl_picture();
+            tl_event('P', 0);
+        }
         flush_current_fbo_iosurf('P');
         at1 = now_ms();
         if (nb && nb->win) {
@@ -3303,6 +3330,8 @@ static uint8_t swiz_presentRenderbuffer(void *self, void *cmd, uint32_t target)
             }
             int swap_rc = (!nb->need_begin && !lost && nb->win->swap) ? nb->win->swap(nb->win, 1u) : -1;
             uint32_t ts2 = want_log ? now_ms() : 0u;
+            if (is_maps_proc())
+                tl_event('H', cur_surf ? surf_id(cur_surf) : 0u);
             if (cur_surf) {
                 if (want_log) {
                     static uint8_t (*fn_inuse)(void *);
@@ -3320,14 +3349,17 @@ static uint8_t swiz_presentRenderbuffer(void *self, void *cmd, uint32_t target)
                 if (n++ < 20u)
                     kperf_log("[DIRECT] picture left out (%u)\n", n);
             }
-            if (nb->direct && nb->need_begin)
+            nb->obj = self;
+            if (lost)                   /* drawing began by a way not watched: from now on fetch early */
+                nb->late = -1;
+            else if (!nb->late)
+                nb->late = 1;
+            if (nb->direct && nb->need_begin && nb->late < 0)
                 (void)fetch_picture(self, nb, owner, &nb->free_ms);
             {   /* an app's speed, every 60 pictures: all, drawing and copying, waiting for the chip, handing over */
-                static uint32_t n, t0, a, b, d, z, free_ms, cpu0, last_cpu, s0[4];
+                static uint32_t n, t0, a, b, d, z, free_ms, cpu0, last_cpu;
                 uint32_t t = now_ms(), cpu = thread_cpu_ms();
                 char m[80];
-                if (is_maps_proc())
-                    app_sampler_picture();
                 snprintf(m, sizeof(m), ", free %u copy %u ready %u over %u cpu %u", beg_ms, at1 - at0, at2 - at1, t - at2, cpu - last_cpu);
                 last_cpu = cpu;
                 slow_picture(m);
@@ -3339,10 +3371,7 @@ static uint8_t swiz_presentRenderbuffer(void *self, void *cmd, uint32_t target)
                 a += at1 - at0; b += at2 - at1; d += t - at2; z += has_zc != 0;
                 if (++n == 60u) {
                     kperf_log("[APP] 60 pictures in %u ms: draw+copy %u, wait %u, hand over %u, direct %u, kept back %u\n", t - t0, a, b, d, z, g_kept_back);
-                    kperf_log("[APP2] free picture %u, processor %u ms; looks: driver busy %u waiting %u, own busy %u waiting %u\n", free_ms, cpu - cpu0,
-                              as_n[0] - s0[0], as_n[1] - s0[1], as_n[2] - s0[2], as_n[3] - s0[3]);
-                    for (int q = 0; q < 4; q++)
-                        s0[q] = as_n[q];
+                    kperf_log("[APP2] free picture %u, processor %u ms\n", free_ms, cpu - cpu0);
                     n = a = b = d = z = free_ms = 0;
                 }
             }

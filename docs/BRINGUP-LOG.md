@@ -6390,3 +6390,12 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **At the same time the screen's own program starts late:** while Maps is used, the first job of a slow picture comes 48 ms after the last picture, of 54 ms in all. So Maps waits for the screen and the screen starts late. Still a guess: that the two wait for each other. What the screen's program does in those 48 ms (calculating or waiting) is not recorded, and the notes have whole seconds only.
 - **Direct repeats of full-screen passes explained: reason `s`.** The pass reads the picture it is drawing into, so the driver has to finish it first. They touch 21 to 37 % of the screen on average, so they cost less than their number suggests. In all, a slow picture of the screen draws 2.8 (Maps) to 3.9 (rest) whole screens of pixels.
 - **Next:** a timeline in milliseconds of both programs (handed over, taken, drawn, shown, free again), and fetching the free picture just before drawing instead of right after handing over.
+
+## Run 277 (built 28 Dec, not flashed yet): a timeline of Maps and the screen
+
+- **Timeline in milliseconds** (`gpu/ios-gl/timeline.h`, `tl_sampler.h`, lines `[TL]`): both programs use the same clock. Maps: picture ready, handed over, asks for a free one, has it. Screen: first drawing, takes an app's picture, finished. A helper thread also looks every 4 ms whether the drawing thread runs or waits; each new waiting place is named once (`[TLP]`). Numbers only, 1,000 lines for each program at most. It replaces the looks of Run 274 in Maps (`app_sampler.h`).
+- **Kernel:** the counter of started pictures now also carries the number that reached the panel, written at that moment. So the second word after "binds" in `[J3F]` has two halves from now on: low half started, high half shown.
+- **Maps fetches its next free picture at the first drawing into it**, not right after handing one over, so it can prepare while the screen is busy. If drawing ever begins in a way the driver does not watch, it goes back to fetching early for good, and at most one picture is left out.
+- **Checked on the Mac:** the timeline's own test (lines never too long, nothing lost, late reading, half-written events), all other tests.
+- **Not proven yet:** everything on the phone. The looks cost a little processor time themselves, so this run may feel the same or slightly slower than Run 276.
+- Kernel and SYSTEM (the graphics driver only) change. Way back: Run 276 from TWRP.
