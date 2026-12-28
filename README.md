@@ -73,7 +73,7 @@ As of Run 274 (28 December 2026). The number in brackets is the test run in whic
 | Power | deep sleep (about 221 mA with the screen off and Wi-Fi on, Run 225), automatic lock, charging controlled by iOS (the phone charges by itself), battery percentage in the status bar. Shutting down before the battery is empty is built in, but not proven |
 | Security | passcode: Settings goes through the steps, but none is set |
 | Music | songs can only be put on the phone with a build, one so far. Plus and minus on Apple headphones do nothing (a signal of Apple's own that this sound chip cannot hear); the phone's volume buttons work |
-| Apps | Notes crashed once at the iCloud sign-in (206), the Camera app does not start, Maps crashed once in Run 272; the cause is found, no crash since the fix (273), still being watched |
+| Apps | Notes crashed once at the iCloud sign-in (206), the Camera app does not start, Maps crashed once in Run 272; the cause is found, fixed in 273: the same situation came up again in 274 and Maps carried on |
 | Wi-Fi | networks without a password or with WPA3 only; the connection was lost once after about 37 minutes with the screen off (227) |
 | Clock | time changes made in iOS are not saved to the phone's clock, and iOS does not correct the time over the internet yet (19 s ahead after five days) |
 | Not started | Bluetooth, mobile network, camera, NFC, USB in iOS, Apple Account sign-in |

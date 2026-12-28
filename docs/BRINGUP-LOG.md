@@ -6350,5 +6350,6 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Proven: the queue for the chip is too short.** It holds 16 jobs, and slow pictures have 17 to 32. `backboardd` then stands still in the middle of a picture until there is room (up to 37 ms in the lines looked at).
 - **Too many full-screen passes.** One takes about 7 ms. With Maps open the screen needs two or three for a picture (before, between and after the blurred bars), and Maps two of its own: the map, and then the same size once more into the picture that is handed over. Together that is about as long as the slow pictures take.
 - **Maps itself:** the thread that shows the pictures was busy in our driver in 41 of 6,513 looks, waiting in it in 809, busy in Maps' own code in 838, and waiting outside our driver in 4,825. So our driver's processor work is not what slows Maps down. What it waits for outside the driver was not recorded.
+- **The crash fix of Run 273 was needed once and held:** Maps' log notes a context that another thread had deleted, and Maps went on drawing. 108,778 drawing jobs, 0 failed.
 - **Settings:** 1.4 s from the start to the first "ready". The cause was not looked at; starting apps belongs to "Speed".
 - **Next (Run 275):** a longer queue; Maps' second full-screen pass away if the picture can be drawn in place.
