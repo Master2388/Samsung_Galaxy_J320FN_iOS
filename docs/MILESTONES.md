@@ -192,6 +192,9 @@ unlocked. Settings goes through the steps of adding one, but none is set (tried 
 know: the keys of the iPhone's own security hardware do not exist here, so the passcode would protect the phone in iOS, but not its storage against someone with TWRP;
 and saved Wi-Fi passwords must stay readable before the first unlocking. A way back in without erasing the phone has to exist before it is tried.
 
+Passcode, step by step: 1. hear what iOS asks for (**done, Run 280**; `profiled` had to be switched on, Run 281); 2. a way back in from TWRP without erasing
+(**done, Run 282**: `python3 tools/j3passcode.py remove`); 3. set, check, change and remove a passcode, keep it after a restart, never erase the phone.
+
 Batches 2 to 6 come before the rest of M6. Deep sleep, GPS and cores 3 and 4 belong to M6 but are done along with their batch; everything else in them is what is left of M5. Batch 7 comes after them and belongs to M6.
 
 ## M6 — Camera, mobile network and the remaining hardware (**future plans, not started**)

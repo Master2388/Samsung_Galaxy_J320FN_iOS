@@ -6509,3 +6509,16 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - Before the start, in TWRP: the first version of the command hung while sending its file (`adb shell` with a pipe never ends in this TWRP) and wrote nothing; it now uses `adb push`. Stand-in, `remove` and stand-in again were then written and read back correctly, and the kernel image was still the same.
 - **News is gone from the Home Screen** (seen by the user after this start). The app is unchanged in the system. Cause, from the pull of Run 281: `profiled` wrote the restriction `com.apple.profiled.appenforced.com.apple.news` (`allowNews` = no, `com.apple.news` on the list of hidden apps). That is Apple's own rule for regions in which News is not offered; until Run 281 nobody applied it, because `profiled` was switched off. Not tried yet: whether it comes back with the region set to United States.
 - Also in that pull: no limit for wrong passcode tries (`maxFailedAttempts`) is set, so iOS has no order to erase the phone after wrong tries.
+
+### Run 282 result (var284): the way back in works
+
+- First start with the stand-in record, one try to set a passcode, then in TWRP `python3 tools/j3passcode.py remove`, second start. Wi-Fi connected without asking for the password (user).
+
+**Proven**
+- First start: `passcode record: 1`; `securityd` and `keybagd` were told that there is a system key bag (14). Second start: `passcode record: 0`, and 14 was "not ready" again as before. In TWRP `status` says "no passcode". So the command, used by the user, removes the record and the kernel follows it.
+- With a key bag, `keybagd` made the request to change the secret (15) for the first time, right after 14. It was refused on purpose; Settings got error 5014 again. So the missing key bag was the only thing that kept the change from reaching the key store.
+- iOS started and kept its saved Wi-Fi password with the key bag present. No graphics job failed in the last start (15,719).
+
+**Still a guess**
+- What iOS does after a successful change: saving the bag (3), the lock screen's check, and how locking the screen is announced.
+- The pull again showed wrong bits in the storage's map of free blocks (132), as in some earlier pulls after switching off; so far iOS repaired them at the next start.
