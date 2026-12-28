@@ -6709,6 +6709,10 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 
 **On GitHub (28 December):** the scripts that build, flash and examine each run, and seven hardware tests for TWRP, existed only on the Mac. They are now in `tools/dev`, `tools/sound`, `tools/sensors` and `tests/heic_compare`. The kernel built with the script from the repository is identical to Run 291's; the hardware tests were not run again after the move. Left out on purpose: downloaded sources of others, files from Samsung, Broadcom and Apple, logs and storage images, one-off editing scripts, and everything with keys or private data. `softpic` now runs with every build.
 
-### Result of Run 291, first part (no logs yet)
+### Result of Run 291 (pull 293): tiles right, the freeze did not come back
 
 - Seen by the user: new satellite tiles no longer turn black, the picture looks right. The freeze has not come back so far with the same steps as last time; that does not mean it is gone, since nothing was changed about it.
+- **Tiles, proven:** 1242 pictures made smaller, none refused; both surfaces are `L565`. So the fault was only that the small one does not state 2 bytes for each point.
+- **The two cores agree about the time** in all measurements of this run: it never ran backwards. Put-off messages do occur in normal use, a few at a time and 2 to 8 ms ahead, and none started late. My two guesses after Run 290 are not supported; nothing was measured during a freeze, though.
+- **Correction to Run 290:** the port that was found out of its set (`3d0b`) has the same number in both runs, and in Run 291 it was out for up to 49 s without any put-off message and without any freeze. It is probably not the port of Maps, and being out seems normal for it. So Run 290 did not show that the messages of Maps were being put off.
+- What remains proven: in Runs 288 to 290 the main thread of Maps waited for answers of the display server. **Cause open.** The watcher stays in for now, so that the next freeze is recorded.
