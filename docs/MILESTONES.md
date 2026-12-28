@@ -159,14 +159,14 @@ What works, with run numbers, is listed in the [README](../README.md#what-works-
 
 This order was chosen on 28 December and goes before the table below it.
 
-1. **Finish the graphics chip** (now). Done when all of these are true:
+1. **Finish the graphics chip** (**done**). Done when all of these are true:
    * every app on the phone and the Home Screen has been opened, scrolled and closed, and is drawn correctly; every fault found is fixed (**done, Run 275**, for all that were tried; Camera opens, but its picture needs the driver);
    * no black bars in apps that should fill the screen (**done, Run 270**, for Apple's apps);
    * scrolling and opening apps no longer stutter because of the graphics driver (**better, Run 278**: about half of the full-screen drawing in Maps was unnecessary and is gone; Maps went from about 16 to 22 pictures a second);
    * each app has its own graphics memory tables, so that no app can read another's pictures (**done, Run 272**);
    * the driver recovers by itself after a hang (built in Run 208; **tested on purpose, Run 279**: the chip lost its power in the middle of a picture and came back).
-2. **Passcode** (see below).
-3. **GPS** (`GPS.md`).
+2. **Passcode** (**done, Run 283**; left: try the waiting times after six wrong codes, and the keypad sits a little low).
+3. **GPS** (now, `GPS.md`).
 4. Then the rest of the table: power, speed, app fixes, Apple Account and USB.
 
 What the chip will not do: text and buttons inside ordinary apps are painted by the processor first and then put on the screen by the graphics chip. Real iPhones with iOS 9
@@ -183,17 +183,16 @@ Things that share hardware or iOS services are done together. Risky parts still 
 | 3. Sound and vibration | **done (Run 263)**. Not possible: plus and minus of Apple headphones |
 | 4. Sensors and GPS (GPS after graphics and passcode) | turning the screen with the phone (**done, Run 264**), screen off at the ear (**done, Run 267**), the motion sensor for apps (**done, Run 269**), own position in Maps |
 | 5. Speed | 3D cities load quicker (keep unpacked photos), faster storage, cores 3 and 4, smoother scrolling, quicker opening of apps |
-| 6. App fixes and passcode | **passcode** (see below), choosing a wallpaper in Settings and Photos (**both done, Run 271**), Notes at the iCloud sign-in, Wi-Fi networks without a password, saving time changes to the clock, correct time over the internet (Apple's `timed`) |
+| 6. App fixes and passcode | **passcode** (**done, Run 283**), choosing a wallpaper in Settings and Photos (**both done, Run 271**), Notes at the iCloud sign-in, Wi-Fi networks without a password, saving time changes to the clock, correct time over the internet (Apple's `timed`) |
 | 7. Apple Account and USB | signing in with an Apple Account (iCloud, App Store); **USB in iOS**, so that a Mac or PC sees the phone (music, photos, backups, logs without TWRP) |
 | Later | the rest of M6 |
 
-**Passcode:** our replacement for Apple's key store (`tools/xnushim_j3/aks.c`) always tells iOS that no passcode is set and everything is
-unlocked. Settings goes through the steps of adding one, but none is set (tried on 28 December). It must learn to set, check, change and remove one, remember it across restarts, count wrong tries and lock again with the screen. Two things to
-know: the keys of the iPhone's own security hardware do not exist here, so the passcode would protect the phone in iOS, but not its storage against someone with TWRP;
-and saved Wi-Fi passwords must stay readable before the first unlocking. A way back in without erasing the phone has to exist before it is tried.
+**Passcode:** our replacement for Apple's key store (`tools/xnushim_j3/aks.c`) sets, checks, changes and removes it and keeps it across restarts. Two things to
+know: the keys of the iPhone's own security hardware do not exist here, so the passcode protects the phone in iOS, but not its storage against someone with TWRP;
+and saved Wi-Fi passwords must stay readable before the first unlocking.
 
 Passcode, step by step: 1. hear what iOS asks for (**done, Run 280**; `profiled` had to be switched on, Run 281); 2. a way back in from TWRP without erasing
-(**done, Run 282**: `python3 tools/j3passcode.py remove`); 3. set, check, change and remove a passcode, keep it after a restart, never erase the phone (being tested in Run 283).
+(**done, Run 282**: `python3 tools/j3passcode.py remove`); 3. set, check, change and remove a passcode, keep it after a restart, never erase the phone (**done, Run 283**).
 
 Batches 2 to 6 come before the rest of M6. Deep sleep, GPS and cores 3 and 4 belong to M6 but are done along with their batch; everything else in them is what is left of M5. Batch 7 comes after them and belongs to M6.
 

@@ -19,7 +19,7 @@ analysis and differences from those Qualcomm/Exynos ports.
 | M2 Internal storage: reading and writing | done (Run 5) |
 | M3 iOS's kernel starts and brings up iOS | done (Run 149) |
 | M4 Display, touch, buttons, Lock Screen | done (Run 154) |
-| **M5 Daily use** | **in progress**: graphics chip, Wi-Fi, Maps, sound and screen rotation work, and all apps draw with the graphics chip. Now: a passcode, then GPS. After that power saving, speed and app fixes |
+| **M5 Daily use** | **in progress**: graphics chip, Wi-Fi, Maps, sound and screen rotation work, and all apps draw with the graphics chip, and a passcode can be set. Now: GPS. After that power saving, speed and app fixes |
 | M6 Camera, mobile network and the remaining hardware | planned, not started. GPS, USB in iOS and Apple Account sign-in come first |
 
 Details, the order of work and what is out of scope: [`docs/MILESTONES.md`](docs/MILESTONES.md).
@@ -41,7 +41,7 @@ supply your own legal iOS 9.3.5 IPSW and stock firmware/backups.
 
 ## What works and what does not
 
-As of Run 282 (28 December 2026). The number in brackets is the test run in which it was first seen working.
+As of Run 283 (28 December 2026). The number in brackets is the test run in which it was first seen working.
 
 ### Works
 
@@ -61,17 +61,18 @@ As of Run 282 (28 December 2026). The number in brackets is the test run in whic
 | Motion sensor in apps | tilt, shown with a level app (268); apps that draw with OpenGL, such as 3D games, get it by themselves (269), no game tried yet |
 | Buttons and light | Home, volume, power, "slide to power off" (229), flashlight (160) |
 | Hardware | two CPU cores (152), 491 MiB of memory for iOS, 4.9 GB of storage (161), battery level and charging symbol (155) |
+| Passcode | set, change and turn off in Settings; the lock screen asks for it, also after a restart (283). A forgotten one is removed from TWRP with `python3 tools/j3passcode.py remove`, without losing data |
 | Settings > About | model, serial number, Wi-Fi address (198) |
 
 ### Not yet
 
 | Area | What |
 |---|---|
-| Being worked on | a passcode (removing a forgotten one from TWRP works, setting one not yet); then GPS |
+| Being worked on | GPS |
 | Sensors | tilt in websites and in apps without OpenGL. This phone has no compass, gyroscope or light sensor |
 | Speed | apps take about a second to open; often 35 to 50 pictures a second, fewer at busy moments; 3D cities take a while to load; cores 3 and 4 |
 | Power | deep sleep (about 221 mA with the screen off and Wi-Fi on, Run 225), automatic lock, charging controlled by iOS (the phone charges by itself), battery percentage in the status bar. Shutting down before the battery is empty is built in, but not proven |
-| Security | passcode: Settings goes through the steps, but none is set yet |
+| Security | the storage is not encrypted, so the passcode does not protect it against someone with TWRP. The waiting times after six wrong codes are built in, but not tried |
 | Music | songs can only be put on the phone with a build, one so far. Plus and minus on Apple headphones do nothing (a signal of Apple's own that this sound chip cannot hear); the phone's volume buttons work |
 | Apps | Notes crashed once at the iCloud sign-in (206), the Camera app opens but has no picture and takes no photos (275), Maps crashed once in Run 272; the cause is found, fixed in 273: the same situation came up again in 274 and Maps carried on |
 | Wi-Fi | networks without a password or with WPA3 only; the connection was lost once after about 37 minutes with the screen off (227) |

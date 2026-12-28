@@ -6538,3 +6538,22 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Not proven yet:** everything on the phone. Guesses: that the lock screen shows the keypad, that Settings accepts the answers, and that one check takes about 0.15 s.
 - **Way back:** in TWRP, `python3 tools/j3passcode.py remove`. Until this works, only a made-up code.
 - Kernel and SYSTEM (`libj3probe.dylib` only) change.
+
+### Run 283 result (var285): the passcode works
+
+- The user set a code, tried a wrong and the right one on the lock screen, changed it, restarted, and turned it off. Afterwards `j3passcode.py status` in TWRP said "no passcode".
+
+**Proven** (request numbers and answers from the log; the code itself is nowhere in it)
+- **Set:** at 16:48:38 UTC `keybagd` asked for the change (15) and for the bag (3); both were answered with success, and the record became "real".
+- **Lock screen:** a wrong code was refused (`e00002ce`), the right one opened the phone, both before and after the restart.
+- **Change:** Settings had the old code checked first, with one wrong entry refused, then the change went through.
+- **After the restart** the record was read as "real", and the lock screen asked for the code.
+- **Turn off:** the record was gone, in the log (state 3, no passcode) and on the storage.
+- **Announcements:** SpringBoard got every change of the lock state from the kernel's message (`KEYBAG_CHANGED`), without Apple's `UserEventAgent`.
+- `/var` was in order after the pull: no wrong bits in its map of free blocks.
+
+**Not tried yet**
+- Six or more wrong tries in a row: the waiting times, and that the phone is not erased. The code for it is in, but nothing has used it.
+
+**Small fault**
+- The keypad on the lock screen sits a little low (seen by the user; about 10 of 640 points in a photo), with "Emergency" and "Delete" close to the lower edge. A guess: iOS uses positions made for another screen height.
