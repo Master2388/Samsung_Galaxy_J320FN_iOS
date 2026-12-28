@@ -25,7 +25,9 @@
 #define PT_NUM       144u
 #define DIR_AT       (2u + PT_NUM)       /* pages: list of all tables, the tables, a blank table, then one directory for each program (Run 272) */
 #define DIR_PA(s)    (WORK_PA + (DIR_AT + (s)) * 0x1000u)
-#define WORK_LEN     ((DIR_AT + CLIENTS) * 0x1000u)
+#define QUEUE_AT     (DIR_AT + CLIENTS)  /* then the jobs that wait for the chip (Run 275); no program's directory leads here */
+#define QUEUE_PAGES  5u
+#define WORK_LEN     ((QUEUE_AT + QUEUE_PAGES) * 0x1000u)
 #define APP_POOL     0x03800000u         /* 56 MiB for each program */
 #define CLIENTS      (POOL_LEN / APP_POOL)
 #define BB_SLOTS     2u                  /* backboardd: 112 MiB, parts 0 and 1 */
@@ -243,9 +245,11 @@ static volatile uint32_t ready, hidden = 1;
 static struct { void *uc; uint32_t recent[APP_JOBS], n, fails, parts; } client[CLIENTS];
 
 /* jobs waiting for the worker */
-#define QLEN 16u
+/* Run 274: slow pictures have up to 32 jobs, so with 16 places backboardd stood still in the middle of a picture. */
+#define QLEN 64u                        /* a power of two: the counters run over */
 struct job { uint32_t kind, seq, app, dir; struct gpp_submit r; };    /* kind: 1 geometry, 2 pixels, 3 both; app: its part, 0 = the screen; dir: whose memory the chip sees */
-static struct job queue[QLEN];
+static struct job *queue;               /* in the work area: too big for the shim's own data */
+_Static_assert(sizeof(struct job) * QLEN <= QUEUE_PAGES * 0x1000u && !(QLEN & (QLEN - 1u)), "queue");
 static volatile uint32_t q_head, q_tail, busy, done_seq, enq_seq, worker_on, last_err;
 static volatile uint32_t zap;           /* page tables changed: the chip forgets what it remembers of them before the next job */
 static uint32_t job_limit;              /* ticks a job may take: 2 s, for an app 0.5 s (the screen stands still meanwhile) */
@@ -602,6 +606,7 @@ static int mali_init(void)
     for (i = 0; i < WORK_LEN / 4u; i++)
         tab[i] = 0;
     status[0] = 0;
+    queue = (struct job *)((uintptr_t)tab + QUEUE_AT * 0x1000u);
     mmu_dir = DIR_PA(0);
     if (J3_GL >= 2) {
         bzero_phys(BLANK_PA, 0x1000u);

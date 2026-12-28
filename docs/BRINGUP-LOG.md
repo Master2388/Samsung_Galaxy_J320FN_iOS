@@ -6353,3 +6353,11 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **The crash fix of Run 273 was needed once and held:** Maps' log notes a context that another thread had deleted, and Maps went on drawing. 108,778 drawing jobs, 0 failed.
 - **Settings:** 1.4 s from the start to the first "ready". The cause was not looked at; starting apps belongs to "Speed".
 - **Next (Run 275):** a longer queue; Maps' second full-screen pass away if the picture can be drawn in place.
+
+## Run 275 (built 28 Dec, not flashed yet): a longer queue for the chip
+
+- **Now 64 jobs may wait for the chip instead of 16** (`mali.c`). The queue moved from the shim's own data into the graphics work area, behind the last program's directory; no program's directory leads there. That also frees 5 KB of the shim's data. An app may still have only 3 jobs waiting, so that the screen gets its turn.
+- **Checked in the code before:** what the driver uses again in turn while jobs wait. The tile lists and heaps are written only by the chip, one job after the other; the list of their addresses never changes; everything else comes fresh and is used again only when its own job is done. So the number of waiting jobs does not matter there.
+- **Maps' second full-screen pass is not changed.** It is not a plain copy: OpenGL counts lines from the bottom and the screen from the top, so the pass turns the picture over. Drawing it the right way round at once looks possible (Mesa can draw turned over, `FlipY`), but then the free picture has to be fetched before drawing starts instead of at the end. This cannot be proven on the Mac, so it gets a run of its own.
+- **To compare with Run 274:** the `[SLOW]` lines stay in. Expected: less time for handing over jobs, above all on the Home Screen and in the app switcher. The full-screen passes still cost the same.
+- Only the kernel changes; SYSTEM is the one of Run 274.

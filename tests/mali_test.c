@@ -67,6 +67,7 @@ int main(void)
     {   /* Run 272: what each program reaches, with backboardd, Maps with three parts, two apps and an empty place */
         static const struct { uint32_t s, parts, mine; } who[] = { {0, 2, 0x00800009u}, {2, 3, 7u << 24}, {5, 1, 1u << 27 | 1u << 31}, {6, 1, 0}, {7, 0, 0} };
         uint32_t *u = calloc(1, WORK_LEN), us = 0, k, w, round;
+        assert(DIR_PA(CLIENTS) == WORK_PA + QUEUE_AT * 0x1000u && WORK_LEN == (QUEUE_AT + QUEUE_PAGES) * 0x1000u);   /* the queue starts after the last directory */
         assert(WORK_PA + WORK_LEN <= STATUS_PA && DIR_PA(0) >= WORK_PA + (1u + PT_NUM + 1u) * 0x1000u);
         assert(!j3_mali_share_init(u, WORK_PA, &us) && !j3_mali_map(u, WORK_PA, &us, POOL_VA, POOL_PA, POOL_LEN) && us <= PT_NUM);
         for (k = 0; k < SHARES; k++) for (s = 0; s < SHARE_LEN; s += 0x1000u) j3_mali_share_page(u, WORK_PA, k, s, 0x80000000u + k * SHARE_LEN + s, PAGE_FLAGS);
