@@ -1013,7 +1013,7 @@ static float (*orig_pad_top)(id, SEL);
 static float rep_pad_top(id self, SEL cmd)
 {
     float y = orig_pad_top(self, cmd);
-    return y > 10.0f ? y - 10.0f : y;
+    return y > 20.0f ? y - 20.0f : y;      /* Run 284: 10, still a little low; Run 287: 20 */
 }
 ORIG(user_idle, void0_step_fn_t);
 /* Words from tools/xnushim_j3/disp.c: magic, dark, times off, times on again, requests, empty frames. */

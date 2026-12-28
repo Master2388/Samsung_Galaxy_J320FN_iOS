@@ -6633,3 +6633,15 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - The kernel comes from today's source, so it also holds the shortened interrupt code from the work on four cores; still two cores and 491 MiB. KERNEL and SYSTEM change.
 - Flashed before the 1 GB kernel (Run 285), which has to be built again with the new list of allowed programs.
 - 23 unit tests and all C tests OK. **Not proven:** everything on the phone.
+
+### Result of Run 286, as the user reports it (logs not pulled yet)
+
+- **Automatic lock works** with the time from Settings.
+- **Six different wrong codes: the phone makes you wait one minute**, as iOS does.
+- The passcode keypad still sits a little low.
+
+## Run 287 (built 28 Dec, not flashed yet): 1 GB of memory, keypad higher
+
+- Kernel with `J3_MEM=max` (see Run 285, whose first image was never flashed and is replaced by this one): programs get 898 MiB instead of 386. The TWRP check showed Linux using the same upper memory.
+- `rep_pad_top`: 20 points above Apple's value for the iPhone 6 instead of 10. SYSTEM changes only in `libj3probe.dylib`.
+- 23 unit tests and all C tests OK, the memory tests also in the 1 GB form. **Not proven:** everything on the phone.
