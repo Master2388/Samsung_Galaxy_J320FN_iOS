@@ -17,6 +17,8 @@
 #include <sys/stat.h>
 #include <pthread.h>
 #include <dlfcn.h>
+#include <time.h>
+#include "mach_threads.h"
 #include <sys/time.h>
 
 extern uint32_t mali_iokit_conn;
@@ -48,10 +50,12 @@ static uint32_t now_ms(void)
     return tb.denom ? (uint32_t)(mach_absolute_time() * tb.numer / tb.denom / 1000000u) : 0u;
 }
 
+uint32_t mali_now_ms(void);
+uint32_t mali_now_ms(void) { return now_ms(); }
+
 /* Processor time used by the calling thread, in ms: tells iOS's own work from waiting. */
 static uint32_t thread_cpu_ms(void)
 {
-    extern int thread_info(uint32_t, int, int *, uint32_t *);
     extern uint32_t pthread_mach_thread_np(pthread_t);
     int v[10] = { 0 };      /* THREAD_BASIC_INFO: user s, us, system s, us, ... */
     uint32_t n = 10;
@@ -84,6 +88,22 @@ static void app_log(const char *b, size_t n)
         total += n;
         (void)write(fd, b, n);
     }
+}
+
+#include "slowpic.h"
+extern struct slowpic g_slow;
+#include "app_sampler.h"
+/* A picture is finished: note it if it was slow.  more: draws, and what the caller measured. */
+static void slow_picture(const char *more)
+{
+    char b[420];
+    uint32_t n = sp_end(&g_slow, now_ms(), (uint32_t)(time(NULL) % 86400), more, b, sizeof(b));
+    if (!n)
+        return;
+    if (is_backboardd_proc())
+        (void)write(2, b, n);
+    else
+        app_log(b, n);
 }
 
 __attribute__((format(printf, 1, 2)))
@@ -1325,6 +1345,15 @@ static int flush_current_fbo_iosurf(char tag)
                             win_sub0 = g_mali_sub_us;
                             win_act = 0u;
                             win_cpu0 = thread_cpu_ms();
+                        }
+                        {   /* processor time of this thread; pictures of apps copied, and the time for it */
+                            static uint32_t cpu0, up0, up_t0;
+                            uint32_t cpu1 = thread_cpu_ms();
+                            char m[96];
+                            snprintf(m, sizeof(m), ", draw %u cpu %u, %u draws, copied %u in %u", draws && c->first_draw_ms ? t1 - c->first_draw_ms : 0u,
+                                     cpu1 - cpu0, draws, g_tex_n[0] - up0, (g_tex_t[0] - up_t0) / 33u);
+                            cpu0 = cpu1; up0 = g_tex_n[0]; up_t0 = g_tex_t[0];
+                            slow_picture(m);
                         }
                         if (draws && c->first_draw_ms && t1 >= c->first_draw_ms)
                             win_act += (t1 - c->first_draw_ms);
@@ -3128,9 +3157,9 @@ static uint8_t swiz_presentRenderbuffer(void *self, void *cmd, uint32_t target)
         uint32_t beg_ms = 0;
         void *beg_surf = NULL;
         if (nb && nb->win && nb->need_begin && nb->win->begin) {
-            uint32_t tb0 = want_log ? now_ms() : 0u;
+            uint32_t tb0 = now_ms();
             void *rs = nb->win->begin(nb->win);
-            if (want_log) beg_ms = now_ms() - tb0;
+            beg_ms = now_ms() - tb0;
             beg_surf = rs;
             if (rs) {
                 nb->need_begin = 0;
@@ -3202,14 +3231,27 @@ static uint8_t swiz_presentRenderbuffer(void *self, void *cmd, uint32_t target)
             if (swap_rc == 1)
                 nb->need_begin = 1;
             {   /* an app's speed, every 60 pictures: all, drawing and copying, waiting for the chip, handing over */
-                static uint32_t n, t0, a, b, d, z;
-                uint32_t t = now_ms();
+                static uint32_t n, t0, a, b, d, z, free_ms, cpu0, last_cpu, s0[4];
+                uint32_t t = now_ms(), cpu = thread_cpu_ms();
+                char m[80];
+                if (is_maps_proc())
+                    app_sampler_picture();
+                snprintf(m, sizeof(m), ", free %u copy %u ready %u over %u cpu %u", beg_ms, at1 - at0, at2 - at1, t - at2, cpu - last_cpu);
+                last_cpu = cpu;
+                slow_picture(m);
+                free_ms += beg_ms;
+                if (!n)
+                    cpu0 = cpu;
                 if (!n)
                     t0 = at0;
                 a += at1 - at0; b += at2 - at1; d += t - at2; z += has_zc != 0;
                 if (++n == 60u) {
                     kperf_log("[APP] 60 pictures in %u ms: draw+copy %u, wait %u, hand over %u, direct %u, kept back %u\n", t - t0, a, b, d, z, g_kept_back);
-                    n = a = b = d = z = 0;
+                    kperf_log("[APP2] free picture %u, processor %u ms; looks: driver busy %u waiting %u, own busy %u waiting %u\n", free_ms, cpu - cpu0,
+                              as_n[0] - s0[0], as_n[1] - s0[1], as_n[2] - s0[2], as_n[3] - s0[3]);
+                    for (int q = 0; q < 4; q++)
+                        s0[q] = as_n[q];
+                    n = a = b = d = z = free_ms = 0;
                 }
             }
             if (want_log) {

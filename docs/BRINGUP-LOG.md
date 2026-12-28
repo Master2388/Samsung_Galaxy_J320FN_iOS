@@ -6328,3 +6328,13 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - Maps, Run 272: 44 to 115 ms a picture in the slow stretches; presenting takes 2 to 4 ms of it. The counters do not split the rest between Maps itself and our driver's work on its drawing commands.
 - "kept back" in the `[APP]` lines is a number of times since the start, not a time.
 - **Next:** note single slow pictures with where their time went and the app in front; split Maps' time; find which passes make the extra jobs.
+
+## Run 274 (built 28 Dec, not flashed yet): notes about single slow pictures
+
+- Only measuring; how things are drawn does not change. `gpu/ios-gl/slowpic.h`, `app_sampler.h`; test `tests/slowpic_test.c`.
+- **`[SLOW]` lines** in `backboardd`'s log and in each app's `j3gl.log`: a picture that came 20 to 250 ms after the one before, with the time of day, the time for handing jobs to the kernel and waiting for the chip, processor time, draw calls, app pictures copied, and for each drawing job its size, target, start and whether it began with the old content of its target (`L`). Every 120th quick picture is noted too (`[QUICK]`). At most 15 lines in 10 s, so that the last test still has room.
+- **`[APP2]` lines:** how long an app waits for a free picture to draw into (not measured before), and its processor time.
+- **Maps only:** while pictures follow each other, the thread that shows them is looked at every 9 ms: busy or waiting, in our driver or in Maps' own code. Some looks at Maps' own work keep the code addresses (`[OWN]`), to name the functions later.
+- Numbers and code addresses only: no positions, places or pictures.
+- Cost of measuring: a few lines a second and a very short stop of one Maps thread per look (a guess: about 1 %).
+- Kernel (list of allowed programs) and SYSTEM (the graphics driver only) change.

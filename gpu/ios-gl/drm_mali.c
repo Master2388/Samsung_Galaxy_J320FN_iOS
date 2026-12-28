@@ -347,8 +347,13 @@ static int bo_is_inflight_locked(uint32_t handle)
 }
 
 uint32_t g_mali_sub_us;
+#include "slowpic.h"
+struct slowpic g_slow;                  /* the picture being drawn */
+static uint32_t us_now(void);
+extern uint32_t mali_now_ms(void);     /* gles_mesa.c: one clock for both */
 int g_mali_bench_en;
 extern uint64_t mach_absolute_time(void);
+static uint32_t us_now(void) { return (uint32_t)(mach_absolute_time() * 15625u >> 9); }     /* 32768 Hz */
 
 static int mali_submit_gpp_timed(uint32_t sel, const void *in, size_t sz, uint32_t out_seqs[2])
 {
@@ -359,6 +364,7 @@ static int mali_submit_gpp_timed(uint32_t sel, const void *in, size_t sz, uint32
         return IOConnectCallStructMethod(mali_iokit_conn, sel, in, sz, out_seqs, &out_sz);
     uint64_t t0 = mach_absolute_time();
     int kr = IOConnectCallStructMethod(mali_iokit_conn, sel, in, sz, out_seqs, &out_sz);
+    g_slow.sub_us += (uint32_t)((mach_absolute_time() - t0) * 15625u >> 9);
     g_mali_sub_us += (uint32_t)((mach_absolute_time() - t0) * 1000000u / 32768u);
     return kr;
 }
@@ -446,9 +452,10 @@ void mali_wait_seq(uint32_t target_seq)
     if (!busy)
         return;
     uint64_t in[1] = { (uint64_t)target_seq };
-    uint32_t z = 0;
+    uint32_t z = 0, u0 = us_now();
     if (IOConnectCallScalarMethod(mali_iokit_conn, MALI_CMD_WAIT_SEQ, in, 1, NULL, &z) != 0)
         IOConnectCallScalarMethod(mali_iokit_conn, MALI_CMD_WAIT_IDLE, NULL, 0, NULL, &z);
+    g_slow.wait_us += us_now() - u0;
     pthread_mutex_lock(&bo_mtx);
     refresh_done_seq_locked();
     if ((int32_t)(target_seq - g_last_done_seq) > 0)
@@ -470,8 +477,9 @@ void mali_wait_idle(void)
     pthread_mutex_unlock(&bo_mtx);
     if (!busy)
         return;
-    uint32_t z = 0;
+    uint32_t z = 0, u0 = us_now();
     IOConnectCallScalarMethod(mali_iokit_conn, MALI_CMD_WAIT_IDLE, NULL, 0, NULL, &z);
+    g_slow.wait_us += us_now() - u0;
     pthread_mutex_lock(&bo_mtx);
     if ((int32_t)(target - g_last_done_seq) > 0)
         g_last_done_seq = target;
@@ -703,6 +711,13 @@ int drmIoctl(int fd, unsigned long request, void *arg)
             memcpy(gpp.pp.wb, pf->wb, sizeof(gpp.pp.wb));
             uint32_t out_seqs[2] = { 0, 0 };
             uint32_t gp_nr = 0;
+            {
+                extern uint32_t lima_stat_reloads;
+                static uint32_t loads;
+                uint32_t l = lima_stat_reloads;
+                sp_add(&g_slow, (gpp.pp.frame[10] & 0xffffu) + 1u, (gpp.pp.frame[11] & 0xffffu) + 1u, gpp.pp.wb[1], l != loads, mali_now_ms());
+                loads = l;
+            }
             int gp_overflow = 0;
             int kr;
             pthread_mutex_lock(&bo_mtx);

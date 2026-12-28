@@ -1,16 +1,6 @@
 /* Which code keeps the processor busy while backboardd draws?  Every 40 ms, while pictures are being drawn, the
  * program counter and callers of each running thread go to its log ("[BBS]"), 500 lines at most. */
-extern uint32_t mach_task_self_;
-extern int task_threads(uint32_t, uint32_t **, uint32_t *);
-extern int thread_info(uint32_t, uint32_t, void *, uint32_t *);
-extern int thread_get_state(uint32_t, int, void *, uint32_t *);
-extern int thread_suspend(uint32_t);
-extern int thread_resume(uint32_t);
-extern int vm_read_overwrite(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t *);
-extern int vm_deallocate(uint32_t, uint32_t, uint32_t);
-extern int mach_port_deallocate(uint32_t, uint32_t);
-extern uint32_t mach_thread_self(void);
-extern long _dyld_get_image_vmaddr_slide(uint32_t);
+#include "mach_threads.h"
 static volatile uint32_t bb_frames;
 
 static void *bb_sampler(void *arg)
