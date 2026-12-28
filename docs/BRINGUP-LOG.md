@@ -6224,7 +6224,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - Storage clean (0 wrong blocks), no crash reports from this run.
 - **Sensors are done,** as far as this phone has them. Next: GPS.
 
-## Run 269 (built 28 Dec, not flashed yet): tilt for every app that uses OpenGL
+## Run 269 (flashed 28 Dec, KERNEL and SYSTEM, started 12:36:24): tilt for every app that uses OpenGL
 
 - **Asked by the user:** tilt in all apps that need it, for example a racing game steered by tilting.
 - **Way in:** iOS loads our graphics driver into every app that uses OpenGL, so the driver now also loads `libj3motion.dylib` there. Apple's own apps are left out, except Tips, which holds the test program.
