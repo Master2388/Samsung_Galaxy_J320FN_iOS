@@ -3,7 +3,9 @@
  * time, program counter, callers).  Threads that only wait for work appear once each soon after the start; what comes later is of interest.
  * Run 290: in Run 289 no thread was stuck while Maps waited, so it now also looks at what waits for the server.  "[PORT]": messages that nobody
  * collects, or a port taken out of its set (the server does that to one program whose message is to start later) for three looks, and when
- * that is over.  "[LATER]": the server's list of things to do later, if one is due in more than a second or overdue.  It only reads. */
+ * that is over.  "[LATER]": the server's list of things to do later, if one is due in more than a second or overdue.  It only reads.
+ * Run 291: when a port is set aside, a close look of 3 s ("[CLOSE]"): how far ahead the put-off messages are due, how late they are
+ * started, and whether two threads on the two cores ever see the time run backwards. */
 #ifndef BB_STUCK_H
 #define BB_STUCK_H
 #include <stdint.h>
@@ -131,6 +133,77 @@ static void bb_later(char *b, size_t len, int always)
         }
     }
 }
+#define QC_DELAYED 0x22fb0bf9u          /* the function that starts a put-off message */
+extern uint64_t mach_absolute_time(void);
+static uint64_t cl_last;
+static uint32_t cl_back, cl_backs, cl_run;
+/* time as every thread sees it: remembers the latest and how far anybody was behind it (ticks) */
+static void cl_tick(void)
+{
+    uint64_t was = __atomic_load_n(&cl_last, __ATOMIC_SEQ_CST), t = mach_absolute_time();
+    if (t < was) {
+        uint32_t d = was - t > 0xffffffffu ? 0xffffffffu : (uint32_t)(was - t);
+        if (d > cl_back)
+            cl_back = d;
+        cl_backs++;
+    }
+    while (t > was && !__atomic_compare_exchange_n(&cl_last, &was, t, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST)) ;
+}
+static void *cl_other(void *arg)
+{
+    (void)arg;
+    while (__atomic_load_n(&cl_run, __ATOMIC_ACQUIRE)) {
+        for (int i = 0; i < 200; i++)
+            cl_tick();
+        usleep(1000);
+    }
+    return 0;
+}
+static void bb_close(char *b, size_t len)
+{
+    static uint32_t times;
+    double (*now)(void);
+    uint32_t looks, with = 0, seen = 0, slide, hist[6] = { 0 }, ticks0 = cl_backs;
+    double last = 0, ahead = 0, late = 0, end;
+    pthread_t t;
+    *(void **)&now = dlsym(RTLD_DEFAULT, "CACurrentMediaTime");
+    if (!now || times >= 12u || ((slide = (uint32_t)(uintptr_t)now - QC_TIME) & 0xfffu))
+        return;
+    times++;
+    __atomic_store_n(&cl_run, 1u, __ATOMIC_RELEASE);
+    int other = !pthread_create(&t, NULL, cl_other, NULL);
+    for (looks = 0, end = now() + 3.0; now() < end; looks++) {
+        uint32_t at = QC_LATER + slide, e[5], got, k;
+        for (k = 0; k < 16; k++) {
+            double due, d;
+            if (vm_read_overwrite(mach_task_self_, at, k ? 20 : 4, (uint32_t)(uintptr_t)e, &got) || !(at = e[0]) ||
+                vm_read_overwrite(mach_task_self_, at, 20, (uint32_t)(uintptr_t)e, &got))
+                break;
+            if (e[3] != QC_DELAYED + slide)
+                continue;
+            memcpy(&due, &e[1], 8);
+            d = due - now();
+            with++;
+            if (due != last) {                      /* a new one: how far ahead it is at first sight */
+                seen++;
+                hist[d < .002 ? 0 : d < .008 ? 1 : d < .017 ? 2 : d < .05 ? 3 : d < .15 ? 4 : 5]++;
+                last = due;
+            }
+            if (d > ahead) ahead = d;
+            if (-d > late) late = -d;
+        }
+        for (k = 0; k < 50; k++)
+            cl_tick();
+        usleep(2000);
+    }
+    __atomic_store_n(&cl_run, 0u, __ATOMIC_RELEASE);
+    if (other)
+        pthread_join(t, NULL);
+    int n = snprintf(b, len, "[CLOSE] t=%lu looks %u with %u, messages %u, most ahead %.4f s, most late %.4f s, ahead <2 <8 <17 <50 <150 more: %u %u %u %u %u %u, "
+                     "time back %u times, most %u ticks\n", (unsigned long)time(NULL), looks, with, seen, ahead, late,
+                     hist[0], hist[1], hist[2], hist[3], hist[4], hist[5], cl_backs - ticks0, cl_back);
+    (void)write(2, b, (size_t)n);
+}
 static void *bb_stuck(void *arg)
 {
     static struct stuck s;
@@ -178,7 +251,14 @@ static void *bb_stuck(void *arg)
             mach_port_deallocate(mach_task_self_, list[i]);
         }
         stuck_next(&s, hits);
-        bb_later(b, sizeof(b), bb_ports(b, sizeof(b)) != 0);
+        {
+            uint32_t ports = bb_ports(b, sizeof(b));
+            static uint32_t rounds;
+            bb_later(b, sizeof(b), ports != 0);
+            if (ports || rounds == 20u || rounds == 60u)       /* twice in quiet times, to compare */
+                bb_close(b, sizeof(b));
+            rounds++;
+        }
         vm_deallocate(mach_task_self_, (uint32_t)(uintptr_t)list, count * 4u);
     }
     return 0;

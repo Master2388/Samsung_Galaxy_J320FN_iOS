@@ -134,6 +134,16 @@ int main(void)
             IOSurfaceUnlock(to, 1, 0);
         }
     }
+    {   /* 'L565' whose bytes for each point are not stated as 2 */
+        int n = 128, one = 1, row = 256, size = 32768; unsigned f = SP_L565;
+        CFNumberRef v[6] = { CFNumberCreate(0, 3, &n), CFNumberCreate(0, 3, &n), CFNumberCreate(0, 3, &one), CFNumberCreate(0, 3, &f), CFNumberCreate(0, 3, &row), CFNumberCreate(0, 3, &size) };
+        const void *k[6] = { kIOSurfaceWidth, kIOSurfaceHeight, kIOSurfaceBytesPerElement, kIOSurfacePixelFormat, kIOSurfaceBytesPerRow, kIOSurfaceAllocSize };
+        IOSurfaceRef w = IOSurfaceCreate(CFDictionaryCreate(0, k, (const void **)v, 6, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks));
+        assert(w && IOSurfaceGetBytesPerElement(w) == 1 && sp_kind(w) == SP_L565 && !sp_scale(sb, w, all));
+        IOSurfaceLock(w, 1, 0); IOSurfaceLock(sf, 1, 0);
+        assert(!memcmp(IOSurfaceGetBaseAddress(w), IOSurfaceGetBaseAddress(sf), 200));
+        IOSurfaceUnlock(sf, 1, 0); IOSurfaceUnlock(w, 1, 0);
+    }
     /* gzip: right, cut off, damaged, followed by more, and too large */
     static unsigned char in[300000], z[310000]; unsigned sizes[] = { 0, 30, 5000, 300000 }, len;
     for (unsigned i = 0; i < sizeof(in); i++) in[i] = (unsigned char)(i * i >> 7);

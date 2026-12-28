@@ -6692,3 +6692,17 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - `sp_scale` (`tools/iosbin/softpic.h`) now converts between `420f`, `L565` and BGRA while making pictures smaller. The log names each pair of kinds once. Tested on the Mac in both directions, whole and in quarters.
 - `bb_stuck.h` also looks at the ports of `backboardd`: messages nobody collects, a port kept out of its set (`[PORT]`), and entries in the server's list for later that are due in more than a second or overdue (`[LATER]`). It only reads; no contents, only numbers and times. This does not repair the stop.
 - KERNEL (only the list of allowed programs) and SYSTEM (two files) change. 23 unit tests and all C tests OK. **Not proven:** everything on the phone, also that the tiles no longer turn black.
+
+### Result of Run 290 (pull 292): black tiles still there, the freeze narrowed down
+
+- Seen by the user: new satellite tiles still turn black first; the freeze came back.
+- **Tiles, proven:** the scaler still refused every picture (1956). Neither surface of the pair matched what `sp_kind` looked for (plane count and bytes for each point): the big pictures are `L565`, the small target was "unknown". By VectorKit's code the target is `L565` too, so the bytes for each point are probably not stated by iOS (**a guess**). My explanation for Run 290, two different formats, was wrong.
+- **Freeze, proven:** while Maps waited (21:08:17 to 21:08:24 UTC) one port of `backboardd` was found out of its set at each look, and the list for later held two put-off messages (`run_delayed_commands`), both due within 2 ms. The port still served 63 messages in about 7 s: so nothing is lost, Maps is served very slowly, and its main thread has no time left for touches.
+- Read in QuartzCore: a message carries the time at which it was sent and is only put off if that time is later than the server's clock. Nobody else sets that time (only `CAStateController`).
+- **Guesses:** the two cores do not see the same time, or the server wakes up much too late for a put-off message. That it comes from the 1 GB of memory is not shown.
+
+## Run 291 (built 28 Dec, not flashed yet): map pictures by their stated format, a close look at put-off messages
+
+- `sp_kind` goes by the stated pixel format first; line lengths are checked before anything is written. If a pair is still refused, the log says how both surfaces describe themselves.
+- `[CLOSE]` in `bb_stuck.h`: for 3 s after a port was set aside (and twice in quiet times, to compare) it measures how far ahead put-off messages are due, how late they start, and whether time ever runs backwards between two threads. It only reads. The freeze itself is not repaired yet.
+- KERNEL (only the list of allowed programs) and SYSTEM (two files) change. **Not proven:** everything on the phone.

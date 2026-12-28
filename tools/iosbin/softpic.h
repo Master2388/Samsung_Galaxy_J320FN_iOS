@@ -27,6 +27,7 @@ static unsigned long (*sp_pbpr)(sp_ref, unsigned long), (*sp_bpr)(sp_ref);
 static int (*sp_slock)(sp_ref, unsigned, unsigned *), (*sp_sunlock)(sp_ref, unsigned, unsigned *);
 static unsigned long (*sp_splanes)(sp_ref), (*sp_sw)(sp_ref, unsigned long), (*sp_sh)(sp_ref, unsigned long), (*sp_sbpr)(sp_ref, unsigned long),
     (*sp_sbpe)(sp_ref);
+static unsigned (*sp_sfmt)(sp_ref);
 static void *(*sp_sbase)(sp_ref, unsigned long);
 static void *(*sp_malloc)(unsigned long), (*sp_mfree)(void *);
 static const void *sp_kcb, *sp_vcb;
@@ -48,7 +49,7 @@ static int sp_start(void *(*sym)(void *, const char *), void *h)
         { &sp_pbase, "CVPixelBufferGetBaseAddressOfPlane" }, { &sp_base, "CVPixelBufferGetBaseAddress" },
         { &sp_pbpr, "CVPixelBufferGetBytesPerRowOfPlane" }, { &sp_bpr, "CVPixelBufferGetBytesPerRow" }, { &sp_slock, "IOSurfaceLock" },
         { &sp_sunlock, "IOSurfaceUnlock" }, { &sp_splanes, "IOSurfaceGetPlaneCount" }, { &sp_sw, "IOSurfaceGetWidthOfPlane" },
-        { &sp_sh, "IOSurfaceGetHeightOfPlane" }, { &sp_sbpr, "IOSurfaceGetBytesPerRowOfPlane" }, { &sp_sbpe, "IOSurfaceGetBytesPerElement" },
+        { &sp_sh, "IOSurfaceGetHeightOfPlane" }, { &sp_sbpr, "IOSurfaceGetBytesPerRowOfPlane" }, { &sp_sbpe, "IOSurfaceGetBytesPerElement" }, { &sp_sfmt, "IOSurfaceGetPixelFormat" },
         { &sp_sbase, "IOSurfaceGetBaseAddressOfPlane" }, { &sp_malloc, "malloc" }, { &sp_mfree, "free" },
         { &sp_kcb, "kCFTypeDictionaryKeyCallBacks" }, { &sp_vcb, "kCFTypeDictionaryValueCallBacks" },
         { &sp_surfkey, "kCVPixelBufferIOSurfacePropertiesKey" }, { &sp_screate, "IOSurfaceCreate" }, { &sp_array, "CFArrayCreate" },
@@ -260,12 +261,17 @@ static void sp_shrink(const unsigned char *s, unsigned long sb, unsigned sw, uns
     }
 }
 
-/* What a surface holds: 2 planes '420f', 16 bits a point 'L565', 32 bits BGRA; 0: anything else */
+/* What a surface holds: '420f', 'L565' or BGRA; 0: anything else.  Its stated format first: the small 'L565' pictures of Maps
+ * did not have 2 as their bytes for each point (Run 290). */
 static unsigned sp_kind(sp_ref s)
 {
     unsigned long planes = sp_splanes(s), bpe = sp_sbpe(s);
+    unsigned f = sp_sfmt(s);
+    if (f == SP_L565 || f == SP_BGRA)
+        return f;
     return planes == 2ul ? SP_420F : planes > 2ul ? 0u : bpe == 2ul ? SP_L565 : bpe == 4ul ? SP_BGRA : 0u;
 }
+static unsigned bpe_of(unsigned kind) { return kind == SP_L565 ? 2u : 4u; }
 /* From one kind into another (Run 290: with 1 GB of memory Maps mixes '420f' and 'L565').  Averages in red, green and blue. */
 static int sp_convert(sp_ref src, unsigned from, sp_ref dst, unsigned to, const unsigned *r)
 {
@@ -338,6 +344,10 @@ static int sp_scale(sp_ref src, sp_ref dst, const unsigned *r)
         return 2;
     if (!r[2] || !r[3] || r[0] > dw || r[2] > dw - r[0] || r[1] > dh || r[3] > dh - r[1])
         return 3;
+    if (to != SP_420F && sp_sbpr(dst, 0) < (r[0] + r[2]) * (unsigned long)bpe_of(to))
+        return 8;
+    if (from != SP_420F && sp_sbpr(src, 0) < sp_sw(src, 0) * bpe_of(from))
+        return 9;
     if (sp_slock(src, 1, 0))
         return 4;
     if (sp_slock(dst, 0, 0)) {

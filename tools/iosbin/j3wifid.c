@@ -413,6 +413,10 @@ static int scaler_go(sp_ref acc, sp_ref src, sp_ref dst, sp_ref options, const s
     if (i < 8 && !pairs[i]) {
         pairs[i] = pair;
         tile_line("scaler: result, from, to", (unsigned)e, f, k);
+        if (e && src && dst) {
+            tile_line("  stated format of both, planes", sp_sfmt(src), sp_sfmt(dst), (unsigned)sp_splanes(src) << 16 | (unsigned)sp_splanes(dst));
+            tile_line("  bytes a point, bytes a line", (unsigned)sp_sbpe(src) << 16 | (unsigned)sp_sbpe(dst), (unsigned)sp_sbpr(src, 0), (unsigned)sp_sbpr(dst, 0));
+        }
     }
     return e;
 }
