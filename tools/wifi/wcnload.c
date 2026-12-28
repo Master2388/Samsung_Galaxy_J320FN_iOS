@@ -188,8 +188,13 @@ static void bluetooth(void)
     if (on < 0) return;
     if (IOCTL(tty, 0x5402, &t) < 0) { say("bluetooth: no 3 Mbaud\n"); return; }
     ms(200);
-    if (bt_ask("bluetooth reset", HCI_RESET))
-        bt_ask("bluetooth version", HCI_VERSION);
+    /* 28 December: the reset was answered, the version right after it was not.  So once before it, then with pauses. */
+    bt_ask("bluetooth version", HCI_VERSION);
+    bt_ask("bluetooth reset", HCI_RESET);
+    for (int i = 0; i < 3; i++) {
+        ms(500);
+        if (bt_ask("bluetooth version", HCI_VERSION)) break;
+    }
 }
 
 static void firmware(int f, int fw)

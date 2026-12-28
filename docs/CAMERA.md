@@ -1,6 +1,6 @@
 # Camera: what is known, and the plan
 
-State: 28 December 2026. **Nothing has been tried on the phone yet.** Read on the Mac: Samsung's public kernel (GPL-2.0, branch 3.10.100 for the
+State: 28 December 2026. **Both sensors answer with the expected IDs (`485B`, `5E30`) from TWRP; there is no picture yet.** The main camera's address is `37`, the front camera's `10`. Read on the Mac: Samsung's public kernel (GPL-2.0, branch 3.10.100 for the
 J3 2016), the device tree rev05, the stock firmware's camera library, and iOS's own camera software.
 
 ## The hardware

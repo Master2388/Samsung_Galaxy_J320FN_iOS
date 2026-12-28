@@ -1,6 +1,6 @@
 # Bluetooth: what is known, and the plan
 
-State: 28 December 2026. **Bluetooth does not work in iOS yet, and nothing of it has been tried on the phone.** The chip itself runs: it is the Wi-Fi chip.
+State: 28 December 2026. **Bluetooth does not work in iOS yet, but the chip answers Bluetooth commands** (from TWRP).
 
 ## The hardware
 
@@ -28,7 +28,8 @@ Spreadtrum settings are sent first.
 
 ## Steps
 
-1. **Ready, not run:** start the chip in TWRP and ask Bluetooth for its version (`tools/bt/id_test.sh`). If it only answers after the settings command, that comes next.
+1. **Done (28 December):** start the chip in TWRP and ask Bluetooth for its version (`tools/bt/id_test.sh`). Answer: Bluetooth 4.0 (HCI version 6), firmware `1380`, status 0, at 3 Mbaud
+   and without the settings command. A question right after a reset got no answer, half a second later it did.
 2. Send the settings and search for devices in TWRP. Only the number of devices is shown, never names or addresses.
 3. UART0 in our kernel at 3 Mbaud, while Wi-Fi runs over SDIO. The chip must not lose Wi-Fi when Bluetooth is used, and the other way round.
 4. `/dev/uart.bluetooth`, `BTServer` switched on, the switch in Settings works.

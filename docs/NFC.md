@@ -1,6 +1,6 @@
 # NFC: what is known, and the plan
 
-State: 28 December 2026. **Nothing has been tried on the phone yet.** Read on the Mac: Samsung's public kernel (GPL-2.0, branch 3.10.100), the
+State: 28 December 2026. **The chip has not answered yet: TWRP cannot reach it** (28 December, see step 1). Read on the Mac: Samsung's public kernel (GPL-2.0, branch 3.10.100), the
 device tree rev05 and the stock firmware's NFC settings.
 
 ## The hardware
@@ -25,7 +25,8 @@ a small service that talks to the chip, and an app that shows what was read. App
 
 ## Steps
 
-1. **Ready, not run:** ask the chip for its version in TWRP (`tools/nfc/id_test.sh`). The radio stays off.
+1. **Tried, no result:** asking the chip for its version in TWRP (`tools/nfc/id_test.sh`). TWRP's kernel has neither the NFC driver nor I2C bus 3 in its device tree,
+   so this says nothing about the chip. The same question has to come from our own kernel (step 3 first). That the chip is in this phone is still a guess from the model name and firmware.
 2. Radio on in TWRP: clock, antenna settings, look for a tag. Only the kind of tag is shown, never its number.
 3. The same from iOS: I2C bus 3 and the five pins in our kernel code, passed to a program. The other I2C buses already work this way.
 4. Service and app: read the text or link on a tag, with a buzz when one is found.

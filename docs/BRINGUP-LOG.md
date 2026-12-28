@@ -6603,3 +6603,15 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - Tests for TWRP are ready: `tools/nfc/id_test.sh`, `tools/bt/id_test.sh`. Both only ask for a version, and switch the chip off again.
 - 23 unit tests and all C tests OK (new: `nci`, `hci`, four-core cases in `rest` and in the device tree). Two- and four-core kernels build.
 - **Not proven:** everything on the phone. The two-core kernel built from this source has not run either, because the shared interrupt code changed; the kernels of Runs 284 and 285 were built before that.
+
+## Run 283, Wi-Fi with the screen off for 45 minutes, and checks in TWRP (28 Dec, pull 286)
+
+- **Proven: Wi-Fi stayed connected.** From 1.5 to 46.3 minutes after the start all 86 samples say "connected"; the user saw the symbol at once and websites opened. Before Wi-Fi power saving (Run 228) it was lost after about 37 minutes.
+  This is one run; whether it lasts for hours is not known.
+- Current with the screen off 218 to 226 mA, as before; 9 percent in 41 minutes, so about 13 percent an hour. Power saving in the chip does not lower this.
+- **Camera (proven):** both sensors switch on and answer with the expected IDs: main `485b` at address 37, front `5e30` at address 10.
+- **Bluetooth (proven):** the chip answers version and reset at 3 Mbaud: Bluetooth 4.0, firmware 1380. Right after a reset it needs a pause (no answer at once, answer after 0.5 s).
+- **NFC (no result):** TWRP's kernel has no NFC driver and no I2C bus 3. The question must come from our kernel.
+- **Modem (read only):** Samsung's start files (`/proc/cptl`), all channels and all partitions are there. Nothing was started or written.
+- **Memory (read only):** Linux uses 0x86c00000 to 0xdfffffff without a gap, so the upper memory that Run 285 uses is ordinary memory there. Below, it leaves out 0x86a00000 to 0x86bfffff. The bootloader names a log there
+  (`sec_log`, 1 MiB at 0x86b00000). iOS has used this piece in all runs without trouble that we know of; that nobody writes there later is a guess.
