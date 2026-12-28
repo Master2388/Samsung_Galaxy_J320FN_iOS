@@ -6523,7 +6523,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - What iOS does after a successful change: saving the bag (3), the lock screen's check, and how locking the screen is announced.
 - The pull again showed wrong bits in the storage's map of free blocks (132), as in some earlier pulls after switching off; so far iOS repaired them at the next start.
 
-## Run 283 (built 28 Dec, not flashed yet): a real passcode
+## Run 283 (flashed 28 Dec, KERNEL and SYSTEM, started 18:45:48): a real passcode
 
 - **The key store now answers the passcode requests itself** (`aks.c`, `passcode.h`): there is always a system key bag (14); set, change and turn off (15), check (42, 12), unlock (9), lock (8, 32), and the lock state for all programs (7, 17, 35). Apple's rule stays: only programs with the key store's permission may do this.
 - **What is stored:** a random salt and 32 bytes of PBKDF2-HMAC-SHA256 (20,000 rounds), in the record of Run 282. Not the passcode, and not how long it is. Turning the passcode off fills the 512 bytes with zeros.
