@@ -6269,3 +6269,9 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - Photos loads `libj3wifid.dylib`, so that a crash is noted in its own log. Settings now notes it as well, for the wallpaper.
 - **Not switched on:** `cloudphotod` (iCloud photos) and `nebulad` (camera).
 - **Not proven yet:** everything on the phone, also what `assetsd` costs at the start.
+
+### Result of Run 271: Photos works, choosing a wallpaper works
+
+- **User:** Photos opens and works fully, less than a minute after the lock screen. Choosing and setting a wallpaper in Settings works.
+- **So the cause was right for both:** the photo library's service `assetsd` was switched off. This also closes the wallpaper crash known since Run 165.
+- **Log:** not looked at yet (what the service costs at the start, and whether it stays alive).
