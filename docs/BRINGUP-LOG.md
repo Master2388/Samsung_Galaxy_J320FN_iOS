@@ -6447,7 +6447,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **In the code:** the test is off and its start time is corrected; the phone still has the test until the next build.
 - **With this every point of the graphics list has been dealt with.** What stays for the Speed step: Maps at about 22 pictures a second, passes that read their own target, and the waiting when apps close.
 
-## Run 280 (built 28 Dec, not flashed yet): listening to the key store, first step to a passcode
+## Run 280 (flashed 28 Dec, KERNEL and SYSTEM, started 17:47:27): listening to the key store, first step to a passcode
 
 - **What it is for:** iOS goes through the steps of adding a passcode, but none is set. This run shows which requests its programs make then, and what our key store answers.
 - **How** (`aks.c`, `aks_listen.h`, `taps.S`): every request of a program goes through one function of Apple's key store (0x80fa204c). We come first, let Apple's code answer as before, and note the number of the request, the program, the answer and two plain numbers (handles and flags). The graphics driver in `backboardd` fetches the list twice a second and writes `[AKS]` lines.
