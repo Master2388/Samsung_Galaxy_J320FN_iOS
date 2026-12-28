@@ -36,7 +36,7 @@ static void wr(uintptr_t a, uint32_t v)
 static uint64_t due[4], every[4];       /* timers of iOS */
 static uint64_t worst, served, taken, waits, late_sum;
 static uint64_t first(void) { uint64_t m = ~0ull; for (int i = 0; i < 4; i++) if (due[i] < m) m = due[i]; return m; }
-static void set_pop(uint64_t when) { uint64_t t = now / 32, w = when / 32; decr_set(TMR, 0, 1u << (IRQ % 32), w <= t + 10 ? 10 : w - t > 32768 ? 32768 : (uint32_t)(w - t)); }
+static void set_pop(uint64_t when) { uint64_t t = now / 32, w = when / 32; decr_set(TMR, 0, IRQ, w <= t + 10 ? 10 : w - t > 32768 ? 32768 : (uint32_t)(w - t)); }
 static void interrupts(void)            /* allowed now */
 {
     int n = 0;

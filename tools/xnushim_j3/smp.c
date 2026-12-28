@@ -1,5 +1,5 @@
 /*
- * Second CPU core (Cortex-A7 core 1) for the iPhone4,1 kernel on SC9830.
+ * CPU cores 1 to 3 (Cortex-A7) for the iPhone4,1 kernel on SC9830.  cpus=2 has run since Run 152; cpus=3 and 4 have not run yet.
  *
  * Kernel side (cpu_data lookup, entry through start_cpu at 0x800c7010) follows m0xnu (GPL-3.0),
  * where the same kernel runs on four cores.  Power-on order: Samsung's platsmp.c.
@@ -12,7 +12,7 @@
 #define HOLDING_PEN    0x14u        /* bit n: core n may leave the boot ROM */
 #define CPU_JUMP       0x18u        /* + 4n: address the boot ROM jumps to */
 #define PMU_PA         0x402b0000u
-#define PD_C1_CFG      0x08u
+#define PD_C0_CFG      0x04u         /* + 4n: power of core n */
 #define PD_AUTO        (1u << 24)
 #define PD_FORCE_OFF   (1u << 25)
 #define PD_DELAYS      ((4u << 16) | (4u << 8) | 4u)
@@ -28,9 +28,9 @@ extern uintptr_t syscnt;
 extern volatile uint32_t putc_smp;            /* shim.c: lock the console from now on */
 extern volatile uint32_t exy_fiq_sample[8];    /* fiq.S: [4 + n] counts core n's timer interrupts */
 extern uint32_t exy_ncpus, exy_rtc_eb_before;
-extern volatile uint32_t exy_apt_ticks;       /* fiq.S */
+extern volatile uint32_t exy_apt_ticks[4];    /* fiq.S */
 extern void exy_emmc_publish(volatile uint32_t *w);
-extern void exy_smp_timer_init(void);
+extern void exy_smp_timer_init(uint32_t cpu);
 extern void exy_smp_entry(void);
 
 uint32_t exy_smp_boot_info[5] __attribute__((aligned(64))) = {
@@ -38,12 +38,14 @@ uint32_t exy_smp_boot_info[5] __attribute__((aligned(64))) = {
 };
 uint32_t exy_smp_cpu_data_pa[4] __attribute__((aligned(64)));
 volatile uint32_t exy_smp_entered[4] __attribute__((aligned(64)));
-volatile uint32_t exy_smp_status[4];    /* step reached, reset reg, power config, power status */
+volatile uint32_t exy_smp_step[4];      /* step each core reached */
+volatile uint32_t exy_smp_up;           /* bit n: core n runs our entry code; core 0 has no bit */
+static uint32_t exy_smp_power;          /* power status after the last start */
 
 static inline uint32_t rd(uintptr_t a) { return *(volatile uint32_t *)a; }
 static inline void wr(uintptr_t a, uint32_t v) { *(volatile uint32_t *)a = v; }
 
-/* Core 1 starts with its caches off, so what it reads must be in RAM. */
+/* A core starts with its caches off, so what it reads must be in RAM. */
 static void clean(const volatile void *p, uint32_t len)
 {
     uintptr_t a = (uintptr_t)p & ~63u, e = (uintptr_t)p + len;
@@ -72,10 +74,10 @@ void j3_smp_publish(void)
         return;
     exy_emmc_publish(w + 0xfb0u / 4u);
     w += SMP_SHARE_OFF / 4u;
-    w[2] = exy_smp_status[0];
-    w[3] = exy_apt_ticks;       /* logged as "rst": interrupts from core 1's own timer */
+    w[2] = exy_smp_step[1] | exy_smp_step[2] << 8 | exy_smp_step[3] << 16;      /* with two cores as before */
+    w[3] = exy_apt_ticks[1];      /* logged as "rst": interrupts from core 1's own timer */
     w[4] = exy_rtc_eb_before;   /* logged as "pd": bit 5 clear = that timer had no clock */
-    w[5] = exy_smp_status[3];
+    w[5] = exy_smp_power;
     w[1] = exy_ncpus;
     w[6] = exy_fiq_sample[4];
     w[7] = exy_fiq_sample[5];
@@ -108,8 +110,8 @@ void j3_rest_care(uint32_t dark)
 /* From the idle routine (taps.S), interrupts masked: one that is waiting ends the WFI but is only taken later.  What it is can be read
  * without taking it: GICC_HPPIR, and for the second group, which the first answers with 1022, GICC_AHPPIR. */
 extern uintptr_t gicc, gpt0;
-static struct rest_log rest_logs[2];
-extern uint32_t decr_kept[2];
+static struct rest_log rest_logs[4];
+extern uint32_t decr_kept[4];
 void exy_rest_wait(void)
 {
     uint32_t core, isr, key, t = rd(gpt0 + 0x30u);     /* counts down, 1/32768 s */
@@ -119,7 +121,7 @@ void exy_rest_wait(void)
     key = rd(gicc + 0x18u) & 0x3ffu;
     if (key == 1022u)
         key = rd(gicc + 0x28u) & 0x3ffu;
-    rest_note(&rest_logs[core & 1u], key | (isr & 0x80u) << 3 | (isr & 0x40u) << 5, t - rd(gpt0 + 0x30u));
+    rest_note(&rest_logs[core & 3u], key | (isr & 0x80u) << 3 | (isr & 0x40u) << 5, t - rd(gpt0 + 0x30u));
 }
 
 void j3_power_read(uint64_t *out)
@@ -141,9 +143,11 @@ void j3_power_read(uint64_t *out)
     /* The words 1 to 10 hardly ever change, so of three calls one shows them and two show the rest (Run 223), marked in word 5.
      * 0x5731, 0x5732: settings before the first rest, now; state << 8; word 10 = rests of core 0.  Now and then.
      * 0x5733, 0x5734 (Run 224): core 0, core 1; words 1 to 4, 6 to 9: what ended its rests, key << 20 | times / 16 (rest_note);
+     * With four cores also 0x5735, 0x5736: cores 2 and 3, and in words 12 to 14 their interrupts in place of those of cores 0 and 1.
      * low half of word 5: how many reasons are not 0, and << 4 the timer interrupts kept (decr.h), / 16; word 10: how long it rested, 1/32 s. */
     static uint32_t turn;
-    k = turn % 3u;
+    uint32_t logs = exy_ncpus > 2u ? exy_ncpus : 2u, whose = 0;
+    k = turn % (turn % 24u < 3u ? 3u : logs + 1u);
     if (k && turn % 24u >= 3u) {
         const struct rest_log *l = &rest_logs[k - 1u];
         uint32_t used = 0;
@@ -154,6 +158,7 @@ void j3_power_read(uint64_t *out)
         used |= (decr_kept[k - 1u] >> 4 & 0xfffu) << 4;      /* Run 225: timer interrupts kept, / 16 (decr.h) */
         out[5] = 0x57320000u + (k << 16) + used;
         out[10] = l->ticks >> 10;
+        whose = k > 2u ? k - 1u : 0;
         k = 0;
     }
     turn++;
@@ -169,9 +174,9 @@ void j3_power_read(uint64_t *out)
         out[10] = rest_logs[0].all;
     }
     out[11] = j3_chip_log;              /* since Run 222, in place of the serial port clocks: the graphics chip's sleep (chip.h) */
-    out[12] = exy_fiq_sample[4];        /* timer interrupts of each core */
-    out[13] = exy_fiq_sample[5];
-    out[14] = exy_apt_ticks;            /* those of core 1 that iOS asked for */
+    out[12] = exy_fiq_sample[whose ? 4u + whose : 4u];  /* timer interrupts of each core */
+    out[13] = whose ? 0 : exy_fiq_sample[5];
+    out[14] = exy_apt_ticks[whose ? whose : 1u];           /* those of core 1 that iOS asked for */
     out[15] = rd(syscnt + 0x0cu);       /* ms */
 }
 
@@ -192,56 +197,60 @@ int exy_cpu_start(void *self, uint32_t start_pa, uint32_t arg_pa)
     int cpu = j3_find_cpu(self);
     if (cpu == 0)
         return 0;
-    if (cpu != 1 || exy_smp_status[0])
-        return KERN_FAILURE;            /* only core 1 has a timer here, and it starts once */
-    exy_smp_status[0] = 1;
+    if (cpu < 0 || (uint32_t)cpu >= exy_ncpus || exy_smp_step[cpu])
+        return KERN_FAILURE;            /* each core starts once */
+    exy_smp_step[cpu] = 1;
     putc_smp = 1;
+    rest_four = exy_ncpus > 2u;
 
-    uint32_t *e = CPU_DATA_ENTRIES;
-    uint8_t *cpu0 = (uint8_t *)(uintptr_t)e[1], *cpu1 = (uint8_t *)(uintptr_t)e[5];
+    uint32_t *e = CPU_DATA_ENTRIES, me = 1u << cpu, cfg = PD_C0_CFG + 4u * (uint32_t)cpu, rst, pd;
+    uint8_t *cpu0 = (uint8_t *)(uintptr_t)e[1], *mine = (uint8_t *)(uintptr_t)e[4 * cpu + 1];
     uintptr_t ahb = ml_io_map(AP_AHB_PA, 0x1000), pmu = ml_io_map(PMU_PA, 0x1000);
-    if (!cpu0 || !e[4] || !ahb || !pmu)
+    if (!cpu0 || !e[4 * cpu] || !ahb || !pmu)
         return KERN_FAILURE;
 
     /* timer callbacks, timebase address and interrupt handler, as on core 0 */
     for (uint32_t off = 0x74u; off <= 0x88u; off += 4u)
-        *(uint32_t *)(cpu1 + off) = *(uint32_t *)(cpu0 + off);
-    if (!*(uint32_t *)(cpu1 + 0xbcu))
-        *(uint32_t *)(cpu1 + 0xbcu) = *(uint32_t *)(cpu0 + 0xbcu);
-    exy_smp_timer_init();
+        *(uint32_t *)(mine + off) = *(uint32_t *)(cpu0 + off);
+    if (!*(uint32_t *)(mine + 0xbcu))
+        *(uint32_t *)(mine + 0xbcu) = *(uint32_t *)(cpu0 + 0xbcu);
+    exy_smp_timer_init((uint32_t)cpu);
 
-    exy_smp_cpu_data_pa[1] = e[4];
-    clean(cpu1, 0x2c0u);
+    exy_smp_cpu_data_pa[cpu] = e[4 * cpu];
+    clean(mine, 0x2c0u);
     clean((void *)0x800c7440u, 4u);     /* start_cpu's jump target, filled in at run time */
     clean((void *)exy_smp_boot_info[4], 0x8000u);
     clean(exy_smp_boot_info, sizeof(exy_smp_boot_info));
     clean(exy_smp_cpu_data_pa, sizeof(exy_smp_cpu_data_pa));
     clean(exy_smp_entered, sizeof(exy_smp_entered));
-    /* core 1 updates this line with its caches off: drop our copy */
+    /* the new core updates this line with its caches off: drop our copy */
     __asm__ volatile("mcr p15, 0, %0, c7, c14, 1\ndsb" :: "r"(exy_smp_entered) : "memory");
-    exy_smp_status[0] = 2;
+    exy_smp_step[cpu] = 2;
 
-    wr(ahb + CPU_JUMP + 4u, (uint32_t)(uintptr_t)exy_smp_entry & ~3u);
-    wr(ahb + HOLDING_PEN, rd(ahb + HOLDING_PEN) | 2u);
-    wr(ahb + CA7_RST_SET, rd(ahb + CA7_RST_SET) | 2u);
-    wr(pmu + PD_C1_CFG, PD_DELAYS);
-    wr(pmu + PD_C1_CFG, PD_DELAYS | PD_AUTO);
+    wr(ahb + CPU_JUMP + 4u * (uint32_t)cpu, (uint32_t)(uintptr_t)exy_smp_entry & ~3u);
+    wr(ahb + HOLDING_PEN, rd(ahb + HOLDING_PEN) | me);
+    wr(ahb + CA7_RST_SET, rd(ahb + CA7_RST_SET) | me);
+    wr(pmu + cfg, PD_DELAYS);
+    wr(pmu + cfg, PD_DELAYS | PD_AUTO);
     __asm__ volatile("dsb" ::: "memory");
     delay_ms(1);
-    exy_smp_status[1] = rd(ahb + CA7_RST_SET);
-    exy_smp_status[2] = rd(pmu + PD_C1_CFG);
-    if ((exy_smp_status[2] & PD_FORCE_OFF) || !(exy_smp_status[1] & 2u))
+    rst = rd(ahb + CA7_RST_SET);
+    pd = rd(pmu + cfg);
+    if ((pd & PD_FORCE_OFF) || !(rst & me))
         return KERN_FAILURE;            /* registers did not take: leave the core off */
-    wr(ahb + CA7_RST_SET, rd(ahb + CA7_RST_SET) & ~2u);
+    wr(ahb + CA7_RST_SET, rd(ahb + CA7_RST_SET) & ~me);
     __asm__ volatile("dsb\nsev" ::: "memory");
 
     for (int i = 0; i < 100; i++) {
         __asm__ volatile("mcr p15, 0, %0, c7, c6, 1\ndsb" :: "r"(exy_smp_entered) : "memory");
-        if (exy_smp_entered[1])
+        if (exy_smp_entered[cpu])
             break;
         delay_ms(1);
     }
-    exy_smp_status[3] = rd(pmu + PWR_STATUS0);
-    exy_smp_status[0] = exy_smp_entered[1] ? 4 : 3;
-    return exy_smp_entered[1] ? 0 : KERN_FAILURE;
+    exy_smp_power = rd(pmu + PWR_STATUS0);
+    exy_smp_step[cpu] = exy_smp_entered[cpu] ? 4 : 3;
+    if (!exy_smp_entered[cpu])
+        return KERN_FAILURE;
+    exy_smp_up |= me;
+    return 0;
 }

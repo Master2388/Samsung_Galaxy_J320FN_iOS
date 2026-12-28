@@ -6,10 +6,11 @@
  * other interrupt came (Run 224).  So if the timer's interrupt is still waiting, it is kept waiting: the handler then runs as soon as
  * interrupts are allowed, and the kernel looks which of its timers are due.
  * The provider defines rd, wr, decr_sync, gicd and the TMR_ and GICD_ names. */
-uint32_t decr_kept[2];                  /* how often, for the log */
-static void decr_set(uintptr_t t, uint32_t core, uint32_t bit, uint32_t v)   /* bit: its interrupt, 60 or 61, in the second word */
+uint32_t decr_kept[4];                  /* how often, for the log */
+static void decr_set(uintptr_t t, uint32_t core, uint32_t irq, uint32_t v)   /* irq: its interrupt's number */
 {
-    uint32_t due;
+    uint32_t due, bit = 1u << (irq % 32u);
+    uintptr_t pend = gicd + GICD_ISPENDR + 4u * (irq / 32u);
     /* As Samsung does: wait until the last load has reached the 32 kHz side (bit 4 = busy).  A load during
      * that time may be lost, and with it the wake-up.  Until Run 161 core 0 did not wait, and the 250 ms
      * check in emmc.c hid it: a 1 ms sleep of the graphics driver took about 150 ms. */
@@ -17,14 +18,14 @@ static void decr_set(uintptr_t t, uint32_t core, uint32_t bit, uint32_t v)   /* 
         ;
     wr(t + TMR_CTL(0), 0);              /* stopped: it cannot go off between the look and the clearing */
     decr_sync();
-    due = rd(gicd + GICD_ISPENDR + 4u) & bit;
+    due = rd(pend) & bit;
     wr(t + TMR_INT(0), rd(t + TMR_INT(0)) | 0x8u);
     wr(t + TMR_LOAD(0), v);
     wr(t + TMR_INT(0), 0x1u);
     wr(t + TMR_CTL(0), 0x80u);          /* enable, one-shot */
     if (due) {
         decr_sync();
-        wr(gicd + GICD_ISPENDR + 4u, bit);    /* stays until the handler takes it */
-        decr_kept[core & 1u]++;
+        wr(pend, bit);                  /* stays until the handler takes it */
+        decr_kept[core & 3u]++;
     }
 }

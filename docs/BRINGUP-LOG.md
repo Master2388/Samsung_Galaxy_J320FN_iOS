@@ -6592,3 +6592,14 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - All C tests (the graphics and memory tests in both variants) and 21 unit tests OK. Run 284's image is unchanged and is flashed first.
 - **Not proven:** everything on the phone. Risks: a driver or program that does not take addresses above 0xa0000000, and picture memory that iOS now counts as its own. Way back: flash the kernel of Run 284.
 - To look at in TWRP first (read only): whether Linux uses the whole range up to 0xdfffffff, or something is reserved there that the device tree does not name.
+
+## NFC, Bluetooth, cores 3 and 4: looked at on the Mac (28 Dec)
+
+- **Cores 3 and 4:** the plan said that iOS can only use two cores. Wrong: m0xnu runs this kernel on four. Only our own code was limited. Each core has its own timer (interrupts 60, 61, 151, 153).
+  `J3_CPUS=4` now builds a kernel that describes four cores to iOS and starts them (`docs/CORES.md`). The code for the interrupts was shortened to fit: 3820 of 3824 bytes.
+- m0xnu gives cores 3 and 4 handles that uart5 and the battery gauge already have in Apple's device tree. Ours get free ones, and the build now checks that no two devices share one.
+- **NFC:** PN547 on I2C bus 3, address 2B, speaks the public NCI standard. iOS 9 on this iPhone has nothing for NFC, so service and app will be our own (`docs/NFC.md`).
+- **Bluetooth:** same chip and firmware as Wi-Fi; talks standard HCI over UART0 at 3 Mbaud. iOS's `BTServer` speaks the same framing, but expects a Broadcom chip, so a translator is needed (`docs/BLUETOOTH.md`).
+- Tests for TWRP are ready: `tools/nfc/id_test.sh`, `tools/bt/id_test.sh`. Both only ask for a version, and switch the chip off again.
+- 23 unit tests and all C tests OK (new: `nci`, `hci`, four-core cases in `rest` and in the device tree). Two- and four-core kernels build.
+- **Not proven:** everything on the phone. The two-core kernel built from this source has not run either, because the shared interrupt code changed; the kernels of Runs 284 and 285 were built before that.

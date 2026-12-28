@@ -86,7 +86,7 @@ static inline uint32_t ticks_now(void);
  * No console scrolling / shared cursor state, so no recursion. */
 extern uint32_t exy_ncpus;
 extern uintptr_t gicd;
-extern volatile uint32_t exy_smp_status[4], exy_core1_sample[2], exy_apt_ticks;
+extern volatile uint32_t exy_smp_step[4], exy_smp_up, exy_core_sample[8], exy_apt_ticks[4];
 extern volatile uint32_t disp_swaps;    /* disp.c */
 extern volatile uint32_t j3_dark;       /* disp.c: screen off */
 extern volatile uint32_t exy_rest;      /* smp.c: idle cores rest */
@@ -161,7 +161,7 @@ static void timer_check(void)
     uint32_t *e = CPU_DATA_ENTRIES, now = ~*(volatile uint32_t *)(gpt0 + 0x30u);
     for (uint32_t i = 0; e && i < 2u && i < exy_ncpus; i++) {
         const uint8_t *cd = (const uint8_t *)(uintptr_t)e[i * 4u + 1u];
-        if (!cd || (i && exy_smp_status[0] != 4u) || (cd[0x114] & 2u))
+        if (!cd || (i && !(exy_smp_up >> i & 1u)) || (cd[0x114] & 2u))
             continue;
         uint64_t next = rd64(cd + 0x10c), pop = rd64(cd + 0xe0);
         if (!next || next == ~0ull)
@@ -189,7 +189,7 @@ static void cpu_look(void)
     volatile uint32_t *w = (volatile uint32_t *)*(uint8_t *volatile *)0x80457114u;
     static uint32_t ok;
     uint32_t i;
-    if (!w || exy_smp_status[0] != 4u)
+    if (!w || !(exy_smp_up & 2u))
         return;
     w += CPU_SHARE_OFF / 4u;
     if (!ok) {
@@ -200,7 +200,7 @@ static void cpu_look(void)
     }
     w[1]++;
     for (i = 0; i < 2u; i++) {
-        uint32_t pc = i ? exy_core1_sample[0] : exy_fiq_sample[0], sp = i ? exy_core1_sample[1] : exy_fiq_sample[3];
+        uint32_t pc = i ? exy_core_sample[2] : exy_fiq_sample[0], sp = i ? exy_core_sample[3] : exy_fiq_sample[3];
         uint32_t idle = pc >= 0x800c8350u && pc < 0x800c8368u;  /* machine_idle, after cpsie if */
         if ((sp & 0x1fu) == 0x10u)
             w[2u + 2u * i]++;
@@ -239,8 +239,8 @@ void exy_debug_poll(void)
         if (exy_display_active && exy_ncpus > 1u) {
             timer_check();
             cpu_look();
-            if (exy_smp_status[0] == 4u)
-                *(volatile uint32_t *)(gicd + 0xf00u) = (2u << 16) | 15u;
+            if (exy_smp_up)
+                *(volatile uint32_t *)(gicd + 0xf00u) = (exy_smp_up << 16) | 15u;
             /* Only every 25 ms, as before Run 167 (screen off since Run 222, always once idle cores rest since Run 226).  Every 2 ms
              * was 500 wake-ups a second for each core, to serve timers that idle cores had thrown away (decr.h). */
             if (!j3_dark && !exy_rest && ++fine < 12u) {
@@ -251,19 +251,21 @@ void exy_debug_poll(void)
             fine = 0;
         }
         uint32_t t = ~*(volatile uint32_t *)(gpt0 + 0x30u);
-        for (uint32_t i = 0; i < 2u && i < exy_ncpus; i++) {
+        for (uint32_t i = 0; i < 4u && i < exy_ncpus; i++) {
             uint32_t d = (uint32_t)exy_deadline[i];
             int32_t late = (int32_t)(t - d);
-            if (!d || late <= 3 || (i && exy_smp_status[0] != 4u))
+            if (!d || late <= 3 || (i && !(exy_smp_up >> i & 1u)))
                 continue;
+            if (i)
+                *(volatile uint32_t *)(gicd + 0xf00u) = (1u << (16u + i)) | 15u;
+            if (i > 1u)
+                continue;               /* the log has room for two */
             if (counted[i] != d) {
                 counted[i] = d;
                 j3_timer_lost[i]++;
             }
             if ((uint32_t)late > j3_timer_lost[2u + i])
                 j3_timer_lost[2u + i] = (uint32_t)late;
-            if (i)
-                *(volatile uint32_t *)(gicd + 0xf00u) = (2u << 16) | 15u;
         }
         step = exy_display_active && exy_ncpus > 1u && !j3_dark && !exy_rest ? 2u : 25u;
         if (++part < 10u) {
@@ -301,8 +303,8 @@ void exy_debug_poll(void)
 
     /* Keep doing this once the UI owns the screen: the FIQ also makes core 1 check its timers, so a
      * lost timer interrupt costs at most 250 ms.  Run 151 stopped where this used to stop. */
-    if (exy_ncpus > 1u && exy_smp_status[0] == 4u)
-        *(volatile uint32_t *)(gicd + 0xf00u) = (2u << 16) | 15u;       /* GICD_SGIR, group 0 */
+    if (exy_ncpus > 1u && exy_smp_up)
+        *(volatile uint32_t *)(gicd + 0xf00u) = (exy_smp_up << 16) | 15u;       /* GICD_SGIR, group 0 */
 
     /* Two cores: "lr0 lr1 spsr1 step count1 timer1".  spsr1 is its low byte; count1 is every FIQ on
      * core 1, timer1 only those from its own timer.  Step 4: core 1 reached our entry code (smp.c).
@@ -315,15 +317,15 @@ void exy_debug_poll(void)
         uint32_t p = 0;
         status_hex(b, &p, exy_fiq_sample[0], 8);
         b[p++] = ' ';
-        status_hex(b, &p, exy_core1_sample[0], 8);
+        status_hex(b, &p, exy_core_sample[2], 8);
         b[p++] = ' ';
-        status_hex(b, &p, exy_core1_sample[1], 2);
+        status_hex(b, &p, exy_core_sample[3], 2);
         b[p++] = ' ';
-        status_dec(b, &p, exy_smp_status[0]);
+        status_dec(b, &p, exy_smp_step[1]);
         b[p++] = ' ';
         status_dec(b, &p, exy_fiq_sample[5]);
         b[p++] = ' ';
-        status_dec(b, &p, exy_apt_ticks);
+        status_dec(b, &p, exy_apt_ticks[1]);
         b[p] = 0;
         if (!j3_gpu_line && (!exy_display_active || still >= 80u))
             fb_status(b);

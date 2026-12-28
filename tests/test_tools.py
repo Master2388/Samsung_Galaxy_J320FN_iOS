@@ -13,11 +13,13 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 
 import check_image  # noqa: E402
+import dt  # noqa: E402
 import ios_fw  # noqa: E402
 import j3flash  # noqa: E402
 import j3log  # noqa: E402
 import j3ptable  # noqa: E402
 import mkbootimg  # noqa: E402
+import mkxnu_j3  # noqa: E402
 
 
 class BootImageTests(unittest.TestCase):
@@ -154,6 +156,54 @@ class RamlogTests(unittest.TestCase):
     def test_bad_magic(self):
         with self.assertRaises(ValueError):
             j3log.decode(b"\0" * 128)
+
+
+
+class CpuTests(unittest.TestCase):
+    """Cores 2 and 3 in the device tree (mkxnu_j3.dt_add_cpus)."""
+
+    @staticmethod
+    def node(name, *children, **props):
+        return {"props": [("name", name.encode() + b"\0")] + [(k.replace("_", "-"), v) for k, v in props.items()],
+                "children": list(children)}
+
+    def tree(self):
+        w = lambda *v: struct.pack(f"<{len(v)}I", *v)  # noqa: E731
+        cpu = [self.node(f"cpu{n}", reg=w(n), interrupts=w(0xc0 + 2 * n, 0x87 + 4 * n, 0xc1 + 2 * n), state=b"odd") for n in (0, 1)]
+        for n in (0, 1):
+            cpu[n]["props"] += [("AAPL,phandle", w(7 + n << 24)), ("function-enable_core", w(0x10000000, 1, 1 << n)),
+                                ("function-ipi_dispatch", w(0x0e000000, 2, 0xc0 + 2 * n)),
+                                ("function-ipi_dispatch_other", w(0x0e000000, 2, 0xc1 + 2 * n))]
+        aic = self.node("aic", ipid_mask=w(15, 0, 0, 0, 0, 0), target_destinations=w(0x87, 1, 0x8b, 2))
+        aic["props"].append(("#main-cpus", w(2)))
+        return self.node("device-tree", self.node("cpus", *cpu), self.node("arm-io", self.node("uart0"), aic))
+
+    def test_two_cores_change_nothing(self):
+        raw = dt.emit(self.tree())
+        self.assertEqual(dt.emit(dt.parse(raw)[0]), raw)
+        self.assertIs(mkxnu_j3.dt_add_cpus(raw, 2), raw)
+
+    def test_four_cores(self):
+        raw = dt.emit(self.tree())
+        new = mkxnu_j3.dt_add_cpus(raw, 4)
+        root, end = dt.parse(new)
+        self.assertEqual(end, len(new))
+        cpus, io = root["children"]
+        self.assertEqual([dt.node_name(c) for c in cpus["children"]], ["cpu0", "cpu1", "cpu2", "cpu3"])
+        self.assertEqual(cpus["children"][:2], dt.parse(raw)[0]["children"][0]["children"])
+        seen = set()
+        for n, c in enumerate(cpus["children"]):
+            p = {k: v for k, v in c["props"]}
+            self.assertEqual(struct.unpack("<I", p["reg"])[0], n)
+            self.assertEqual(struct.unpack("<3I", p["interrupts"]), (0xc0 + 2 * n, 0x87 + 4 * n, 0xc1 + 2 * n))
+            self.assertEqual(struct.unpack("<3I", p["function-enable_core"])[2], 1 << n)
+            self.assertEqual(struct.unpack("<3I", p["function-ipi_dispatch_other"])[2], 0xc1 + 2 * n)
+            seen.add(p["AAPL,phandle"])
+        self.assertEqual(len(seen), 4)
+        aic = {k: v for k, v in io["children"][1]["props"]}
+        self.assertEqual(struct.unpack("<I", aic["#main-cpus"])[0], 4)
+        self.assertEqual(struct.unpack("<6I", aic["ipid-mask"])[0], 255)
+        self.assertEqual(struct.unpack("<8I", aic["target-destinations"]), (0x87, 1, 0x8b, 2, 0x8f, 4, 0x93, 8))
 
 
 if __name__ == "__main__":

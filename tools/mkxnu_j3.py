@@ -16,6 +16,9 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import dt as dtree  # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KERNEL = os.path.join(ROOT, "fw/kernelcache.n94.macho")
 DTREE = os.path.join(ROOT, "fw/DeviceTree.n94ap.bin")
@@ -319,6 +322,47 @@ def pack_trust_cache(hashes):
     uniq = sorted(set(hashes))
     uuid = hashlib.sha1(b"".join(uniq)).digest()[:16]
     return struct.pack("<I16sI", 0, uuid, len(uniq)) + b"".join(uniq)
+
+
+def dt_add_cpus(buf, ncpus):
+    """cpus > 2: describe cores 2 and 3 as copies of cpu1 and raise the counts of the interrupt controller.
+    Follows m0xnu's tools/mkxnu.py (GPL-3.0), which runs this kernel on four cores."""
+    if ncpus <= 2:
+        return buf
+    root, _ = dtree.parse(buf)
+
+    def get(node, name):
+        return next(v for k, v in node["props"] if k == name)
+
+    def put(node, name, val):
+        i = [k for k, _ in node["props"]].index(name)
+        assert name in ("name", "target-destinations") or len(node["props"][i][1]) == len(val), name
+        node["props"][i] = (name, val)
+
+    def child(node, name):
+        return next(c for c in node["children"] if dtree.node_name(c) == name)
+
+    cpus, aic = child(root, "cpus"), child(child(root, "arm-io"), "aic")
+    for n in range(2, ncpus):
+        c = {"props": list(child(cpus, "cpu1")["props"]), "children": []}
+        ipi = 0xc0 + 2 * n
+        put(c, "name", b"cpu%d\0" % n)
+        put(c, "reg", struct.pack("<I", n))
+        put(c, "AAPL,phandle", struct.pack("<I", 0x70 + n << 24))     # free here; m0xnu's 0x20 and 0x21 are uart5 and gas-gauge
+        put(c, "interrupts", struct.pack("<3I", ipi, 0x87 + 4 * n, ipi + 1))
+        put(c, "function-ipi_dispatch", get(c, "function-ipi_dispatch")[:8] + struct.pack("<I", ipi))
+        put(c, "function-ipi_dispatch_other", get(c, "function-ipi_dispatch_other")[:8] + struct.pack("<I", ipi + 1))
+        put(c, "function-enable_core", get(c, "function-enable_core")[:8] + struct.pack("<I", 1 << n))
+        cpus["children"].append(c)
+    put(aic, "#main-cpus", struct.pack("<I", ncpus))
+    put(aic, "ipid-mask", struct.pack("<6I", (1 << 2 * ncpus) - 1, 0, 0, 0, 0, 0))
+    put(aic, "target-destinations", b"".join(struct.pack("<2I", 0x87 + 4 * n, 1 << n) for n in range(ncpus)))
+
+    def handles(node):
+        return [v for k, v in node["props"] if k == "AAPL,phandle"] + [h for c in node["children"] for h in handles(c)]
+
+    assert len(set(handles(root))) == len(handles(root)), "two devices with the same handle"
+    return dtree.emit(root)
 
 
 def dt_fixup(dt, ramdisk=None):
@@ -704,7 +748,9 @@ def build_shim(text_va, data_va):
 
 def build(cmdline, emmc_root=False, emmc_var=False, trust_cache=()):
     m = open(KERNEL, "rb").read()
-    dt_raw = open(DTREE, "rb").read()
+    ncpus = next((int(t[5:]) for t in cmdline.split() if t.startswith("cpus=")), 1)
+    assert 1 <= ncpus <= 4, "the chip has four cores"
+    dt_raw = dt_add_cpus(open(DTREE, "rb").read(), ncpus)
     segs, entry = macho_segments(m)
     start = segs[0][0] & ~0  # identity PHYS==VIRT
     assert start == 0x80001000, hex(start)
@@ -757,8 +803,6 @@ def build(cmdline, emmc_root=False, emmc_var=False, trust_cache=()):
     d = (syms["exy_page_skip"] & ~1) - (site + 4)
     assert 0 <= d < 1 << 22
     put(site, struct.pack("<2H", 0xf000 | (d >> 12), 0xf800 | ((d >> 1) & 0x7ff)))
-    ncpus = next((int(t[5:]) for t in cmdline.split() if t.startswith("cpus=")), 1)
-    assert ncpus in (1, 2), "only cores 0 and 1 have a timer"
     put(syms["exy_ncpus"], struct.pack("<I", ncpus))
     if ncpus > 1:
         # cpu_idle takes the core out of cache coherency (bic r5, r5, #0x40: ACTLR.SMP) on each idle

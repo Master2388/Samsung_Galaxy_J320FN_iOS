@@ -3,11 +3,13 @@
  * Step 3a: with /tmp/fw.bin present, the main firmware follows over SDIO.  
  * Step 3b: with /tmp/rf.bin present (rfpack.py), the radio settings follow, but only after the kernel has logged the chip's
  * ready signal: Samsung's start_calibration waits for it without a limit.
+ * Bluetooth, step 1: with /tmp/bt.on present too, Bluetooth is asked for its version over the serial line (tools/bt/id_test.sh).
  * Built like wcnhello.c.  Frames: 7e, command, length, data, CRC-16/0x1021, 7e; numbers high byte first. */
 #define ON  0x7a01u
 #define OFF 0x7a02u
 #define RST 0x7a03u
 typedef unsigned char u8;
+#include "../bt/hci.h"
 static long sc(long n, long a, long b, long c)
 {
     register long r7 __asm__("r7") = n, r0 __asm__("r0") = a, r1 __asm__("r1") = b, r2 __asm__("r2") = c;
@@ -150,6 +152,46 @@ static void settings(int f)
     say(" end "); hex((unsigned)WRITE(f, "end_calibration", 15), 8); say("\n");
 }
 
+/* The main firmware listens for Bluetooth on the serial line that loaded its first program, now at 3 Mbaud with flow control
+ * (libbt-vendor.so: bt_hci_init_transport).  Two questions; the answers hold no address. */
+static int bt_ask(const char *name, unsigned op)
+{
+    static struct hci_rx rx;
+    u8 q[4];
+    int i, k, n, len;
+    while (READ(tty, in, sizeof(in)) > 0) ;
+    rx.n = rx.skipped = 0;
+    say(name);
+    put(tty, q, hci_cmd(q, op));
+    for (i = 0; i < 1000; i++) {
+        n = (int)READ(tty, in, sizeof(in));
+        for (k = 0; k < n; k++)
+            if ((len = hci_feed(&rx, in[k])) && (len = hci_done(rx.b, len, op)) > 0) {
+                say(" status "); hex(rx.b[6], 2);
+                if (op == HCI_VERSION && len == 9) {
+                    say(" version "); hex(rx.b[7], 2); say(" maker "); hex(rx.b[11] | rx.b[12] << 8, 4);
+                    say(" firmware "); hex(rx.b[8] | rx.b[9] << 8, 4); say(" "); hex(rx.b[13] | rx.b[14] << 8, 4);
+                }
+                say("\n");
+                return !rx.b[6];
+            }
+        ms(2);
+    }
+    say(" no answer, other bytes "); hex((unsigned)rx.skipped, 4); say("\n");
+    return 0;
+}
+
+static void bluetooth(void)
+{
+    struct termios t = { 0, 0, 0x100du | 0x30u | 0x80u | 0x800u | 0x80000000u, 0, 0, { 0 } };
+    int on = (int)OPEN("/tmp/bt.on", 0);
+    if (on < 0) return;
+    if (IOCTL(tty, 0x5402, &t) < 0) { say("bluetooth: no 3 Mbaud\n"); return; }
+    ms(200);
+    if (bt_ask("bluetooth reset", HCI_RESET))
+        bt_ask("bluetooth version", HCI_VERSION);
+}
+
 static void firmware(int f, int fw)
 {
     static const u8 at[8] = { 0, 0x10, 0, 0, 0, 0x0c, 0, 0 };     /* address 0x100000, length 0xc0000 */
@@ -167,6 +209,7 @@ static void firmware(int f, int fw)
     for (i = 0; i < 4; i++) pkt[8 + i] = at[i];
     sdio(f, "fw run", 4, 4);
     settings(f);
+    bluetooth();
     say("running, 5 s\n");
     for (i = 0; i < 500; i++) {
         k = (int)READ(f, in, sizeof(in));

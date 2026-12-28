@@ -25,6 +25,14 @@ def parse(buf, off=0):
     return {"props": props, "children": children}, off
 
 
+def emit(node):
+    """The opposite of parse(); the placeholder flag in the lengths is gone, as after dt_fixup."""
+    out = bytearray(struct.pack("<II", len(node["props"]), len(node["children"])))
+    for name, val in node["props"]:
+        out += name.encode().ljust(32, b"\0") + struct.pack("<I", len(val)) + val + bytes(-len(val) % 4)
+    return bytes(out) + b"".join(emit(c) for c in node["children"])
+
+
 def fmt(v):
     s = v.rstrip(b"\0")
     if s and all(32 <= c < 127 or c == 0 for c in s):

@@ -104,19 +104,20 @@ Ldbg_done:
         str     sp, [r10, #0x0c]
         b       4f
 5:
-        cmp     r11, #61                @ core 1's timer -> clear APTIMER0 TMR_INT(0)
-        bne     6f
-        ldr     r9, =apt0
-        ldr     r9, [r9]
-        ldr     sp, [r9, #0x0c]
+        cmp     r9, #0                  @ cores 1 to 3 only get their own timer here, and SGI 15
+        beq     6f
+        sub     sp, r11, #32
+        cmp     sp, #256                @ SGI 15, or 1023 = nothing there
+        bhs     4f
+        ldr     sp, =j3_apt
+        add     sp, sp, r9, lsl #2
+        ldr     r11, [sp, #16]          @ exy_apt_ticks: proves that the core's own timer works
+        add     r11, r11, #1
+        str     r11, [sp, #16]
+        ldr     r11, [sp]               @ clear APTIMERn TMR_INT(0)
+        ldr     sp, [r11, #0x0c]
         orr     sp, sp, #8
-        str     sp, [r9, #0x0c]
-        ldr     r9, =exy_apt_ticks      @ proves that core 1's own timer works
-        ldr     sp, [r9]
-        add     sp, sp, #1
-        str     sp, [r9]
-        mrc     p15, 0, r9, c0, c0, 5
-        and     r9, r9, #3
+        str     sp, [r11, #0x0c]
         b       4f
 6:
         cmp     r11, #63                @ AP system timer -> ack SYSCNT
@@ -125,8 +126,7 @@ Ldbg_done:
         ldr     r9, =syscnt
         ldr     r9, [r9]
         str     sp, [r9, #8]            @ SYSCNT_CTL = 8 (clear), high VA
-        mrc     p15, 0, r9, c0, c0, 5
-        and     r9, r9, #3
+        mov     r9, #0                  @ only core 0 comes here
 4:
         ldr     sp, =gicc
         ldr     sp, [sp]
@@ -151,10 +151,10 @@ Ldbg_done:
         str     r12, [sp, #16]
         cmp     r9, #0
         beq     7f
-        ldr     sp, =exy_core1_sample   @ for the status line
-        str     lr, [sp]
+        add     sp, sp, r9, lsl #2      @ exy_core_sample + 8 * core, for the status line
+        str     lr, [sp, #32]
         mrs     r12, spsr
-        str     r12, [sp, #4]
+        str     r12, [sp, #36]
         b       3f
 7:
         ldr     sp, =exy_fiq_sample
@@ -270,7 +270,7 @@ exy_page_skip:
         .arm
 
 /*
- * Core 1 arrives here from the boot ROM: MMU and caches off, physical = virtual.
+ * Cores 1 to 3 arrive here from the boot ROM: MMU and caches off, physical = virtual.
  * Sets up its own (banked) interrupt registers and enters the kernel's start_cpu.
  */
         .section .drv.text, "ax", %progbits
@@ -324,12 +324,15 @@ exy_mem_holes:                          @ start, end; sorted (Samsung DTS /memre
         .global exy_fiq_sample
 exy_fiq_sample:
         .word   0, 0, 0, 0, 0, 0, 0, 0
-        .global exy_core1_sample
-exy_core1_sample:                       @ core 1's last FIQ: lr, spsr
-        .word   0, 0
+        .global exy_core_sample
+exy_core_sample:                        @ must follow exy_fiq_sample; last FIQ of cores 1 to 3: lr, spsr (core 0's place stays empty)
+        .word   0, 0, 0, 0, 0, 0, 0, 0
+        .global j3_apt
+j3_apt:                                 @ the timers of cores 1 to 3 (shim_hw.c); 0 until the core is started
+        .word   0, 0, 0, 0
         .global exy_apt_ticks
-exy_apt_ticks:                          @ interrupts from core 1's own timer
-        .word   0
+exy_apt_ticks:                          @ interrupts from them; must follow j3_apt
+        .word   0, 0, 0, 0
         .global exy_fiq_id
 exy_fiq_id:
         .word   0

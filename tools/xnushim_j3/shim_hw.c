@@ -73,6 +73,8 @@ void j3_ramlog_putc(char c)
 #define SYSCNT_PA     0x40230000u
 #define TIMER1_IRQ_ID 61u   /* APTIMER0 timer0, SPI 29: core 1's decrementer */
 #define APTIMER0_PA   0x40220000u
+#define TIMER2_IRQ_ID 151u  /* APTIMER1 timer0, SPI 119: core 2's (timer_sc8830.c and the device tree) */
+#define TIMER3_IRQ_ID 153u  /* APTIMER2 timer0, SPI 121: core 3's */
 #define AON_APB_PA    0x402e0000u
 #define AON_EB0_SET   0x1000u       /* clock gates, set alias; bit 12 = APTIMER0 */
 #define AON_RTC_EB    0x0010u       /* 32 kHz clock gates; bit 5 = APTIMER0 */
@@ -159,7 +161,17 @@ extern void fbcon_attach(uint32_t *va);
 extern void fbcon_putc(char c);
 
 uint32_t exy_ncpus = 1;     /* from cpus=N, set by mkxnu_j3.py */
-uintptr_t apt0;             /* core 1's timer; 0 until core 1 is started */
+extern uintptr_t j3_apt[4]; /* fiq.S: the timers of cores 1 to 3; 0 until the core is started */
+/* The interrupts that are FIQs (group 0): the timers of cores 0 to 3, and the debug timer.  They are not AIC sources. */
+static const uint8_t core_irq[5] = { TIMER_IRQ_ID, TIMER1_IRQ_ID, TIMER2_IRQ_ID, TIMER3_IRQ_ID, DEBUG_IRQ_ID };
+/* The core whose timer has this interrupt, 4 for the debug timer, 5 for all others. */
+static uint32_t timer_core(uint32_t id)
+{
+    uint32_t c = 0;
+    while (c < 5u && core_irq[c] != id)
+        c++;
+    return c;
+}
 uint32_t exy_rtc_eb_before; /* 32 kHz clock gates as the bootloader left them */
 uintptr_t gicd, gicc, gpt0, syscnt, wdt_ap, wdt_ca7, adi_ctl, adi_slave, fb_va;
 volatile uint32_t exy_dbg_watch;
@@ -278,14 +290,15 @@ static void wdt_feed(void)
 /* ---- AIC-over-GICv2 translation ---- */
 static uint32_t aic_config;
 
-static uint32_t aic_bits(uint32_t w, uint32_t v)
+LATE static uint32_t aic_bits(uint32_t w, uint32_t v)
 {
     if (w == 0 || w >= GIC_WORDS)
         return 0;
     /* GIC ID60 (timer0) and ID63 (debug SYSCNT) are Group-0 FIQs,
      * not AIC sources. */
-    if (w == TIMER_IRQ_ID / 32u)
-        v &= ~((1u << (TIMER_IRQ_ID % 32u)) | (1u << (TIMER1_IRQ_ID % 32u)) | (1u << (DEBUG_IRQ_ID % 32u)));
+    for (uint32_t c = 0; c < 5u; c++)
+        if (w == core_irq[c] / 32u)
+            v &= ~(1u << (core_irq[c] % 32u));
     return v;
 }
 
@@ -296,7 +309,7 @@ static uint32_t aic_iack(void)
         uint32_t iar = rd(my_gicc + GICC_IAR), id = iar & 0x3ffu;
         if (id == 1023u)
             return 0;
-        if (id == TIMER_IRQ_ID || id == TIMER1_IRQ_ID || id == DEBUG_IRQ_ID) { /* group 0 FIQ: leave it */
+        if (timer_core(id) < 5u) { /* group 0 FIQ: leave it */
             wr(gicd + GICD_ISPENDR + 4u * (id / 32u), 1u << (id % 32u));
             wr(my_gicc + GICC_EOIR, iar);
             return 0;
@@ -329,7 +342,7 @@ LATE uint32_t exy_aic_read(void *self, uint32_t off)
         v = aic_iack();
     else if (off >= AIC_TARGET && off < AIC_TARGET + 4u * AIC_EXT_INTS) {
         uint32_t id = (off - AIC_TARGET) / 4u + 32u;
-        v = (id == TIMER_IRQ_ID || id == DEBUG_IRQ_ID) ? 1u : id == TIMER1_IRQ_ID ? 2u :
+        v = timer_core(id) < 5u ? 1u << (timer_core(id) & 3u) :
             (id < 32u * GIC_WORDS ? *(volatile uint8_t *)(gicd + GICD_ITARGETSR + id) : 0);
     } else if (off >= AIC_MASK_SET && off < AIC_MASK_CLR + 0x80u)
         v = w < GIC_WORDS ? ~rd(gicd + GICD_ISENABLER + 4u * w) : ~0u;
@@ -354,7 +367,7 @@ LATE void exy_aic_write(void *self, uint32_t off, uint32_t v)
         wr(gicd + GICD_SGIR, (mask << 16) | (1u << 15) | IPI_SGI);
     } else if (off >= AIC_TARGET && off < AIC_TARGET + 4u * AIC_EXT_INTS) {
         uint32_t id = (off - AIC_TARGET) / 4u + 32u;
-        if (id != TIMER_IRQ_ID && id != TIMER1_IRQ_ID && id != DEBUG_IRQ_ID && id < 32u * GIC_WORDS)
+        if (timer_core(id) == 5u && id < 32u * GIC_WORDS)
             wr8(gicd + GICD_ITARGETSR + id, v & 0xffu);
     } else if (off >= AIC_SW_SET && off < AIC_SW_SET + 0x80u) {
         uint32_t b = aic_bits(w, v);
@@ -551,15 +564,13 @@ static void hb_tick(void)
 }
 
 #define decr_sync() __asm__ volatile("dsb" ::: "memory")
-_Static_assert(TIMER_IRQ_ID / 32u == 1u && TIMER1_IRQ_ID / 32u == 1u, "decr.h uses the second word");
+_Static_assert(TIMER3_IRQ_ID < 32u * GIC_WORDS, "a core's timer is outside the table");
 #include "decr.h"
 
 void exy_set_decrementer(uint32_t v, uint32_t b, uint32_t c, uint8_t *cpu)
 {
     (void)b; (void)c;
     uint32_t id = *(volatile uint16_t *)cpu & 3u;
-    if (id >= 4u)
-        id = 0;
     /* Clamp: >= 2 ticks, at most 1 s so idle never starves the watchdog. */
     if (v < 2u)
         v = 2u;
@@ -571,8 +582,8 @@ void exy_set_decrementer(uint32_t v, uint32_t b, uint32_t c, uint8_t *cpu)
 
     uint32_t cpsr;
     __asm__ volatile("mrs %0, cpsr\ncpsid if" : "=r"(cpsr) :: "memory");
-    uintptr_t t = id == 1u && apt0 ? apt0 : gpt0;
-    decr_set(t, id, t == gpt0 ? 1u << (TIMER_IRQ_ID % 32u) : 1u << (TIMER1_IRQ_ID % 32u), v);
+    uintptr_t t = j3_apt[id];           /* core 0 has none here */
+    decr_set(t ? t : gpt0, id, core_irq[id], v);
     __asm__ volatile("msr cpsr_c, %0" :: "r"(cpsr) : "memory");
     if (id)
         return;                  /* core 0 feeds the watchdog and draws the heartbeat */
@@ -600,24 +611,30 @@ void exy_cpu_quiesce(void *self)
     (void)self;
 }
 
-/* Core 1's own one-shot timer: a group 0 interrupt (FIQ), like core 0's, sent to core 1 only. */
-LATE void exy_smp_timer_init(void)
+/* The own one-shot timer of core 1, 2 or 3: a group 0 interrupt (FIQ), like core 0's, sent to that core only.
+ * Clock gates: __regs_aon_apb_rf.h, chip_x35l; the bus clocks of APTIMER1 and 2 are in EB1, the 32 kHz ones all in RTC_EB. */
+LATE void exy_smp_timer_init(uint32_t cpu)
 {
-    uintptr_t aon = ml_io_map(AON_APB_PA, 0x2000), t = ml_io_map(APTIMER0_PA, 0x1000);
-    uint32_t w = 4u * (TIMER1_IRQ_ID / 32u), b = 1u << (TIMER1_IRQ_ID % 32u);
+    static const struct { uint32_t pa; uint8_t eb, bit, rtc; } tm[3] = {
+        { APTIMER0_PA, 0, 12, 5 }, { 0x40320000u, 4, 9, 15 }, { 0x40330000u, 4, 10, 16 } };
+    if (cpu - 1u > 2u)
+        return;
+    uintptr_t aon = ml_io_map(AON_APB_PA, 0x2000), t = ml_io_map(tm[cpu - 1u].pa, 0x1000);
+    uint32_t irq = core_irq[cpu], w = 4u * (irq / 32u), b = 1u << (irq % 32u);
     if (!aon || !t)
         return;
-    exy_rtc_eb_before = rd(aon + AON_RTC_EB);
-    wr(aon + AON_EB0_SET, 1u << 12);
-    wr(aon + AON_EB0_SET + AON_RTC_EB, 1u << 5);
+    if (cpu == 1u)
+        exy_rtc_eb_before = rd(aon + AON_RTC_EB);
+    wr(aon + AON_EB0_SET + tm[cpu - 1u].eb, 1u << tm[cpu - 1u].bit);
+    wr(aon + AON_EB0_SET + AON_RTC_EB, 1u << tm[cpu - 1u].rtc);
     __asm__ volatile("dsb" ::: "memory");
     wr(t + TMR_CTL(0), 0);
     wr(t + TMR_INT(0), 0x8u);
     wr(gicd + GICD_ICENABLER + w, b);
     wr(gicd + GICD_IGROUPR + w, rd(gicd + GICD_IGROUPR + w) & ~b);
-    wr8(gicd + GICD_IPRIORITYR + TIMER1_IRQ_ID, 0x00);
-    wr8(gicd + GICD_ITARGETSR + TIMER1_IRQ_ID, 0x02u);
-    apt0 = t;
+    wr8(gicd + GICD_IPRIORITYR + irq, 0x00);
+    wr8(gicd + GICD_ITARGETSR + irq, (uint8_t)(1u << cpu));
+    j3_apt[cpu] = t;
     __asm__ volatile("dsb" ::: "memory");
     wr(gicd + GICD_ISENABLER + w, b);
 }

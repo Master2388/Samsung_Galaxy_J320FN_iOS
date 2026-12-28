@@ -77,7 +77,8 @@ As of Run 283 (28 December 2026). The number in brackets is the test run in whic
 | Apps | Notes crashed once at the iCloud sign-in (206), the Camera app opens but has no picture and takes no photos (275), Maps crashed once in Run 272; the cause is found, fixed in 273: the same situation came up again in 274 and Maps carried on |
 | Wi-Fi | networks without a password or with WPA3 only; the connection was lost once after about 37 minutes with the screen off (227) |
 | Clock | time changes made in iOS are not saved to the phone's clock, and iOS does not correct the time over the internet yet (19 s ahead after five days) |
-| Not started | Bluetooth, mobile network, camera, NFC, USB in iOS, Apple Account sign-in |
+| Started on the Mac, nothing works yet | camera, mobile network, Bluetooth, NFC, cores 3 and 4 |
+| Not started | USB in iOS, Apple Account sign-in |
 
 ## Build and install iOS
 

@@ -196,7 +196,7 @@ Passcode, step by step: 1. hear what iOS asks for (**done, Run 280**; `profiled`
 
 Batches 2 to 6 come before the rest of M6. Deep sleep, GPS and cores 3 and 4 belong to M6 but are done along with their batch; everything else in them is what is left of M5. Batch 7 comes after them and belongs to M6.
 
-## M6 — Camera, mobile network and the remaining hardware (**future plans, not started**)
+## M6 — Camera, mobile network and the remaining hardware (**preparations started, nothing works yet**)
 
 Starts after M5, except for the parts with a batch number, which come earlier (see "What comes next" and the batches above): graphics, Wi-Fi and sound matter more for daily use, and calls need sound first. The plan
 assumes that every goal here can be reached; nothing has been tried on the phone yet.
@@ -207,11 +207,11 @@ assumes that every goal here can be reached; nothing has been tried on the phone
 | Camera: video | the above, plus hardware video encoding and decoding | a driver for a second undocumented block |
 | Calls, SMS, mobile data | starting the Spreadtrum modem with the phone's own firmware, and a translator between it and iOS's `CommCenter` | the hardest part: iOS only knows the protocols of Apple's modem suppliers, this modem speaks Samsung's. Plan and first code in `docs/CELLULAR.md`, nothing tried on the phone. The modem's 67.5 MiB of memory at `0x89600000` are already kept free |
 | GPS (batch 4) | a driver for the separate Broadcom BCM47520, and a way to hand positions to iOS's `locationd` | how it is started is known, what it sends is not (`docs/GPS.md`); nothing has been tried |
-| Bluetooth | firmware and drivers for the Marlin chip shared with Wi-Fi | the chip and its firmware start since Run 189; Wi-Fi is finished first |
-| NFC | a driver for the PN547 chip, and something in iOS that uses it | iOS 9 on the iPhone 4s has no NFC, so reading tags needs our own service and app |
+| Bluetooth | firmware and drivers for the Marlin chip shared with Wi-Fi | **in progress:** the chip and its firmware start since Run 189 and Wi-Fi works. Plan in `docs/BLUETOOTH.md`, first test ready, nothing tried yet |
+| NFC | a driver for the PN547 chip, and something in iOS that uses it | **in progress:** iOS 9 on the iPhone 4s has no NFC, so reading tags needs our own service and app. Plan in `docs/NFC.md`, first test ready, nothing tried yet |
 | USB in iOS (batch 7) | a driver for the phone's USB controller as a device, and Apple's connection, file and sync services, which are switched off on this port | iOS only charges over USB today; the computer sees the phone only in TWRP |
 | Apple Account sign-in (batch 7) | the services for accounts, iCloud and the App Store, most of which are switched off; the keychain, which fails today | not tried. Apple's servers check the device when it signs in and may refuse this one; the app Notes crashes at the iCloud sign-in |
-| Cores 3 and 4 (batch 5) | work outside the iOS scheduler, which is built for two cores | finding work that gains from it |
+| Cores 3 and 4 (batch 5) | a timer, power and a place in the device tree for each; iOS's own scheduler then uses them | **in progress:** a four-core kernel builds, not run yet (`docs/CORES.md`). The earlier note here, that iOS can only use two, was wrong |
 | Sleep, more battery life (batch 2) | cold display start (M1b), power states | waking the screen again |
 
 Rules: never write to `efs`, `prodnv` or the modem partitions, because they hold the phone's identity (IMEI) and radio
