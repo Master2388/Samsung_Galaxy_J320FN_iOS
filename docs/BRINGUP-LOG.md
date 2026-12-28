@@ -6473,7 +6473,7 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - What `profiled` needs besides, and whether it starts here at all.
 - The list counts entries it could not take because both cores wrote at once, but the log does not print that count yet.
 
-## Run 281 (built 28 Dec, not flashed yet): profiled switched on
+## Run 281 (flashed 28 Dec, KERNEL and SYSTEM, started 18:00:43): profiled switched on
 
 - **`profiled` is on** (`com.apple.managedconfiguration.profiled.plist`), Apple's service that sets the passcode for Settings. iOS starts it when a program asks for it and once when the Home Screen is ready.
 - Our hooks against endless connecting (Runs 138, 194) stay. In Apple's code they only stop the connecting again after a connection has ended for good; the first connection is made another way (`_queueCreateAndResumeXPCConnection`).
