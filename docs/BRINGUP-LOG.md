@@ -6482,3 +6482,16 @@ program that asks is told "unknown product". `VirtualAudio` then uses rule set 0
 - **Expected:** still no passcode, because there is no system key bag, but a request 15 or an error that says how far it got. The lock screen cannot ask for a code in this run: our key store always answers "no passcode set" (request 17).
 - **Not proven yet:** everything on the phone. Danger: `profiled` never ran here; it could end again and again, use much processor time, or change settings that iOS then follows. Way back: Run 280 from TWRP.
 - Kernel (trust list only) and SYSTEM change.
+
+### Run 281 result (var283): profiled runs, the missing key bag is what stops the passcode
+
+- On screen the same as in Run 280: Settings goes back to its list without an error, no passcode is set.
+
+**Proven**
+- `profiled` runs: one process for the whole run, about half a second of processor time, not restarted.
+- Settings now gets a real answer. Both tries were refused after less than 0.1 s with error 5014 of `MCPasscodeErrorDomain`; Settings does not show it.
+- At the time of the tries `keybagd` asked the key store for the system key bag (14) for the first time and got 0xe00002f0, not ready. Request 15 (change the secret) was not made. This is what Apple's `KBChangeSystemSecret` does without a bag.
+- Notes and Maps ran. No request was lost by the list.
+
+**Still a guess**
+- That a system key bag is all that is missing. The steps after it (change, save, load at the next start, check at the lock screen) have never run here.
