@@ -6780,3 +6780,13 @@ The user asked for a game (Angry Birds 8.0.0) to be installed. iOS here has no A
 - **User:** "it all works", asked about the lock screen and both games, after steps that covered dragging, tapping, the deck, Undo, a few Blackjack hands and the saved game after leaving the app.
 - This is the second build with two cores that starts normally after the hang of Run 293. No logs were pulled, so nothing is said about speed or longer use.
 - Next: the lost answer with four cores as its own investigation, or the GPS test at a window.
+
+## Run 295 (built 31 Dec, KERNEL only, not yet flashed): four-core diagnostics
+
+- Four cores again, no behavior change: `J3_CPUS=4 J3_MEM=max J3_SMP_DIAG=1 bash tools/dev/build.sh 295`. Only KERNEL changes; SYSTEM stays Run 294's. The way back is Run 294's kernel.
+- `[J3N]` from selector 52 now logs a diagnostic instead of the power/rest pages. Word 15 is `0x5737xxxx`; words 0..13 are 28 halfwords, seven per core:
+  `fiq total, own-timer FIQs, cpu_data IRQ entries (+0x27c), cpu_signal_handler calls (+0x280), pending signals (+0x30), late wake-ups, longest late wake-up (1/32768 s)`.
+  Word 14 low: bit n = `cpu_data+0x84` still the low `0x40050000`, rest state, `rest_four`, `exy_rest`, `exy_smp_up`; high: cores 1..3 start step nibbles. All read-only, every 32 s from SpringBoard's sampler.
+- `emmc.c`: `timer_check()` and the late-wake-up counts now cover cores 2 and 3 too (the SGI 15 safety wake still runs as before). `smp.c`: diagnostic `#ifdef J3_SMP_DIAG`; `J3_NO_REST=1` is a build flag for a follow-up run with WFI disabled.
+- 23 unit tests and all C tests OK. boot.img sha256 `303248fc7255c15fa467a3285707f923601bb6ca706eaf84484dcf2c4dc261d4`.
+- **Not proven:** everything on the phone. Next: flash KERNEL, reproduce the four-core hang (or run 5+ minutes), pull `/var`, decode the `0x5737` lines and the stuck stack. If no hang, run the `J3_NO_REST=1` control.

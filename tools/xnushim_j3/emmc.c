@@ -147,7 +147,7 @@ static void status_dec(char *b, uint32_t *p, uint32_t v)
 
 extern volatile uint64_t exy_deadline[4];
 extern uintptr_t gpt0;
-volatile uint32_t j3_timer_lost[4];     /* wake-ups found late: core 0, core 1; longest delay of each, 1/32768 s */
+volatile uint32_t j3_timer_lost[8];     /* wake-ups found late: cores 0..3; longest delay of each, 1/32768 s */
 
 /* Run 167: sleeps and delayed calls of 1 to 2 ms came 4 to 24 ms late, though the timer chips are on time.  Every FIQ
  * makes a core go through its timer list, so ask both cores often, and count what is wrong (only read here):
@@ -159,17 +159,19 @@ static uint64_t rd64(const uint8_t *p) { return *(volatile uint32_t *)p | (uint6
 static void timer_check(void)
 {
     uint32_t *e = CPU_DATA_ENTRIES, now = ~*(volatile uint32_t *)(gpt0 + 0x30u);
-    for (uint32_t i = 0; e && i < 2u && i < exy_ncpus; i++) {
+    for (uint32_t i = 0; e && i < 4u && i < exy_ncpus; i++) {
         const uint8_t *cd = (const uint8_t *)(uintptr_t)e[i * 4u + 1u];
         if (!cd || (i && !(exy_smp_up >> i & 1u)) || (cd[0x114] & 2u))
             continue;
         uint64_t next = rd64(cd + 0x10c), pop = rd64(cd + 0xe0);
         if (!next || next == ~0ull)
             continue;
-        if (pop > next + 3u)
-            j3_tq[i]++;
-        if (!(uint32_t)(next >> 32) && (int32_t)(now - (uint32_t)next) > 3)
-            j3_tq[2u + i]++;
+        if (i < 2u) {
+            if (pop > next + 3u)
+                j3_tq[i]++;
+            if (!(uint32_t)(next >> 32) && (int32_t)(now - (uint32_t)next) > 3)
+                j3_tq[2u + i]++;
+        }
         if (!i) {
             uint32_t first = *(volatile uint32_t *)(cd + 0xe8);
             if (j3_ios_ram(first) && !(first & 3u) && first != (uint32_t)(uintptr_t)cd + 0xe8u &&
@@ -235,7 +237,7 @@ void exy_debug_poll(void)
      * serves core 0, and SGI 15 makes core 1 look.  The rest below runs every 250 ms as before. */
     if (step == 250u) {
         static uint32_t part, fine;
-        static uint32_t counted[2];
+        static uint32_t counted[4];
         if (exy_display_active && exy_ncpus > 1u) {
             timer_check();
             cpu_look();
@@ -258,14 +260,12 @@ void exy_debug_poll(void)
                 continue;
             if (i)
                 *(volatile uint32_t *)(gicd + 0xf00u) = (1u << (16u + i)) | 15u;
-            if (i > 1u)
-                continue;               /* the log has room for two */
             if (counted[i] != d) {
                 counted[i] = d;
                 j3_timer_lost[i]++;
             }
-            if ((uint32_t)late > j3_timer_lost[2u + i])
-                j3_timer_lost[2u + i] = (uint32_t)late;
+            if ((uint32_t)late > j3_timer_lost[4u + i])
+                j3_timer_lost[4u + i] = (uint32_t)late;
         }
         step = exy_display_active && exy_ncpus > 1u && !j3_dark && !exy_rest ? 2u : 25u;
         if (++part < 10u) {

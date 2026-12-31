@@ -103,8 +103,13 @@ static int rest_maps(void)
 /* disp.c, 60 times a second */
 void j3_rest_care(uint32_t dark)
 {
+#ifdef J3_NO_REST
+    (void)dark;
+    exy_rest = 0;
+#else
     if (rest_maps())
         exy_rest = rest_tick(dark);
+#endif
 }
 
 /* From the idle routine (taps.S), interrupts masked: one that is waiting ends the WFI but is only taken later.  What it is can be read
@@ -126,6 +131,44 @@ void exy_rest_wait(void)
 
 void j3_power_read(uint64_t *out)
 {
+#ifdef J3_SMP_DIAG
+    /* Four-core bring-up diagnostic, logged by j3probe as a normal [J3N] line.
+     * Word 15 is 0x5737xxxx; words 0..13 are 28 halfwords, seven per core:
+     *   fiq total, own-timer FIQs, cpu_data IRQ entries (+0x27c),
+     *   cpu_signal_handler calls (+0x280), pending signals (+0x30),
+     *   wake-ups found late, longest late wake-up (1/32768 s).
+     * Word 14 low: bit n = cpu_data+0x84 still low, rest state, rest_four,
+     * exy_rest, exy_smp_up; high: core 1..3 step nibbles.  Read-only. */
+    extern volatile uint32_t j3_timer_lost[8];
+    static uint32_t seq;
+    uint32_t *e = CPU_DATA_ENTRIES, h[30], k = 0, w, low = 0;
+    for (w = 0; w < 4u; w++) {
+        const uint8_t *cd = e ? (const uint8_t *)(uintptr_t)e[w * 4u + 1u] : 0;
+        uint32_t irq = 0, sig = 0, fl = 0;
+        if (cd) {
+            irq = *(volatile uint32_t *)(cd + 0x27cu);
+            sig = *(volatile uint32_t *)(cd + 0x280u);
+            fl = *(volatile uint32_t *)(cd + 0x30u);
+            if (*(volatile uint32_t *)(cd + 0x84u) == 0x40050000u)
+                low |= 1u << w;
+        }
+        h[k++] = (uint16_t)exy_fiq_sample[4u + w];
+        h[k++] = (uint16_t)(w ? exy_apt_ticks[w] : 0u);
+        h[k++] = (uint16_t)irq;
+        h[k++] = (uint16_t)sig;
+        h[k++] = (uint16_t)fl;
+        h[k++] = (uint16_t)j3_timer_lost[w];
+        h[k++] = (uint16_t)j3_timer_lost[4u + w];
+    }
+    h[k++] = (uint16_t)(low | (rest.state & 3u) << 4 | (rest_four ? 1u : 0u) << 6 |
+                        (exy_rest ? 1u : 0u) << 7 | (exy_smp_up & 0xfu) << 8);
+    h[k++] = (uint16_t)((exy_smp_step[1] & 0xfu) | (exy_smp_step[2] & 0xfu) << 4 |
+                        (exy_smp_step[3] & 0xfu) << 8);
+    for (w = 0; w < 15u; w++)
+        out[w] = (uint32_t)h[2u * w] | (uint32_t)h[2u * w + 1u] << 16;
+    out[15] = 0x57370000u | (seq++ & 0xffffu);
+    return;
+#else
     static const struct { uint32_t pa; uint16_t off[6]; uint8_t n; } from[4] = {
         { PMU_PA,      { 0xbcu, 0xc0u, 0xc4u, 0xb4u, 0xb0u, 0xd4u }, 6 },  /* power of the parts, modem asleep, resets, asleep */
         { 0x402e0000u, { 0x00u, 0x04u, 0x10u, 0x44u }, 4 },                /* always-on clocks, 32 kHz clocks, processor clock */
@@ -178,6 +221,7 @@ void j3_power_read(uint64_t *out)
     out[13] = whose ? 0 : exy_fiq_sample[5];
     out[14] = exy_apt_ticks[whose ? whose : 1u];           /* those of core 1 that iOS asked for */
     out[15] = rd(syscnt + 0x0cu);       /* ms */
+#endif
 }
 
 int j3_find_cpu(void *iocpu)

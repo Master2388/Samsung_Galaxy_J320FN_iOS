@@ -706,6 +706,10 @@ def build_shim(text_va, data_va):
         cflags.append("-DJ3_GL=" + os.environ["J3_GL"])
     if J3_MEM == "max":
         cflags.append("-DJ3_MEM_MAX")
+    if os.environ.get("J3_SMP_DIAG") == "1":
+        cflags.append("-DJ3_SMP_DIAG")
+    if os.environ.get("J3_NO_REST") == "1":
+        cflags.append("-DJ3_NO_REST")
     with tempfile.TemporaryDirectory() as d:
         if os.environ.get("J3_WIFI") == "1":    # Samsung's file, never in this repository
             fdl = open(os.path.join(os.path.dirname(SHIM_DIR), "..", "fw", "wifi", "sc2331_fdl.bin"), "rb").read()
