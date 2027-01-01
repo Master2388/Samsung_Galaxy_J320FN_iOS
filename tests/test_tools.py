@@ -206,5 +206,12 @@ class CpuTests(unittest.TestCase):
         self.assertEqual(struct.unpack("<8I", aic["target-destinations"]), (0x87, 1, 0x8b, 2, 0x8f, 4, 0x93, 8))
 
 
+class CacheTests(unittest.TestCase):
+    def test_thumb_blx_encoding(self):
+        # The pmap's call to XNU's local ICIALLU helper (the bytes in the n94 kernel) must
+        # re-encode to the same halfwords.
+        self.assertEqual(mkxnu_j3.thumb_blx(0x800b66ec, 0x800bd0f8), (0xf006, 0xed04))
+
+
 if __name__ == "__main__":
     unittest.main()

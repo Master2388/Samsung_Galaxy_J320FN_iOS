@@ -1,6 +1,6 @@
 # All four processor cores
 
-State: 1 January 2027. Two cores run reliably since Run 152. Four cores run with all four cores active and timers/IPIs working, but still have an intermittent early start-up hang (Run 292 worked for about 5.5 minutes and then Clock hung once; Run 293 stuck on `tccd`; Run 295 stuck with `backboardd` not answering SpringBoard). Do not use four cores for normal use until this is fixed.
+State: 1 January 2027. Two cores run reliably since Run 152. Four cores run with all four cores active and timers/IPIs working, but still have an intermittent early start-up/daemon stall (Run 292 worked for about 5.5 minutes and then Clock hung once; Run 293 stuck on `tccd`; Run 295 stuck with `backboardd` not answering SpringBoard; Run 296 reached Home but `cfprefsd` stopped answering Maps). Do not use four cores for normal use until this is fixed.
 
 ## What changed in the plan
 
@@ -42,3 +42,7 @@ Run 292 tests it by itself: the kernel of Run 291 with four cores in place of tw
 **Run 293, 29 Dec:** the second start with four cores stuck on the Apple logo: SpringBoard waited for an answer from `tccd` that never came, which none of the 174 recorded starts before Run 292 did. Four cores are the main suspect, not proven. Do not use them for normal use until this is understood.
 
 **Run 295, 1 Jan:** diagnostics only. All four cores stayed active for about 12 minutes (`exy_smp_up=0xe`; steady timer FIQs, IRQ entries and `cpu_signal_handler` calls on every core; late wake-ups at most 0.18 ms; no pending-signal flag; `cpu_data+0x84` not low). The boot still failed before Setup: `backboardd` stopped at 0.77 s of CPU time and never logged or answered SpringBoard's startup ping, leaving SpringBoard's main thread in `dispatch_semaphore_wait`. So the failure is not a dead core or a stopped timer/IPI in the counters; the next control is `J3_NO_REST=1` (WFI/rest disabled). See `docs/BRINGUP-LOG.md`.
+
+**Run 296, 1 Jan:** the `J3_NO_REST=1` control (WFI/rest disabled) still failed: Maps launched but its main thread waited 60 s on `cfprefsd` in CFPreferences/XPC; `cfprefsd` CPU stayed at 0.73 s while other daemons and all four cores kept running. `[J3N]` showed `rest state 0`, `exy_rest=0`, all cores receiving timers/IPIs, so WFI/rest is not the cause. See `docs/BRINGUP-LOG.md`.
+
+**Run 297, 1 Jan (built, not yet flashed):** patch the pmap's entire I-cache invalidate to `ICIALLUIS` on Cortex-A7. XNU sets ACTLR.FW on A9 so local `ICIALLU` is broadcast there, but A7 has no FW bit (bit 0 is reserved) and local `ICIALLU` only clears the calling core; after executable pages are mapped another core can run stale code. The idle path keeps its local `ICIALLU`. Test this fix with rest re-enabled and diagnostics on.

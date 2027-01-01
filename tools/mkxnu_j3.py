@@ -251,6 +251,18 @@ def thumb_bl(site, target):
     return 0xF000 | (s << 10) | ((off >> 12) & 0x3FF), 0xD000 | (j1 << 13) | (j2 << 11) | ((off >> 1) & 0x7FF)
 
 
+def thumb_blx(site, target):
+    """BLX (immediate) T2: Thumb caller -> ARM target. Returns the two halfwords."""
+    assert target % 4 == 0
+    off = target - ((site + 4) & ~3)
+    assert -(1 << 24) <= off < (1 << 24), f"thumb_blx out of range: {site:#x}->{target:#x} ({off:#x})"
+    s = (off >> 24) & 1
+    i1, i2 = (off >> 23) & 1, (off >> 22) & 1
+    j1, j2 = (~i1 ^ s) & 1, (~i2 ^ s) & 1
+    hi, lo = (off >> 12) & 0x3FF, (off >> 2) & 0x3FF
+    return 0xF000 | (s << 10) | hi, 0xC000 | (j1 << 13) | (j2 << 11) | (lo << 1)
+
+
 def thumb_b_w(site, target):
     """Encode Thumb-2 unconditional B.W (T4, no link, preserves LR)."""
     off = (target & ~1) - (site + 4)
@@ -624,6 +636,19 @@ def build_stubs(resolved):
             "        .ltorg",
             "",
         ]
+    L += [
+        ".arm",
+        ".balign 4",
+        ".global j3_ici_all_is",
+        "j3_ici_all_is:",
+        "        mov     r0, #0",
+        "        mcr     p15, 0, r0, c7, c1, 0   @ ICIALLUIS: Cortex-A7 has no ACTLR.FW broadcast",
+        "        dsb     sy",
+        "        isb     sy",
+        "        bx      lr",
+        "        .ltorg",
+        "",
+    ]
     src = "\n".join(L) + "\n"
     with tempfile.TemporaryDirectory() as d:
         s = os.path.join(d, "stubs.S")
@@ -937,6 +962,14 @@ def build(cmdline, emmc_root=False, emmc_var=False, trust_cache=()):
         resolved.append((name, site, orig, color, row, pcolor, prow))
     stubs, ssyms = build_stubs(resolved)
     put(HDR_AREA[0], stubs)
+    if ncpus > 1:
+        # Cortex-A7 has no ACTLR.FW bit (bit 0 is reserved), so XNU's local ICIALLU (an
+        # entire I-cache invalidate) is not broadcast to the other cores as it is on the A9.
+        # The pmap calls it after mapping executable pages; use ICIALLUIS (inner shareable)
+        # there.  The idle path's ICIALLU stays local: it only discards that core's stale lines.
+        site, old = 0x800b66ec, bytes.fromhex("06f004ed")  # blx 0x800bd0f8 (_invalidate_icache)
+        assert img[site - start:site - start + 4] == old, "pmap ICIALLU call moved"
+        put(site, struct.pack("<HH", *thumb_blx(site, ssyms["j3_ici_all_is"])))
 
     # Entry checkpoint: first ARM instruction of XNU entry -> paint yellow.
     o = entry - start
