@@ -13,5 +13,5 @@ adb shell "dd if=/tmp/xnu-boot.img of=$B/KERNEL bs=4096 && sync"
 rd $S/base/kernel-after.img
 cmp $S/base/kernel-after.img out/xnu-boot.img; echo "KERNEL verified"
 echo "== SYSTEM"
-python3 tools/j3flash_diff.py SYSTEM out/rootfs-j3-run298.hfsx out/rootfs-j3.hfsx
+python3 tools/j3flash_diff.py SYSTEM out/rootfs-j3-run299.hfsx out/rootfs-j3.hfsx
 echo ALL DONE
