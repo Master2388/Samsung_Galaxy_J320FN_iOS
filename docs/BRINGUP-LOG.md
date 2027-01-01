@@ -6781,7 +6781,7 @@ The user asked for a game (Angry Birds 8.0.0) to be installed. iOS here has no A
 - This is the second build with two cores that starts normally after the hang of Run 293. No logs were pulled, so nothing is said about speed or longer use.
 - Next: the lost answer with four cores as its own investigation, or the GPS test at a window.
 
-## Run 295 (built 31 Dec, KERNEL only, not yet flashed): four-core diagnostics
+## Run 295 (flashed 1 Jan, KERNEL only): four-core diagnostics
 
 - Four cores again, no behavior change: `J3_CPUS=4 J3_MEM=max J3_SMP_DIAG=1 bash tools/dev/build.sh 295`. Only KERNEL changes; SYSTEM stays Run 294's. The way back is Run 294's kernel.
 - `[J3N]` from selector 52 now logs a diagnostic instead of the power/rest pages. Word 15 is `0x5737xxxx`; words 0..13 are 28 halfwords, seven per core:
