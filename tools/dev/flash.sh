@@ -3,9 +3,9 @@ S=$1; B=/dev/block/platform/sdio_emmc/by-name
 [ "$(adb get-state)" = recovery ]
 SZ=$(stat -f %z out/xnu-boot.img); N=$(( (SZ+4095)/4096 ))
 rd(){ adb exec-out "dd if=$B/KERNEL bs=4096 count=$N 2>/dev/null" > "$1"; truncate -s $SZ "$1" 2>/dev/null || python3 -c "import os,sys;os.truncate(sys.argv[1],$SZ)" "$1"; }
-O=$S/base/xnu-boot-run296.img; OZ=$(stat -f %z $O)   # the old kernel at its own length: the new one can be longer or shorter
+O=$S/base/xnu-boot-run297.img; OZ=$(stat -f %z $O)   # the old kernel at its own length: the new one can be longer or shorter
 adb exec-out "dd if=$B/KERNEL bs=4096 count=$(( (OZ+4095)/4096 )) 2>/dev/null" > $S/base/kernel-before.img; python3 -c "import os,sys;assert os.path.getsize(sys.argv[1])>=$OZ;os.truncate(sys.argv[1],$OZ)" $S/base/kernel-before.img
-cmp $S/base/kernel-before.img $O; echo "device KERNEL = Run296"
+cmp $S/base/kernel-before.img $O; echo "device KERNEL = Run297"
 python3 $S/tools/precheck.py
 echo "== KERNEL"
 adb push out/xnu-boot.img /tmp/xnu-boot.img
