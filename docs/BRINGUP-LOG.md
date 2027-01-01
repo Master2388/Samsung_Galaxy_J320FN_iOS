@@ -6833,7 +6833,7 @@ The user asked for a game (Angry Birds 8.0.0) to be installed. iOS here has no A
 - **Cores/power:** `[J3N]` samples 0–7 have word 14 `0x0ed0`: rest state READY, `rest_four=1`, `exy_rest=1`, `exy_smp_up=0xe`, start steps `0x444`, `cpu_data+0x84` not low on any core. All four cores kept taking FIQs, own-timer interrupts, IRQs and `cpu_signal_handler` calls; pending signals 0, late wake-ups at most 6 ticks (0.18 ms). Storage kept working (`[J3I]` reads/writes progressed).
 - **Conclusion:** the `ICIALLUIS` pmap fix did not eliminate the intermittent app-launch stall. Next we need the stack of the stuck app and cfprefsd, not just CPU counters.
 
-## Run 298 (built 1 Jan 2027, SYSTEM only, not yet flashed): stack sampling on the next launch stall
+## Run 298 (flashed 1 Jan 2027, SYSTEM only): stack sampling on the next launch stall
 
 - Only SYSTEM changes; KERNEL stays Run 297's. The temporary `com.apple.ReportCrash.StackShot` LaunchDaemon (already allowed in jetsam, previously `.disabled`) is enabled and replaced with `/usr/sbin/spindump SpringBoard 1 100 -stdout` every 10 s, appending reports to `/var/log/j3spin.log`. Template: `tools/com.apple.ReportCrash.StackShot.diag.plist`. This samples all processes with the target SpringBoard first, so a stuck app (`MobileTimer`, Maps, …) and `cfprefsd` show their user/kernel stacks. The previous stock file is in the Run 294 rootfs backup. Way back: SYSTEM from Run 294.
-- SYSTEM image `out/rootfs-j3-run298.hfsx` sha256 (see build log). **Not proven:** no phone test yet. Next: flash SYSTEM, reproduce an app launch stall, pull `/var`, and read the last `Date/Time:` report in `j3spin.log`.
+- SYSTEM image `out/rootfs-j3-run298.hfsx` sha256 `812fccb9b9aa7d43837de78325027ca0a80642accbed57fb80e9fcc7810fbf1a`; 67 blocks changed from Run 294, written and verified. **Not proven:** no phone test yet. Next: reproduce an app launch stall, pull `/var`, and read the last `Date/Time:` report in `j3spin.log`.

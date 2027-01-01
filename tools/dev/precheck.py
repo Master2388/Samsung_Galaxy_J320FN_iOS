@@ -1,5 +1,5 @@
 import subprocess
-a=open('out/rootfs-j3-run294.hfsx','rb');b=open('out/rootfs-j3.hfsx','rb');runs=[];i=0
+a=open('out/rootfs-j3-run298.hfsx','rb');b=open('out/rootfs-j3.hfsx','rb');runs=[];i=0
 while True:
     x=a.read(1<<22);y=b.read(1<<22)
     if not x:break
@@ -13,5 +13,5 @@ while True:
 for s,e in runs:
     n=e-s+1;a.seek(s*4096)
     d=subprocess.run(['adb','exec-out',f'dd if=/dev/block/platform/sdio_emmc/by-name/SYSTEM bs=4096 skip={s} count={n} 2>/dev/null'],stdin=subprocess.DEVNULL,capture_output=True).stdout
-    if d!=a.read(n*4096):raise SystemExit(f'device SYSTEM differs from Run294 at blocks {s}..{e}; nothing written')
-print('device SYSTEM = Run294 at all',len(runs),'runs')
+    if d!=a.read(n*4096):raise SystemExit(f'device SYSTEM differs from Run298 at blocks {s}..{e}; nothing written')
+print('device SYSTEM = Run298 at all',len(runs),'runs')

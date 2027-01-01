@@ -47,4 +47,4 @@ Run 292 tests it by itself: the kernel of Run 291 with four cores in place of tw
 
 **Run 297, 1 Jan:** patched the pmap's entire I-cache invalidate to `ICIALLUIS` on Cortex-A7 (A7 lacks the A9 ACTLR.FW broadcast bit). The run reached Home and Maps worked, but opening Clock (`MobileTimer`) still hung on launch: no `PROC_DID_LAUNCH`/`APP_READY`, CPU stuck at 0.12 s, while SpringBoard and all four cores kept running (`[J3N]` rest READY, IPIs/timers active). See `docs/BRINGUP-LOG.md`.
 
-**Run 298, 1 Jan (built, not yet flashed):** temporary SYSTEM-only stack capture: enable the allowed `com.apple.ReportCrash.StackShot` job to run `/usr/sbin/spindump SpringBoard 1 100 -stdout` every 10 s into `/var/log/j3spin.log`, to catch the stuck app and `cfprefsd` stacks on the next hang. KERNEL stays Run 297's.
+**Run 298, 1 Jan:** temporary SYSTEM-only stack capture: the allowed `com.apple.ReportCrash.StackShot` job runs `/usr/sbin/spindump SpringBoard 1 100 -stdout` every 10 s into `/var/log/j3spin.log`, to catch the stuck app and `cfprefsd` stacks on the next hang. KERNEL stays Run 297's.
