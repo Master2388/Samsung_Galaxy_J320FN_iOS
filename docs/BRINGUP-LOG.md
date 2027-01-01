@@ -6801,7 +6801,7 @@ The user asked for a game (Angry Birds 8.0.0) to be installed. iOS here has no A
 - **Other resources:** eMMC reads stop after early startup (`[J3I] kib_read` stays `0x32791`), while writes/logs continue and free memory stays stable; the other daemons either continue small work or sit idle normally.
 - **Conclusion:** the four-core failure is not a dead core, a stopped timer, or lost IPI delivery in the counters. One early daemon (`backboardd` here, `tccd` in Run 293) stops making progress before its first log while the kernel and other cores run. Next is the `J3_NO_REST=1` control run to test whether the WFI/rest path is involved.
 
-## Run 296 (built 1 Jan, not flashed): four-core control without WFI
+## Run 296 (flashed 1 Jan 2027, KERNEL only): four-core control without WFI
 
 - Same as Run 295 with one difference: `J3_CPUS=4 J3_MEM=max J3_SMP_DIAG=1 J3_NO_REST=1 bash tools/dev/build.sh 296`. `J3_NO_REST` makes `j3_rest_care` keep `exy_rest = 0`, so the idle routine skips its WFI/rest path entirely, as before Run 223. Only KERNEL changes; SYSTEM stays Run 294's. The way back is Run 295's kernel.
 - `smp.c` and `rest.h`: marked `rest_maps` and `rest_tick` `__attribute__((unused))` so `J3_NO_REST=1` builds cleanly with `-Werror`; the control build now compiles and all tests pass. In the diagnostic line word 14 will show `rest_four=1` but rest state 0 and `exy_rest=0`, distinguishing this build from Run 295.
