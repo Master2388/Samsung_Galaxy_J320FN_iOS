@@ -56,7 +56,7 @@ static void rest_prepare(void)
 
 /* 60 times a second.  1 = idle cores may rest.  Run 223 only with the screen off, since Run 224 always, but not until shortly after the display has started.
  * The settings are looked at again when the screen goes on or off and once a minute: something else may have changed them. */
-static uint32_t rest_tick(uint32_t dark)
+static uint32_t __attribute__((unused)) rest_tick(uint32_t dark)
 {
     dark = dark != 0;
     if (rest.ticks < REST_START) {

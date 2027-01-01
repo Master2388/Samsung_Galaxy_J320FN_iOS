@@ -92,7 +92,7 @@ static uintptr_t rest_va[2];
 static uint32_t rest_rd(uint32_t b, uint32_t off) { return rd(rest_va[b] + off); }
 static void rest_wr(uint32_t b, uint32_t off, uint32_t v) { wr(rest_va[b] + off, v); __asm__ volatile("dsb" ::: "memory"); }
 #include "rest.h"
-static int rest_maps(void)
+static int __attribute__((unused)) rest_maps(void)
 {
     if (!rest_va[0])
         rest_va[0] = ml_io_map(AP_AHB_PA, 0x4000u);

@@ -1,6 +1,6 @@
 # All four processor cores
 
-State: 28 December 2026. Two cores run since Run 152. **A kernel for four cores is written and builds, but has not run on the phone.**
+State: 1 January 2027. Two cores run reliably since Run 152. Four cores run with all four cores active and timers/IPIs working, but still have an intermittent early start-up hang (Run 292 worked for about 5.5 minutes and then Clock hung once; Run 293 stuck on `tccd`; Run 295 stuck with `backboardd` not answering SpringBoard). Do not use four cores for normal use until this is fixed.
 
 ## What changed in the plan
 
@@ -41,4 +41,4 @@ Run 292 tests it by itself: the kernel of Run 291 with four cores in place of tw
 
 **Run 293, 29 Dec:** the second start with four cores stuck on the Apple logo: SpringBoard waited for an answer from `tccd` that never came, which none of the 174 recorded starts before Run 292 did. Four cores are the main suspect, not proven. Do not use them for normal use until this is understood.
 
-**Run 295 build, 31 Dec:** diagnostics only, not flashed. `J3_SMP_DIAG=1` replaces the `[J3N]` power lines with per-core counters (FIQ, own timer, IRQ, signal handler, pending signals, late timers, low timer-base flag); `J3_NO_REST=1` is ready as a control run without WFI. See `docs/BRINGUP-LOG.md`.
+**Run 295, 1 Jan:** diagnostics only. All four cores stayed active for about 12 minutes (`exy_smp_up=0xe`; steady timer FIQs, IRQ entries and `cpu_signal_handler` calls on every core; late wake-ups at most 0.18 ms; no pending-signal flag; `cpu_data+0x84` not low). The boot still failed before Setup: `backboardd` stopped at 0.77 s of CPU time and never logged or answered SpringBoard's startup ping, leaving SpringBoard's main thread in `dispatch_semaphore_wait`. So the failure is not a dead core or a stopped timer/IPI in the counters; the next control is `J3_NO_REST=1` (WFI/rest disabled). See `docs/BRINGUP-LOG.md`.

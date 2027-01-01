@@ -6790,3 +6790,20 @@ The user asked for a game (Angry Birds 8.0.0) to be installed. iOS here has no A
 - `emmc.c`: `timer_check()` and the late-wake-up counts now cover cores 2 and 3 too (the SGI 15 safety wake still runs as before). `smp.c`: diagnostic `#ifdef J3_SMP_DIAG`; `J3_NO_REST=1` is a build flag for a follow-up run with WFI disabled.
 - 23 unit tests and all C tests OK. boot.img sha256 `303248fc7255c15fa467a3285707f923601bb6ca706eaf84484dcf2c4dc261d4`.
 - **Not proven:** everything on the phone. Next: flash KERNEL, reproduce the four-core hang (or run 5+ minutes), pull `/var`, decode the `0x5737` lines and the stuck stack. If no hang, run the `J3_NO_REST=1` control.
+
+### Result of Run 295 (pull 296): all four cores stayed active, `backboardd` never answered
+
+- **User:** did not reach Setup.
+- **Where it stopped:** SpringBoard's main thread waited in `_FBSystemAppMain` -> `-[BKSSystemApplicationClient bootstrap]` -> `-[BKSSystemApplicationClient ping]` -> `-[BSBaseXPCClient _sendMessage:withReplyHandler:waitForReply:waitDuration:]`, inside `dispatch_semaphore_wait` waiting for a reply from `backboardd`. All 92 samples over about 12 minutes show the same stack (`pc=0x2166a920`, `lr=0x2157294b`). The rest of SpringBoard and the kernel kept running.
+- **`backboardd`:** alive as PID 22, but its CPU time is already 0.77 s in the first `j3ps` snapshot and remains exactly 0.77 s to the last one; `/var/mobile/Library/Logs/backboardd.log` gained no line for this boot. It never reached its first ProgressUI line and never answered the ping.
+- **Not a dead core:** `[J3N]` diagnostic lines (`0x57370000`..`0x57370016`) show all three secondary cores reached step 4 (`exy_smp_up=0xe`) and all four cores took steady FIQs, own-timer interrupts, IRQ entries and `cpu_signal_handler` calls (`fiq`, `irq`, `sig` all rise throughout). `cpu_data+0x84` is no longer the low `0x40050000` on any core. Late wake-ups stay small (4/91/83/105 total, longest 5/6/6/6 ticks, at most 0.18 ms); the sampled pending-signal word is 0 on every core.
+- **Rest state:** word 14 is `0x0ed0` in every sample: rest state READY, `rest_four=1`, `exy_rest=1`.
+- **Other resources:** eMMC reads stop after early startup (`[J3I] kib_read` stays `0x32791`), while writes/logs continue and free memory stays stable; the other daemons either continue small work or sit idle normally.
+- **Conclusion:** the four-core failure is not a dead core, a stopped timer, or lost IPI delivery in the counters. One early daemon (`backboardd` here, `tccd` in Run 293) stops making progress before its first log while the kernel and other cores run. Next is the `J3_NO_REST=1` control run to test whether the WFI/rest path is involved.
+
+## Run 296 (built 1 Jan, not flashed): four-core control without WFI
+
+- Same as Run 295 with one difference: `J3_CPUS=4 J3_MEM=max J3_SMP_DIAG=1 J3_NO_REST=1 bash tools/dev/build.sh 296`. `J3_NO_REST` makes `j3_rest_care` keep `exy_rest = 0`, so the idle routine skips its WFI/rest path entirely, as before Run 223. Only KERNEL changes; SYSTEM stays Run 294's. The way back is Run 295's kernel.
+- `smp.c` and `rest.h`: marked `rest_maps` and `rest_tick` `__attribute__((unused))` so `J3_NO_REST=1` builds cleanly with `-Werror`; the control build now compiles and all tests pass. In the diagnostic line word 14 will show `rest_four=1` but rest state 0 and `exy_rest=0`, distinguishing this build from Run 295.
+- 23 unit tests and all C tests OK. boot.img sha256 `8173c9a5a6b06a719815f9c8b93d9c4c78c5c80cde4880be7d560f9ad77bd53b`. Copy at `out/keep/base/xnu-boot-run296.img`.
+- **Not proven:** everything on the phone. Next: flash KERNEL and see whether Setup is reached without the early daemon stall; if it still hangs the same way, WFI/rest is not the cause.
