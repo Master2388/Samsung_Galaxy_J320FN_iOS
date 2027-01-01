@@ -6823,3 +6823,17 @@ The user asked for a game (Angry Birds 8.0.0) to be installed. iOS here has no A
 - Build: `J3_CPUS=4 J3_MEM=max J3_SMP_DIAG=1 bash tools/dev/build.sh 297` (rest path enabled, unlike Run 296). Only KERNEL changes; SYSTEM stays Run 294's. The way back is Run 296's or Run 294's kernel.
 - 24 unit tests and all C tests OK. boot.img sha256 `b7f49e9a70dcc5ecbcd07817fd25ec06f4264003e8b070d4b2b7be49383f8de9`. Copy at `out/keep/base/xnu-boot-run297.img`; call site verified as `blx 0x80001bb8` (`ICIALLUIS` helper).
 - **Not proven:** everything on the phone. Next: flash KERNEL, let it reach Setup/Home, open Maps and other prefs-heavy apps, and run 5+ minutes; pull `/var` and look for `[J3N]` samples, `cfprefsd`/`backboardd` progress or a repeat stall. If it still stalls, add per-core IPI send/receive and stuck-daemon stack diagnostics.
+
+### Result of Run 297 (pull 298): Maps works, Clock (`MobileTimer`) stalls on launch
+
+- **User:** Maps worked this time, but opening Clock hung. TWRP was entered afterwards.
+- **Maps:** PID 57 ran for about 26 s of CPU and was quit via signal at 21:09:33; the run reached Home and used Maps normally.
+- **Clock / MobileTimer:** launched at 21:09:42 (`PROC_WILL_LAUNCH id=com.apple.mobiletimer`, `LAUNCH_BT ... pid: 67`), but **never logged `PROC_DID_LAUNCH` or `APP_READY`**. `MobileTimer` PID 67 used 0.12 s CPU in its first `j3ps` snapshot and then stayed exactly 0.12 s (`Ss`) to the end. SpringBoard stayed responsive (it logged repeated HOME presses and screen-off at 21:10:04). This is the same app-launch stall pattern as Maps in Run 296, now on Clock after Maps succeeded.
+- **`cfprefsd`:** PID 29 reached 0.93 s CPU around the Clock launch and then stayed at 0.93 s; SpringBoard's own `com.apple.springboard.plist` was still updated at 21:10:01, so cfprefsd was not globally frozen. The stall is either a specific cfprefsd request/connection or the app's own early startup wait.
+- **Cores/power:** `[J3N]` samples 0–7 have word 14 `0x0ed0`: rest state READY, `rest_four=1`, `exy_rest=1`, `exy_smp_up=0xe`, start steps `0x444`, `cpu_data+0x84` not low on any core. All four cores kept taking FIQs, own-timer interrupts, IRQs and `cpu_signal_handler` calls; pending signals 0, late wake-ups at most 6 ticks (0.18 ms). Storage kept working (`[J3I]` reads/writes progressed).
+- **Conclusion:** the `ICIALLUIS` pmap fix did not eliminate the intermittent app-launch stall. Next we need the stack of the stuck app and cfprefsd, not just CPU counters.
+
+## Run 298 (built 1 Jan 2027, SYSTEM only, not yet flashed): stack sampling on the next launch stall
+
+- Only SYSTEM changes; KERNEL stays Run 297's. The temporary `com.apple.ReportCrash.StackShot` LaunchDaemon (already allowed in jetsam, previously `.disabled`) is enabled and replaced with `/usr/sbin/spindump SpringBoard 1 100 -stdout` every 10 s, appending reports to `/var/log/j3spin.log`. Template: `tools/com.apple.ReportCrash.StackShot.diag.plist`. This samples all processes with the target SpringBoard first, so a stuck app (`MobileTimer`, Maps, …) and `cfprefsd` show their user/kernel stacks. The previous stock file is in the Run 294 rootfs backup. Way back: SYSTEM from Run 294.
+- SYSTEM image `out/rootfs-j3-run298.hfsx` sha256 (see build log). **Not proven:** no phone test yet. Next: flash SYSTEM, reproduce an app launch stall, pull `/var`, and read the last `Date/Time:` report in `j3spin.log`.
